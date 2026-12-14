@@ -1,0 +1,442 @@
+/* =========================================================
+   ui.js · 通用界面组件
+   ========================================================= */
+(function () {
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function h(html) {
+    var d = document.createElement('div'); d.innerHTML = html.trim(); return d.firstElementChild;
+  }
+
+  /* ---------------- 提示 ---------------- */
+  function toast(msg, kind) {
+    var t = h('<div class="toast ' + (kind || '') + '">' + esc(msg) + '</div>');
+    $('#toasts').appendChild(t);
+    setTimeout(function () {
+      t.style.transition = 'opacity .3s, transform .3s';
+      t.style.opacity = '0'; t.style.transform = 'translateX(20px)';
+      setTimeout(function () { t.remove(); }, 320);
+    }, kind === 'bad' ? 3200 : 2200);
+  }
+
+  /* ---------------- 模态 ---------------- */
+  var modalStack = [];
+  function closeModal() {
+    var m = modalStack.pop();
+    if (m) {
+      var box = $('.modal', m);
+      if (box && !box.classList.contains('closing')) {
+        box.classList.add('closing');                 // 退场与入场同路径（契约 §4.4）
+        setTimeout(function () { m.remove(); }, 200);
+      } else if (!box) { m.remove(); }
+    }
+    if (!modalStack.length) document.body.style.overflow = '';
+  }
+  function openModal(o) {
+    var mask = h('<div class="mask"><div class="modal ' + (o.wide ? 'wide' : '') + '">' +
+      '<div class="mh">' + (o.icon ? '<span class="ic" style="font-size:17px;color:var(--ink3)"><svg><use href="#ic-' + o.icon + '"/></svg></span>' : '') +
+      '<h3>' + esc(o.title || '') + '</h3>' +
+      '<button class="btn ghost icon sm x" data-x>' +
+      '<svg class="ic"><use href="#ic-close"/></svg></button></div>' +
+      '<div class="mb">' + (o.body || '') + '</div>' +
+      (o.buttons && o.buttons.length ? '<div class="mf"></div>' : '') +
+      '</div></div>');
+    var foot = $('.mf', mask);
+    (o.buttons || []).forEach(function (b) {
+      var btn = h('<button class="btn ' + (b.cls || '') + '">' + esc(b.label) + '</button>');
+      btn.onclick = function () {
+        if (!b.onClick || b.onClick(mask) !== false) { if (b.keep !== true) closeModal(); }
+      };
+      foot.appendChild(btn);
+    });
+    mask.addEventListener('mousedown', function (e) { if (e.target === mask) closeModal(); });
+    $('[data-x]', mask).onclick = closeModal;
+    $('#modalRoot').appendChild(mask);
+    modalStack.push(mask);
+    document.body.style.overflow = 'hidden';
+    if (o.onMount) o.onMount(mask);
+    setTimeout(function () { var f = $('input,select,textarea', mask); if (f && !o.noFocus) f.focus(); }, 30);
+    return mask;
+  }
+  function confirmBox(title, msg, onYes, yesLabel) {
+    openModal({
+      title: title, icon: 'warn',
+      body: '<div style="font-size:13.5px;line-height:1.75">' + msg + '</div>',
+      buttons: [
+        { label: '取消', cls: 'ghost' },
+        { label: yesLabel || '确定', cls: 'danger', onClick: onYes }
+      ]
+    });
+  }
+
+  /* ---------------- 表单弹窗 ---------------- */
+  function openForm(o) {
+    var vals = o.values || {};
+    var body = '<div class="fgrid">';
+    (o.fields || []).forEach(function (f) {
+      var v = vals[f.k] != null ? vals[f.k] : (f.def != null ? f.def : '');
+      var id = 'f_' + f.k;
+      body += '<div class="field"' + (f.full ? ' style="grid-column:1/-1"' : '') + '>';
+      body += '<label for="' + id + '">' + esc(f.label) + (f.req ? ' <span style="color:var(--red-d)">*</span>' : '') + '</label>';
+      if (f.type === 'select') {
+        body += '<select class="sel" id="' + id + '">' + (f.options || []).map(function (op) {
+          var val = op.v != null ? op.v : op, lb = op.l != null ? op.l : op;
+          return '<option value="' + esc(val) + '"' + (String(val) === String(v) ? ' selected' : '') + '>' + esc(lb) + '</option>';
+        }).join('') + '</select>';
+      } else if (f.type === 'textarea') {
+        body += '<textarea class="ta" id="' + id + '" placeholder="' + esc(f.ph || '') + '">' + esc(v) + '</textarea>';
+      } else if (f.type === 'switch') {
+        body += '<label class="sw" style="min-height:36px"><input type="checkbox" id="' + id + '"' + (v ? ' checked' : '') + '><i></i><span>' + esc(f.hint || '') + '</span></label>';
+      } else if (f.type === 'color') {
+        body += '<div class="row tight" id="' + id + '" data-color="' + esc(v) + '">' +
+          Store.COLORS.map(function (c) {
+            return '<button type="button" class="cbtn" data-c="' + c + '" style="width:28px;height:28px;border-radius:50%;background:' + c +
+              ';border:2px solid ' + (c === v ? 'var(--ink)' : 'transparent') + '"></button>';
+          }).join('') + '</div>';
+      } else if (f.type === 'grades') {
+        body += '<div class="row tight" id="' + id + '">' +
+          ['small', 'mid', 'big'].map(function (g) {
+            var on = (v || []).indexOf(g) >= 0;
+            return '<button type="button" class="tagpick' + (on ? ' on' : '') + '" data-g="' + g + '">' +
+              esc(Store.db.config.grades[g].label) + '</button>';
+          }).join('') + '</div>';
+      } else if (f.type === 'icon') {
+        var list = o.iconList || ['flower', 'flowerBig', 'star', 'heart', 'sprout', 'sun', 'moon', 'crown', 'badge', 'book', 'bowl', 'flag', 'sticker', 'gift', 'tissue', 'towel', 'table', 'broom', 'pencil', 'water', 'mood', 'timer', 'seat', 'users', 'home'];
+        body += '<div class="row tight" id="' + id + '" style="max-height:132px;overflow:auto">' +
+          list.map(function (n) {
+            return '<button type="button" class="cbtn" data-i="' + n + '" title="' + n + '" style="width:32px;height:32px;border-radius:8px;border:1px solid ' +
+              (n === v ? 'var(--red-d)' : 'var(--line)') + ';background:' + (n === v ? 'var(--red-soft)' : 'var(--paper)') +
+              ';display:grid;place-items:center;font-size:17px;color:var(--ink2)"><svg class="ic"><use href="#ic-' + n + '"/></svg></button>';
+          }).join('') + '</div>';
+      } else {
+        body += '<input class="inp" id="' + id + '" type="' + (f.type || 'text') + '"' +
+          (f.type === 'number' ? ' min="' + (f.min != null ? f.min : 0) + '" max="' + (f.max || 999) + '"' : '') +
+          ' value="' + esc(v) + '" placeholder="' + esc(f.ph || '') + '">';
+      }
+      if (f.help) body += '<div class="small muted">' + esc(f.help) + '</div>';
+      body += '</div>';
+    });
+    body += '</div>';
+    if (o.note) body += '<div class="small muted mt12" style="line-height:1.7">' + o.note + '</div>';
+
+    var m = openModal({
+      title: o.title, icon: o.icon, wide: o.wide, body: body,
+      buttons: [
+        { label: '取消', cls: 'ghost' },
+        {
+          label: o.okLabel || '保存', cls: 'primary', keep: true, onClick: function (mask) {
+            var out = {};
+            var bad = null;
+            (o.fields || []).forEach(function (f) {
+              var el = document.getElementById('f_' + f.k);
+              if (!el) return;
+              if (f.type === 'switch') out[f.k] = el.checked;
+              else if (f.type === 'color') out[f.k] = el.dataset.color || Store.COLORS[0];
+              else if (f.type === 'grades') {
+                out[f.k] = $$('.tagpick.on', el).map(function (b) { return b.dataset.g; });
+              } else if (f.type === 'icon') {
+                var b = $('.cbtn[data-i][style*="border:1px solid var(--red-d)"]', el);
+                out[f.k] = b ? b.dataset.i : (el.dataset.icon || v0(f));
+              } else if (f.type === 'number') {
+                out[f.k] = Number(el.value || 0);
+              } else out[f.k] = el.value.trim();
+              if (f.req && !out[f.k] && out[f.k] !== 0) bad = bad || f.label;
+            });
+            if (bad) { toast('「' + bad + '」不能为空', 'bad'); return; }
+            var r = o.onSubmit(out);
+            if (r === false) return;
+            closeModal();
+          }
+        }
+      ],
+      onMount: function (mask) {
+        $$('.row[data-color], .row[id^=f_] .cbtn', mask).forEach(function () { });
+        $$('[id^=f_]', mask).forEach(function (el) {
+          if (el.id === 'f_') return;
+          $$('.cbtn[data-c]', el).forEach(function (b) {
+            b.onclick = function () {
+              el.dataset.color = b.dataset.c;
+              $$('.cbtn[data-c]', el).forEach(function (x) { x.style.borderColor = 'transparent'; });
+              b.style.borderColor = 'var(--ink)';
+            };
+          });
+          $$('.tagpick[data-g]', el).forEach(function (b) {
+            b.onclick = function () { b.classList.toggle('on'); };
+          });
+          $$('.cbtn[data-i]', el).forEach(function (b) {
+            b.onclick = function () {
+              $$('.cbtn[data-i]', el).forEach(function (x) {
+                x.style.borderColor = 'var(--line)'; x.style.background = 'var(--paper)';
+              });
+              b.style.borderColor = 'var(--red-d)'; b.style.background = 'var(--red-soft)';
+              el.dataset.icon = b.dataset.i;
+            };
+          });
+        });
+      }
+    });
+    function v0(f) { return (o.values || {})[f.k] || ''; }
+    return m;
+  }
+
+  /* ---------------- 日期 ---------------- */
+  function cnDate(ds) {
+    if (!ds) return '';
+    var p = ds.split('-');
+    return Number(p[1]) + '月' + Number(p[2]) + '日';
+  }
+  function weekday(ds) {
+    var w = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+    return w[new Date(ds + 'T00:00:00').getDay()];
+  }
+  function relTime(isoStr) {
+    if (!isoStr) return '';
+    var d = new Date(isoStr), n = new Date();
+    var diff = (n - d) / 1000;
+    if (diff < 60) return '刚刚';
+    if (diff < 3600) return Math.floor(diff / 60) + ' 分钟前';
+    if (diff < 86400 && d.getDate() === n.getDate()) return Store.pad(d.getHours()) + ':' + Store.pad(d.getMinutes());
+    return cnDate(Store.iso(d).slice(0, 10));
+  }
+
+  /* =========================================================
+     红花树
+     ========================================================= */
+  /* 圆润五瓣：椭圆花瓣 + 浅色花心，比尖角五角更像真花 */
+  var PETALS = '<symbol id="ic-petal5" viewBox="0 0 100 100">' +
+    '<g fill="currentColor">' +
+    '<ellipse cx="50" cy="29" rx="14.5" ry="20.5"/>' +
+    '<ellipse cx="50" cy="29" rx="14.5" ry="20.5" transform="rotate(72 50 50)"/>' +
+    '<ellipse cx="50" cy="29" rx="14.5" ry="20.5" transform="rotate(144 50 50)"/>' +
+    '<ellipse cx="50" cy="29" rx="14.5" ry="20.5" transform="rotate(216 50 50)"/>' +
+    '<ellipse cx="50" cy="29" rx="14.5" ry="20.5" transform="rotate(288 50 50)"/>' +
+    '</g>' +
+    '<circle cx="50" cy="50" r="17.5" fill="#FFF7E9"/>' +
+    '</symbol>';
+
+  function injectPetals() {
+    if ($('#ic-petal5')) return;
+    var s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    s.setAttribute('style', 'position:absolute;width:0;height:0;overflow:hidden');
+    s.innerHTML = PETALS;
+    document.body.insertBefore(s, document.body.firstChild);
+  }
+
+  /** 向日葵螺旋分布到椭圆内，返回 viewBox 坐标点 */
+  function layoutFlowers(n, cx, cy, rx, ry) {
+    var pts = [], GA = 2.399963229728653;
+    for (var i = 0; i < n; i++) {
+      var r = Math.sqrt((i + 0.55) / n);
+      var a = i * GA + 0.7;
+      pts.push({ x: cx + rx * r * Math.cos(a), y: cy + ry * r * Math.sin(a), i: i });
+    }
+    // 最近邻距离（决定花朵尺寸上限）
+    var mind = 1e9;
+    for (var a = 0; a < n; a++) for (var b = a + 1; b < n; b++) {
+      var dx = pts[a].x - pts[b].x, dy = pts[a].y - pts[b].y;
+      var d = Math.sqrt(dx * dx + dy * dy);
+      if (d < mind) mind = d;
+    }
+    if (!isFinite(mind)) mind = rx;
+    // 按视觉重量排序：花朵越大越靠中间偏下（视觉重心稳定）
+    pts.sort(function (p, q) { return p.y - q.y; });
+    return { pts: pts, gap: mind };
+  }
+
+  /** 把任意自定义色映射到暖红系（保留深浅差异，不破坏"红花树"语义） */
+  function warmRed(hex) {
+    var m = /^#?([0-9a-f]{6})$/i.exec(hex || '');
+    if (!m) return '#D48886';
+    var n = parseInt(m[1], 16);
+    var lum = (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
+    var l = Math.round(64 + (lum - 0.5) * 16); // 56%–72%，抬高下限，深花也开得亮（契约 §4.2）
+    return 'hsl(352 52% ' + l + '%)';          // 色相 -2、饱和 +6，少一点品红
+  }
+
+  /** 单朵花 HTML */
+  function flowerHTML(c, opt) {
+    opt = opt || {};
+    var bal = Store.balance(c.id);
+    var g = Store.gradeOf(c);
+    var big = Math.floor(bal / g.mergeRatio);
+    var left = bal % g.mergeRatio;
+    var cls = 'flower';
+    var col = warmRed(c.color);
+    if (opt.leave) cls += ' leave';
+    else if (left === 0 && bal > 0) cls += ' done';
+    if (opt.sel) cls += ' sel';
+    var ph = (window.Store && Store.img) ? Store.img(c.photo) : (c.photo || '');
+    var core = ph
+      ? '<img src="' + ph + '" alt="">'
+      : esc(c.name.slice(-2));
+    // --sz / --szm 由 stage 统一提供（app.js::fitTree），逐花不再内联第二套缩放（契约 §2.5）
+    return '<button class="' + cls + '" style="left:' + opt.x.toFixed(2) + '%;top:' + opt.y.toFixed(2) +
+      '%;--c:' + col + '" data-cid="' + c.id + '" title="' + esc(c.name) + ' · ' + bal + ' 朵">' +
+      '<svg class="petals" viewBox="0 0 100 100"><use href="#ic-petal5"/></svg>' +
+      '<span class="core">' + core + '</span>' +
+      '<span class="nm"><b>' + esc(c.name) + '</b><i>' + bal + '</i></span>' +
+      (big > 0 ? '<span class="big-badge" title="' + big + ' 朵大红花">' + big + '</span>' : '') +
+      '</button>';
+  }
+
+  /** 钟表盘组件：给倒计时用。返回 SVG HTML，指针与进度弧带类名供 setClock 更新。
+      size 为像素；progress=剩余比例(0~1)。纯 SVG，零依赖、零 emoji。 */
+  function clockFace(size) {
+    size = size || 56;
+    var ticks = '';
+    for (var i = 0; i < 12; i++) {
+      var a = i * 30 * Math.PI / 180;
+      var x1 = 50 + 41 * Math.sin(a), y1 = 50 - 41 * Math.cos(a);
+      var x2 = 50 + 45 * Math.sin(a), y2 = 50 - 45 * Math.cos(a);
+      ticks += '<line x1="' + x1.toFixed(1) + '" y1="' + y1.toFixed(1) +
+        '" x2="' + x2.toFixed(1) + '" y2="' + y2.toFixed(1) +
+        '" stroke="currentColor" stroke-width="' + (i % 3 === 0 ? 2.2 : 1) +
+        '" opacity="' + (i % 3 === 0 ? .7 : .45) + '" stroke-linecap="round"/>';
+    }
+    return '<svg class="sg-clock" width="' + size + '" height="' + size + '" viewBox="0 0 100 100" ' +
+      'fill="none" aria-hidden="true">' +
+      '<circle cx="50" cy="50" r="47" stroke="currentColor" stroke-width="2" opacity=".18"/>' +
+      '<circle class="sg-clock-arc" cx="50" cy="50" r="47" stroke="currentColor" stroke-width="3.4" ' +
+      'stroke-linecap="round" stroke-dasharray="295.3" stroke-dashoffset="0" ' +
+      'transform="rotate(-90 50 50)" opacity=".9"/>' +
+      ticks +
+      '<line class="sg-clock-hour" x1="50" y1="50" x2="50" y2="30" stroke="currentColor" ' +
+      'stroke-width="3.2" stroke-linecap="round"/>' +
+      '<line class="sg-clock-min" x1="50" y1="50" x2="50" y2="19" stroke="currentColor" ' +
+      'stroke-width="2.2" stroke-linecap="round"/>' +
+      '<circle cx="50" cy="50" r="3" fill="currentColor"/>' +
+      '</svg>';
+  }
+
+  /** 更新钟表盘：left 剩余秒、total 总秒。指针按剩余时间倒走，外圈弧表示剩余比例。 */
+  function setClock(host, left, total) {
+    if (!host) return;
+    var arc = host.querySelector('.sg-clock-arc');
+    var hr = host.querySelector('.sg-clock-hour');
+    var mn = host.querySelector('.sg-clock-min');
+    var C = 295.3;
+    var p = total > 0 ? Math.max(0, Math.min(1, left / total)) : 0;
+    if (arc) arc.setAttribute('stroke-dashoffset', String(C * (1 - p)));
+    // 分针：每秒走 6°，剩余越少越接近 12 点；时针随分钟联动
+    if (mn) mn.setAttribute('transform', 'rotate(' + (left % 60) * 6 + ' 50 50)');
+    if (hr) hr.setAttribute('transform', 'rotate(' + (left % 720) * 0.5 + ' 50 50)');
+  }
+
+  /** 大红花合成庆祝 */
+  function mergeFx(child, bigN, done) {
+    var fx = h('<div class="merge-fx">' +
+      '<div style="position:relative;display:grid;place-items:center">' +
+      '<div class="ring"></div><div class="ring" style="animation-delay:.18s"></div>' +
+      '<div class="big" style="font-size:120px;line-height:1;text-align:center">' +
+      '<svg class="ic" style="width:120px;height:120px"><use href="#ic-flowerBig"/></svg></div>' +
+      '</div>' +
+      '<div style="text-align:center;margin-top:16px">' +
+      '<div style="font-family:var(--title);font-size:26px;color:var(--ink)">' + esc(child.name) + '</div>' +
+      '<div style="font-size:15px;color:var(--red-d);margin-top:4px;font-weight:600">第 ' + bigN + ' 朵大红花</div>' +
+      '<div class="small muted" style="margin-top:8px">去抱抱他，现在就去</div>' +
+      '</div></div>');
+    document.body.appendChild(fx);
+    fx.onclick = function () { fx.remove(); done && done(); };
+    setTimeout(function () { if (fx.parentNode) { fx.remove(); done && done(); } }, 2600);
+  }
+
+  /* ---------------- 自定义图标（可粘贴 iconfont / Remix 的 SVG 代码） ---------------- */
+  var ICON_NAMES = ['flower', 'flowerBig', 'tree', 'sprout', 'plant', 'leaf', 'star', 'heart', 'sun',
+    'cloud', 'moon', 'plus', 'calendar', 'broom', 'wheel', 'group', 'gift', 'chart', 'cog', 'home',
+    'users', 'timer', 'water', 'mood', 'seat', 'play', 'tools', 'trophy', 'cake', 'tissue', 'towel',
+    'table', 'sweep', 'crown', 'badge', 'book', 'bowl', 'flag', 'sticker', 'pencil', 'check', 'close',
+    'edit', 'trash', 'undo', 'search', 'export', 'import', 'camera', 'scan', 'clock', 'warn', 'info',
+    'save', 'refresh', 'prev', 'next', 'print', 'sort', 'lock', 'unlock', 'shield', 'eye', 'eyeoff',
+    'phone', 'screen', 'pc', 'parent', 'qr', 'key', 'login', 'logout', 'wifi', 'device'];
+
+  /** 把 db.ui.icons 里的自定义 SVG 注入到最前面，覆盖同名图标 */
+  function injectCustom() {
+    var old = document.getElementById('__customSprite');
+    if (old) old.remove();
+    var db = window.Store && Store.db;
+    var m = (db && db.ui && db.ui.icons) || {};
+    var keys = Object.keys(m);
+    if (!keys.length) return;
+    var s = '';
+    keys.forEach(function (k) {
+      var raw = m[k] || '';
+      var mv = raw.match(/viewBox="([^"]+)"/);
+      var vb = mv ? mv[1] : '0 0 24 24';
+      var body = raw.replace(/^[\s\S]*?<svg[^>]*>/, '').replace(/<\/svg>\s*$/, '');
+      body = body.replace(/<!--[\s\S]*?-->/g, '').replace(/<\?xml[\s\S]*?\?>/g, '');
+      if (!body.trim()) return;
+      s += '<symbol id="ic-' + k + '" viewBox="' + vb + '">' + body + '</symbol>';
+    });
+    var d = document.createElement('div');
+    d.id = '__customSprite';
+    d.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden';
+    d.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg">' + s + '</svg>';
+    document.body.insertBefore(d, document.body.firstChild);
+  }
+  function setCustomIcon(name, code) {
+    var db = Store.db; db.ui = db.ui || {}; db.ui.icons = db.ui.icons || {};
+    db.ui.icons[name] = code; Store.save(); injectCustom();
+  }
+  function clearCustomIcon(name) {
+    var db = Store.db;
+    if (db.ui && db.ui.icons) { delete db.ui.icons[name]; Store.save(); }
+    injectCustom();
+  }
+
+  /* ---------------- 其它 ---------------- */
+  function download(name, text, mime) {
+    var b = new Blob([text], { type: mime || 'application/json;charset=utf-8' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(b); a.download = name;
+    document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 400);
+  }
+  function pickFile(cb) {
+    var i = document.createElement('input');
+    i.type = 'file'; i.accept = '.json,application/json';
+    i.onchange = function () {
+      var f = i.files[0]; if (!f) return;
+      var r = new FileReader();
+      r.onload = function () { cb(String(r.result)); };
+      r.readAsText(f, 'utf-8');
+    };
+    i.click();
+  }
+  function readImage(cb, maxW, q) {
+    var i = document.createElement('input');
+    i.type = 'file'; i.accept = 'image/*';
+    i.onchange = function () {
+      var f = i.files[0]; if (!f) return;
+      var r = new FileReader();
+      r.onload = function () {
+        var img = new Image();
+        img.onload = function () {
+          var mw = maxW || 160, sc = Math.min(1, mw / img.width);
+          var cv = document.createElement('canvas');
+          cv.width = Math.round(img.width * sc); cv.height = Math.round(img.height * sc);
+          cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+          cb(cv.toDataURL('image/jpeg', q || 0.72));
+        };
+        img.src = String(r.result);
+      };
+      r.readAsDataURL(f);
+    };
+    i.click();
+  }
+
+  window.UI = {
+    $: $, $$: $$, esc: esc, h: h,
+    toast: toast, modal: openModal, close: closeModal, confirm: confirmBox, form: openForm,
+    cnDate: cnDate, weekday: weekday, relTime: relTime,
+    injectPetals: injectPetals, layoutFlowers: layoutFlowers, flowerHTML: flowerHTML, mergeFx: mergeFx,
+    clockFace: clockFace, setClock: setClock,
+    download: download, pickFile: pickFile, readImage: readImage,
+    injectCustom: injectCustom, setCustomIcon: setCustomIcon, clearCustomIcon: clearCustomIcon,
+    ICON_NAMES: ICON_NAMES
+  };
+})();

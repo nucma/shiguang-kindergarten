@@ -1,0 +1,45 @@
+# ===== 依赖 =====
+node_modules/
+**/node_modules/
+.pnpm-store/
+
+# ===== 构建产物 =====
+target/
+**/target/
+.build/
+dist-server/
+.deploy-server/
+*.pdb
+*.ilk
+*.exp
+*.lib
+
+# ===== 临时验证产物（各种浏览器 profile / 截图探针文件，均以 _ 开头） =====
+_*/
+_*
+_pe_*/
+_edge_*_profile/
+*.log
+*.tmp
+
+# ===== 编译产物（exe 可重建，见 platform/apps/desktop/tauri/build.sh） =====
+*.exe
+*.dll
+*.msi
+
+# ===== 本机工具/环境 =====
+rustup-init.exe
+
+# ===== 系统文件 =====
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ===== WorkBuddy 临时数据（保留设计契约 md 与 memory 日志） =====
+.workbuddy/*.mjs
+.workbuddy/*.png
+.workbuddy/_*/
+.workbuddy/*_profile/
+.workbuddy/gitops/
+.workbuddy/preschool-evidence/
+.wbapp_*.genie

@@ -1,0 +1,1213 @@
+openapi: 3.0.3
+info:
+  title: 幼儿积分系统（红花树）API
+  version: 1.0.0
+  description: >-
+    前后端唯一依据。契约由架构师签发（见 API.md）。所有端点带 /api/v1 前缀；
+    身份只从令牌取；资源不可见一律 404。时间统一 ISO 8601 UTC；积分用整数。
+servers:
+  - url: https://api.example.com
+    description: CloudBase 云函数 HTTP 网关（发布阶段填真实域名）
+tags:
+  - name: auth
+  - name: ledger
+  - name: redeem
+  - name: care
+  - name: visibility
+  - name: parent
+  - name: sync
+  - name: import
+
+paths:
+  /api/v1/auth/login:
+    post:
+      tags: [auth]
+      summary: 微信/手机号登录，签发 identity token（八端身份权威的唯一签发入口）
+      description: >-
+        八端（含单机 app 云登录）一律以本端点签发的 JWT claims 为唯一身份权威。
+        orgId 可选：缺省时服务端按 memberships 解析唯一 active orgId；多 org 未指定 → 400 INVALID_ARGUMENT；
+        显式指定跨园 orgId（不属本人 active memberships）→ 403 FORBIDDEN_ROLE。
+        入口参数只是意图，不是权限来源。未绑定不阻断登录，needBinding 仅为引导信号。
+      operationId: login
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginInput'
+      responses:
+        '200':
+          description: 登录成功，data 含 token 与身份
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/LoginResult'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403':
+          description: FORBIDDEN_ROLE（显式指定跨园 orgId，不属于本人 active memberships）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponse'
+
+  /api/v1/auth/send-login-code:
+    post:
+      tags: [auth]
+      summary: 发送手机号登录验证码（公开，无需令牌；scene=login）
+      description: >-
+        登录码 scene=login，按 phoneHash 锚定（签发令牌前尚无 userId）；codeHash 输入含 scene 防串号。
+        登录验证码不可用于绑定、绑定验证码不可用于登录；两场景各自 60s 冷却 / 5 次尝试 / 一次性消费，互不串扰。
+        错误码沿用 INVALID_ARGUMENT / RATE_LIMITED / DEPENDENCY_UNAVAILABLE，不新增。
+      operationId: sendLoginCode
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SendLoginCodeInput'
+      responses:
+        '200':
+          description: 已受理发送，data 为 {sent:true, channel:'phone', maskedTarget}；验证码明文绝不回显
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/SendCodeResult'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/DependencyUnavailable' }
+
+  /api/v1/me/binding-status:
+    get:
+      tags: [auth]
+      summary: 联系方式绑定状态（需 identity 令牌；pin 令牌 403 PIN_TOKEN_CANNOT_SWITCH）
+      operationId: bindingStatus
+      responses:
+        '200':
+          description: data 为 BindingStatusView
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/BindingStatusView'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/PinCannotSwitch' }
+        '409': { $ref: '#/components/responses/ContactConflict' }
+        '503': { $ref: '#/components/responses/DependencyUnavailable' }
+
+  /api/v1/auth/send-binding-code:
+    post:
+      tags: [auth]
+      summary: 发送绑定验证码（需 identity 令牌；pin 令牌 403 PIN_TOKEN_CANNOT_SWITCH）
+      operationId: sendBindingCode
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SendBindingCodeInput'
+      responses:
+        '200':
+          description: 已受理发送，data 为 {sent:true, channel, maskedTarget}；验证码明文绝不回显
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/SendCodeResult'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/PinCannotSwitch' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/DependencyUnavailable' }
+
+  /api/v1/auth/bind/phone:
+    post:
+      tags: [auth]
+      summary: 绑定手机号（服务端校验 otp；HMAC 查重；写 phone_verified_at，不隐式换绑）
+      operationId: bindPhone
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BindPhoneInput'
+      responses:
+        '200':
+          description: 绑定成功，data 为 {needBinding:false, bound:'phone'}
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/BindResult'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403':
+          description: >-
+            VERIFY_FAILED（单次验证码错误，可继续尝试至 5 次）/ VERIFY_LOCKED（累计 5 次失败即锁定）。
+            两者为不同 code、不同语义，不得合并；前端按 code 分支，message 仅排查用。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponse'
+        '409': { $ref: '#/components/responses/ContactConflict' }
+        '503': { $ref: '#/components/responses/DependencyUnavailable' }
+
+  /api/v1/auth/bind/email:
+    post:
+      tags: [auth]
+      summary: 绑定邮箱（服务端校验 code；HMAC 查重；写 email_verified_at，不隐式换绑）
+      operationId: bindEmail
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BindEmailInput'
+      responses:
+        '200':
+          description: 绑定成功，data 为 {needBinding:false, bound:'email'}
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/BindResult'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403':
+          description: >-
+            VERIFY_FAILED（单次验证码错误，可继续尝试至 5 次）/ VERIFY_LOCKED（累计 5 次失败即锁定）。
+            两者为不同 code、不同语义，不得合并；前端按 code 分支，message 仅排查用。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponse'
+        '409': { $ref: '#/components/responses/ContactConflict' }
+        '503': { $ref: '#/components/responses/DependencyUnavailable' }
+
+  /api/v1/auth/pin:
+    post:
+      tags: [auth]
+      summary: 孩子口令只读登录，签发 pin:readonly token
+      operationId: pinLogin
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PinLoginInput'
+      responses:
+        '200':
+          description: 登录成功，data 含 pin token（固定单 childId）
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/LoginResult'
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/v1/me/switch-identity:
+    post:
+      tags: [auth]
+      summary: 身份切换；升权 Δ≥1 服务端重验并重签，旧令牌失效
+      operationId: switchIdentity
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SwitchIdentityInput'
+      responses:
+        '200':
+          description: 切换成功，data 含新 token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponse'
+        '403':
+          description: PIN_TOKEN_CANNOT_SWITCH / VERIFY_REQUIRED / VERIFY_FAILED / VERIFY_LOCKED / FORBIDDEN_ROLE
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponse'
+
+  /api/v1/me/switch-child:
+    post:
+      tags: [auth]
+      summary: 多娃切换（范围切换免重验，写审计）
+      operationId: switchChild
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SwitchChildInput'
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/v1/me/identities:
+    get:
+      tags: [auth]
+      summary: 当前用户有权限的身份清单（前端据此渲染，不硬编码角色）
+      operationId: myIdentities
+      responses:
+        '200':
+          description: data 为 IdentityItem 数组
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/IdentityItem'
+
+  /api/v1/me/identity-policy:
+    get:
+      tags: [auth]
+      summary: 升权策略（levels / escalateRule / retryLimit / lockSeconds）
+      operationId: identityPolicy
+      responses:
+        '200':
+          description: data 为 IdentityPolicy
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/IdentityPolicy'
+
+  /api/v1/ledger/entries:
+    post:
+      tags: [ledger]
+      summary: 普通加分（仅 teacher 本班；principal 走此端点 403）
+      operationId: addPoints
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddPointsInput'
+      responses:
+        '200':
+          description: 写入成功，data 为 ledger 行
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponse'
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /api/v1/ledger/entries/on-behalf:
+    post:
+      tags: [ledger]
+      summary: 代加（仅 principal；必带 onBehalfOfClassId；通知该班主班教师+审计）
+      operationId: addOnBehalf
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OnBehalfInput'
+      responses:
+        '200':
+          description: 写入成功，data 为 ledger 行（含 operatorId/onBehalfOfClassId）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponse'
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /api/v1/ledger/entries/void:
+    post:
+      tags: [ledger]
+      summary: 软撤留痕（不物理删除）
+      operationId: voidEntry
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ledgerId, reason]
+              properties:
+                ledgerId: { type: string }
+                reason: { type: string }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /api/v1/ledger/balance:
+    get:
+      tags: [ledger]
+      summary: 余额投影（永不落库，由流水纯函数计算）
+      operationId: ledgerBalance
+      parameters:
+        - name: childId
+          in: query
+          required: true
+          schema: { type: string }
+        - name: mergeRatio
+          in: query
+          required: false
+          schema: { type: integer, default: 5 }
+      responses:
+        '200':
+          description: data 含 {childId,small,big,progress}
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/BalanceView'
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/v1/ledger/entries/query:
+    post:
+      tags: [ledger]
+      summary: 账本流水查询（JWT 登录态；本地汇总余额，余额永不落库）
+      description: >-
+        单机 app 账本读写改走 server 端点后的流水查询。body 参数全部可选，只表达查询意图；
+        orgId/ownerId/role 一律拒绝。teacher 越界 classId 403 FORBIDDEN_CROSS_CLASS，
+        parent/pin 越界 childId 404 CHILD_OUT_OF_SCOPE。按 at 倒序，含 void 行。
+      operationId: queryLedgerEntries
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LedgerQueryInput'
+      responses:
+        '200':
+          description: data 为 {rows: LedgerEntry[]}
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/LedgerQueryView'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/v1/redeem:
+    post:
+      tags: [redeem]
+      summary: 兑换（事务内 ledger 扣款 + redeems + 库存；服务端重算 cost）
+      operationId: redeem
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RedeemInput'
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /api/v1/redeem/void:
+    post:
+      tags: [redeem]
+      summary: 撤销兑换（按 ledgerId 精确对冲 + 还原库存 + 审计）
+      operationId: voidRedeem
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [redeemId]
+              properties:
+                redeemId: { type: string }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /api/v1/care/{collection}:
+    get:
+      tags: [care]
+      summary: 保教集合列表（归属+分页；敏感集合走审计）
+      operationId: listCare
+      parameters:
+        - $ref: '#/components/parameters/CareCollection'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/ChildIdQuery'
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+    post:
+      tags: [care]
+      summary: 新增保教记录（仅 teacher 本班）
+      operationId: createCare
+      parameters:
+        - $ref: '#/components/parameters/CareCollection'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /api/v1/care/{collection}/{id}:
+    get:
+      tags: [care]
+      summary: 保教记录详情（敏感读脱敏+审计）
+      operationId: getCare
+      parameters:
+        - $ref: '#/components/parameters/CareCollection'
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [care]
+      summary: 更新保教记录（仅 teacher 本班）
+      operationId: updateCare
+      parameters:
+        - $ref: '#/components/parameters/CareCollection'
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    delete:
+      tags: [care]
+      summary: 删除保教记录（仅 teacher 本班）
+      operationId: deleteCare
+      parameters:
+        - $ref: '#/components/parameters/CareCollection'
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /api/v1/visibility:
+    get:
+      tags: [visibility]
+      summary: 读生效可见性配置（teacher 本班 / principal 任意班）
+      operationId: getVisibility
+      parameters:
+        - name: classId
+          in: query
+          required: false
+          description: 省略=读园所默认（教师只读）
+          schema: { type: string }
+      responses:
+        '200':
+          description: data 为 VisibilityView
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/VisibilityView'
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [visibility]
+      summary: 写可见性配置（园所默认/班级覆盖/锁定；红线与锁定项写 403）
+      operationId: writeVisibility
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WriteVisibilityInput'
+      responses:
+        '200':
+          description: data 为 VisibilityView（含新 fingerprint）
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/VisibilityView'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /api/v1/parent/scope:
+    get:
+      tags: [parent]
+      summary: 每次重算家长可见范围（前端只消费）
+      operationId: parentScope
+      parameters:
+        - $ref: '#/components/parameters/ChildIdQuery'
+      responses:
+        '200':
+          description: data 为 ParentScope
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/ParentScope'
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/v1/parent/summary:
+    get:
+      tags: [parent]
+      summary: 聚合当前可见模块（关模块跳过不报错）
+      operationId: parentSummary
+      parameters:
+        - $ref: '#/components/parameters/ChildIdQuery'
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+
+  /api/v1/parent/{module}:
+    get:
+      tags: [parent]
+      summary: 家长读某模块；关模块 404；敏感项关 200+脱敏
+      operationId: parentModule
+      parameters:
+        - $ref: '#/components/parameters/ParentModule'
+        - $ref: '#/components/parameters/ChildIdQuery'
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '404':
+          description: MODULE_NOT_VISIBLE（关模块不泄露存在性）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponse'
+
+  /api/v1/parent/{module}/watch:
+    get:
+      tags: [parent]
+      summary: watch 闸门；关模块 404（MODULE_NOT_VISIBLE），敏感项需脱敏 403（FORBIDDEN_VISIBILITY_KEY）
+      operationId: parentWatch
+      parameters:
+        - $ref: '#/components/parameters/ParentModule'
+        - $ref: '#/components/parameters/ChildIdQuery'
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: MODULE_NOT_VISIBLE（关模块不泄露存在性）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponse'
+
+  /api/v1/sync/replay:
+    post:
+      tags: [sync]
+      summary: 离线 outbox 重放（幂等去重，服务端重算）
+      operationId: syncReplay
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [commands]
+              properties:
+                commands:
+                  type: array
+                  items: { type: object }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+
+  /api/v1/sync/status:
+    get:
+      tags: [sync]
+      summary: 同步策略与 outbox 容量
+      operationId: syncStatus
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+
+  /api/v1/import:
+    post:
+      tags: [import]
+      summary: 单机备份导入（按原 ledger id 幂等去重）
+      operationId: importBackup
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [backup, classId]
+              properties:
+                backup: { type: object }
+                classId: { type: string }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /api/v1/import/validate:
+    post:
+      tags: [import]
+      summary: 校验备份结构（不写入）
+      operationId: validateBackup
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [backup]
+              properties:
+                backup: { type: object }
+      responses:
+        '200':
+          description: data 含 {valid,children,ledger,media}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponse'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: >-
+        八端（含单机 app 云登录）唯一身份权威 = platform/server 自建 JWT。所有授权维度
+        role/orgId/scope/classIdScope/childIdScope/tokenVersion 只从令牌 claims 取（见 TokenClaims）；
+        入口 body/query 参数只是意图，不是权限来源。单机 app 不得采信 SDK 会话元数据
+        （app_metadata/user_metadata）判角色，SDK 会话仅用于云数据库 RLS 读写。
+        identity token 15min、pin:readonly token 2h。
+    workbuddyToken:
+      type: apiKey
+      in: header
+      name: X-WorkBuddy-Token
+      description: >-
+        双头契约的第二个头：WorkBuddy Cloud 数据面身份，值为裸 access token；
+        小程序形态由 server 代建会话后随 LoginResult.workbuddyToken 下发，
+        单机浏览器形态由前端 getAccessToken() 取得；禁止 Bearer 前缀；
+        与 bearerAuth 并用；真伪由数据面网关裁决。
+  parameters:
+    WorkbuddyToken:
+      name: X-WorkBuddy-Token
+      in: header
+      required: false
+      schema: { type: string, minLength: 8, maxLength: 4096 }
+      description: >-
+        受保护端点必带；缺失 → 401 WB_TOKEN_REQUIRED，格式非法（Bearer 前缀/换行/长度越界）
+        → 401 WB_TOKEN_INVALID。公开端点可缺省，数据面按 anon。server 校验格式后不向下游透传。
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      schema: { type: string, format: uuid }
+      description: 幂等键；加分/兑换/代加/导入/重放必带，(orgId,key) 唯一
+    CareCollection:
+      name: collection
+      in: path
+      required: true
+      schema:
+        type: string
+        enum: [health, medicine, absence, daily, observations, handovers, danger]
+    Page:
+      name: page
+      in: query
+      required: false
+      schema: { type: integer, minimum: 1, default: 1 }
+    Limit:
+      name: limit
+      in: query
+      required: false
+      schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+    ChildIdQuery:
+      name: childId
+      in: query
+      required: false
+      description: 仅作目标定位，不用于授权；授权取令牌 scope
+      schema: { type: string }
+    ParentModule:
+      name: module
+      in: path
+      required: true
+      schema:
+        type: string
+        enum: [flower, attendance, duty, daily, care, observation]
+  responses:
+    Ok:
+      description: 成功（code=0）
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiResponse'
+    BadRequest:
+      description: INVALID_ARGUMENT 400
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiResponse'
+    Unauthorized:
+      description: UNAUTHORIZED / TOKEN_EXPIRED / TOKEN_INVALID / TOKEN_REVOKED 401
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiResponse'
+    Forbidden:
+      description: 403（FORBIDDEN_ROLE / FORBIDDEN_VISIBILITY_KEY / FORBIDDEN_CROSS_CLASS / VERIFY_* 等；MODULE_NOT_VISIBLE 属 404，见 NotFound）
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiResponse'
+    NotFound:
+      description: 404（NOT_FOUND / CHILD_OUT_OF_SCOPE / MODULE_NOT_VISIBLE）
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiResponse'
+    Conflict:
+      description: 409（IDEMPOTENCY_CONFLICT / INSUFFICIENT_BALANCE / GIFT_* / ALREADY_VOIDED / LEDGER_MISMATCH）
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiResponse'
+    PinCannotSwitch:
+      description: 403 PIN_TOKEN_CANNOT_SWITCH（pin:readonly 令牌访问绑定查询/绑定端点）
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiResponse'
+    VerifyFailed:
+      description: 403 VERIFY_FAILED（单次短信/邮件验证码错误，可继续尝试至 5 次；不含 VERIFY_LOCKED 锁定）
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiResponse'
+    VerifyLocked:
+      description: 403 VERIFY_LOCKED（同一验证码累计尝试 ≥5 次，第 5 次失败即锁定；与 VERIFY_FAILED 不同 code、不同语义）
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiResponse'
+    RateLimited:
+      description: 429 RATE_LIMITED（同 userId+channel+target 60s 冷却内重复发码；发码限流专用，不泄露发送状态）
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiResponse'
+    ContactConflict:
+      description: 409 CONTACT_ALREADY_BOUND（HMAC 哈希查重命中已绑定其他账号，明文不回显）
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiResponse'
+    DependencyUnavailable:
+      description: 503 DEPENDENCY_UNAVAILABLE（短信/邮件验证码适配器未配置或不可用）
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiResponse'
+  schemas:
+    ApiResponse:
+      type: object
+      required: [code, data, message]
+      properties:
+        code:
+          type: string
+          description: 成功恒为字符串 '0'；失败为错误码。前端只按 code 分支
+          example: '0'
+        data:
+          nullable: true
+        message:
+          type: string
+          description: 排查提示，不含敏感信息
+        detail:
+          type: object
+          additionalProperties: true
+    ErrorCode:
+      type: string
+      enum:
+        - UNAUTHORIZED
+        - TOKEN_EXPIRED
+        - TOKEN_INVALID
+        - TOKEN_REVOKED
+        - WB_TOKEN_REQUIRED
+        - WB_TOKEN_INVALID
+        - PIN_TOKEN_CANNOT_SWITCH
+        - FORBIDDEN_ROLE
+        - FORBIDDEN_CROSS_ORG
+        - FORBIDDEN_CROSS_CLASS
+        - FORBIDDEN_ON_BEHALF
+        - FORBIDDEN_VISIBILITY_KEY
+        - VERIFY_REQUIRED
+        - VERIFY_FAILED
+        - VERIFY_LOCKED
+        - NOT_FOUND
+        - CHILD_OUT_OF_SCOPE
+        - MODULE_NOT_VISIBLE
+        - INVALID_ARGUMENT
+        - IDEMPOTENCY_CONFLICT
+        - CONTACT_ALREADY_BOUND
+        - INSUFFICIENT_BALANCE
+        - GIFT_STOCK_LOW
+        - GIFT_WEEKLY_LIMIT
+        - GIFT_NOT_OPEN
+        - ALREADY_VOIDED
+        - LEDGER_MISMATCH
+        - INTERNAL
+        - DB_TIMEOUT
+        - DEPENDENCY_UNAVAILABLE
+        - RATE_LIMITED
+    LoginInput:
+      type: object
+      required: [channel]
+      properties:
+        channel: { type: string, enum: [wechat, phone] }
+        code: { type: string, description: 微信通道必填；code 换 openid }
+        phone: { type: string, pattern: '^1\\d{10}$', description: 手机号登录必填，11 位 }
+        otp: { type: string, description: 手机号登录必填，6 位登录码，由 send-login-code 签发 }
+        orgId:
+          type: string
+          description: >-
+            可选、只是意图不是权限来源。缺省时服务端按 memberships 解析唯一 active orgId；多 org 未指定 → 400；
+            显式指定跨园 orgId（不属本人 active memberships）→ 403 FORBIDDEN_ROLE。
+        client: { type: string }
+    TokenClaims:
+      type: object
+      description: >-
+        server 签发的 identity JWT 载荷，八端（含单机 app 云登录）唯一身份权威。
+        客户端只携带令牌，claims 不可改；授权只从此处取，入口参数一律不参与。
+      required: [sub, orgId, role, scope, classIdScope, childIdScope, tokenVersion, iat, exp, jti]
+      properties:
+        sub: { type: string, description: 统一账号 userId；pin 会话为 pin:<childId> }
+        orgId: { type: string }
+        role: { type: string, enum: [parent, teacher, principal, sysAdmin] }
+        scope: { type: string, enum: [identity, 'pin:readonly'] }
+        classIdScope:
+          type: array
+          items: { type: string }
+        childIdScope:
+          type: array
+          items: { type: string }
+        membershipRef: { type: string, description: 仅 identity 令牌含 memberships 记录 id }
+        tokenVersion: { type: integer, description: 升权/切换后自增使旧令牌立即失效 }
+        iat: { type: integer, description: 秒级签发时刻 }
+        exp: { type: integer, description: 秒级过期时刻 }
+        jti: { type: string }
+        client: { type: string }
+    LoginResult:
+      type: object
+      properties:
+        token:
+          type: string
+          description: server 签发的 identity JWT；claims 见 TokenClaims（role/orgId/scope/classIdScope/childIdScope/tokenVersion）
+        identities:
+          type: array
+          description: 有权限身份清单，前端只读渲染、不硬编码分级
+          items: { $ref: '#/components/schemas/IdentityItem' }
+        policy: { $ref: '#/components/schemas/IdentityPolicy' }
+        scope: { type: string, enum: [identity, 'pin:readonly'] }
+        expiresIn: { type: integer }
+        needBinding:
+          type: boolean
+          description: >-
+            是否仍需补绑联系方式。微信通道按 users 的 phone_verified_at/email_verified_at 判定；
+            为 true 时前端引导补绑，但登录不被阻断（token 正常签发）。
+        bindingMethods:
+          type: array
+          description: 仅 needBinding=true 时出现；可补绑的方式清单。
+          items: { type: string, enum: [phone, email] }
+        workbuddyToken:
+          type: string
+          minLength: 8
+          maxLength: 4096
+          description: >-
+            双头契约第二头（D-M2=A 裁决）：server 代建 WorkBuddy 会话后下发的裸 access token，
+            仅内存保存，禁止 Bearer 前缀，禁止写入日志；缺失时受保护端点 401 WB_TOKEN_REQUIRED。
+            每次请求将该裸值放入 X-WorkBuddy-Token，不写 storage、不进其他响应字段或审计。
+            SDK 会话建不起来时该字段缺省，不阻塞 JWT 登录；真伪由数据面网关裁决，
+            server 只做格式校验（见 WORKBUDDY-IMPL-SPEC §1.2/§1.4）。
+    SendLoginCodeInput:
+      type: object
+      required: [phone]
+      properties:
+        phone:
+          type: string
+          pattern: '^1\\d{10}$'
+          description: 11 位手机号明文，仅此处出现；服务端 HMAC(sha256, JWT_SECRET) 摘要为 phoneHash，明文不进日志/限流 key
+    BindingStatusView:
+      type: object
+      required: [needBinding, phoneBound, emailBound, methods]
+      properties:
+        needBinding: { type: boolean, description: phoneBound 与 emailBound 均为 false 时为 true }
+        phoneBound: { type: boolean }
+        emailBound: { type: boolean }
+        methods:
+          type: array
+          description: 可补绑的方式清单。
+          items: { type: string, enum: [phone, email] }
+    BindPhoneInput:
+      type: object
+      required: [phone, otp]
+      properties:
+        phone: { type: string, pattern: '^1\d{10}$', description: 11 位手机号；HMAC 哈希后查重，明文不进日志 }
+        otp: { type: string, pattern: '^\d{6}$', description: 6 位短信验证码，服务端注入适配器校验 }
+    BindEmailInput:
+      type: object
+      required: [email, code]
+      properties:
+        email: { type: string, format: email, maxLength: 254, description: HMAC 哈希后查重，明文不进日志 }
+        code: { type: string, pattern: '^\d{6}$', description: 6 位邮件验证码，服务端注入适配器校验 }
+    BindResult:
+      type: object
+      required: [needBinding, bound]
+      properties:
+        needBinding: { type: boolean, enum: [false], description: 绑定成功后恒为 false }
+        bound: { type: string, enum: [phone, email] }
+    SendBindingCodeInput:
+      type: object
+      required: [channel, target]
+      properties:
+        channel: { type: string, enum: [phone, email], description: 发送渠道；phone=腾讯云 SMS，email=腾讯云邮件推送 }
+        target: { type: string, description: 手机号（11 位）或邮箱（≤254）；仅此处明文出现，服务端 HMAC 摘要后不留存明文；userId 只从令牌取，body 不接受 }
+    SendCodeResult:
+      type: object
+      required: [sent, channel, maskedTarget]
+      properties:
+        sent: { type: boolean, enum: [true], description: 已受理发送；不代表验证码明文或送达回执 }
+        channel: { type: string, enum: [phone, email] }
+        maskedTarget: { type: string, description: 脱敏目标，如 138****1234 / a***@example.com；不回显完整手机号或邮箱 }
+    PinLoginInput:
+      type: object
+      required: [orgId, parentCode]
+      properties:
+        orgId: { type: string }
+        parentCode: { type: string, description: 6 位孩子口令；明文只此处比对，绝不入日志/令牌 }
+        client: { type: string }
+    SwitchIdentityInput:
+      type: object
+      required: [toRole]
+      properties:
+        toRole: { type: string, enum: [parent, teacher, principal, sysAdmin] }
+        toScopeId: { type: string }
+        verifyToken: { type: string, description: 升权二次验证凭据，绝不由前端自报成功 }
+        client: { type: string }
+    SwitchChildInput:
+      type: object
+      required: [childId]
+      properties:
+        childId: { type: string }
+    IdentityItem:
+      type: object
+      required: [role, level, label, scope, scopeId]
+      properties:
+        role: { type: string, enum: [parent, teacher, principal, sysAdmin] }
+        level: { type: integer }
+        label: { type: string }
+        scope: { type: string, enum: [org, class, child] }
+        scopeId: { type: string }
+    IdentityPolicy:
+      type: object
+      properties:
+        levels:
+          type: array
+          items:
+            type: object
+            properties:
+              role: { type: string }
+              level: { type: integer }
+              label: { type: string }
+        escalateRule: { type: string, enum: ['delta>=1'] }
+        retryLimit: { type: integer, example: 5 }
+        lockSeconds: { type: integer, example: 60 }
+    AddPointsInput:
+      type: object
+      required: [childId, classId, delta, reason]
+      properties:
+        childId: { type: string }
+        classId: { type: string }
+        delta: { type: integer, description: 小红花整数，可负 }
+        reason: { type: string }
+        tags: { type: array, items: { type: string } }
+        batchId: { type: string }
+        idempotencyKey: { type: string, format: uuid }
+    OnBehalfInput:
+      allOf:
+        - $ref: '#/components/schemas/AddPointsInput'
+        - type: object
+          required: [onBehalfOfClassId]
+          properties:
+            onBehalfOfClassId: { type: string }
+    BalanceView:
+      type: object
+      properties:
+        childId: { type: string }
+        small: { type: integer }
+        big: { type: integer }
+        progress: { type: object }
+    LedgerQueryInput:
+      type: object
+      description: 全部可选；orgId/ownerId/role 不接受，归属只从令牌取
+      properties:
+        childId: { type: string, maxLength: 128 }
+        classId: { type: string, maxLength: 128 }
+        since: { type: string, description: ISO 8601 字符串；规范为 UTC 毫秒串后作为 at 下界 }
+        limit: { type: integer, minimum: 1, maximum: 100, default: 20, description: 超过 100 钳制到 100 }
+    LedgerQueryView:
+      type: object
+      required: [rows]
+      properties:
+        rows:
+          type: array
+          items: { $ref: '#/components/schemas/LedgerEntry' }
+    LedgerEntry:
+      type: object
+      description: camelCase 流水行；void 行照常返回，由客户端本地汇总余额
+      properties:
+        id: { type: string }
+        orgId: { type: string }
+        classId: { type: string }
+        childId: { type: string }
+        delta: { type: integer, description: 小红花整数，可负 }
+        reason: { type: string }
+        tags: { type: array, items: { type: string } }
+        batchId: { type: string }
+        operatorId: { type: string }
+        void: { type: boolean }
+        voidAt: { type: string }
+        voidBy: { type: string }
+        at: { type: string }
+        settleDate: { type: string }
+        idempotencyKey: { type: string }
+        onBehalfOfClassId: { type: string, description: 仅代加条目含此字段 }
+        notifyStatus: { type: string, enum: [pending, sent, failed], description: 仅代加条目含此字段 }
+    RedeemInput:
+      type: object
+      required: [childId, giftId]
+      properties:
+        childId: { type: string }
+        giftId: { type: string }
+        idempotencyKey: { type: string, format: uuid }
+        costSmall: { type: integer, description: '客户端传值一律忽略，服务端重算' }
+        costBig: { type: integer, description: '客户端传值一律忽略，服务端重算' }
+    VisibilityConfig:
+      type: object
+      description: 10 项平铺开关 + 6 红线键恒 false
+      properties:
+        flower: { type: boolean }
+        attendance: { type: boolean }
+        duty: { type: boolean }
+        daily: { type: boolean }
+        care: { type: boolean }
+        observation: { type: boolean }
+        healthTemp: { type: boolean }
+        medicineDetail: { type: boolean }
+        absenceReason: { type: boolean }
+        observationPhoto: { type: boolean }
+    VisibilityLocks:
+      type: object
+      description: 仅四项敏感键可锁；模块键入集 → 400
+      properties:
+        healthTemp: { type: boolean }
+        medicineDetail: { type: boolean }
+        absenceReason: { type: boolean }
+        observationPhoto: { type: boolean }
+    VisibilityView:
+      type: object
+      properties:
+        classId: { type: string, nullable: true }
+        config: { $ref: '#/components/schemas/VisibilityConfig' }
+        locked: { $ref: '#/components/schemas/VisibilityLocks' }
+        version: { type: integer }
+        orgVersion: { type: integer }
+        classVersion: { type: integer }
+        fingerprint: { type: string, example: '3.1' }
+    WriteVisibilityInput:
+      type: object
+      properties:
+        classId: { type: string, description: 省略=园所默认 }
+        config: { $ref: '#/components/schemas/VisibilityConfig' }
+        locks: { $ref: '#/components/schemas/VisibilityLocks' }
+        reason: { type: string }
+    ParentScope:
+      type: object
+      properties:
+        allowedChildIds:
+          type: array
+          items: { type: string }
+        allowedKeys:
+          type: array
+          items: { type: string }
+        allowedModules:
+          type: array
+          items: { type: string }
+        allowedSensitive:
+          type: array
+          items: { type: string }
+        perChild: { type: object, additionalProperties: true }
+        visibilityVersion: { type: string }
+        tokenScope: { type: string, enum: [identity, 'pin:readonly'] }
+security:
+  - bearerAuth: []

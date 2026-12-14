@@ -1,0 +1,88 @@
+/* 小程序全局视觉 token（与 @hhf/ui/tokens.css 同源，暖白+花红+金，8px 网格） */
+page {
+  --paper: #FFFCF8;
+  --surface: #FFFFFF;
+  --paper2: #F5F0E8;
+  --ink: #2E2A26;
+  --ink2: #6B645C;
+  --line: #E9E1D6;
+  --red: #C97C7E;
+  --red-d: #D0575A;
+  --red-soft: #FBEDED;
+  --gold: #D9A441;
+  --ok: #6E9A72;
+  --fs-1: 24rpx;
+  --fs-2: 28rpx;
+  --fs-3: 36rpx;
+  --fs-4: 48rpx;
+  --space-1: 8rpx;
+  --space-2: 16rpx;
+  --space-3: 24rpx;
+  --space-4: 32rpx;
+  --space-6: 48rpx;
+  --space-8: 64rpx;
+  --tap: 88rpx;
+  --r-sm: 18rpx;
+  --r-card: 28rpx;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: var(--fs-2);
+  line-height: 1.5;
+}
+.view { padding: var(--space-4); min-height: 100vh; }
+.card { padding: var(--space-4); margin-bottom: var(--space-3); border: 1rpx solid var(--line); border-radius: var(--r-card); background: var(--surface); }
+.h1 { font-size: var(--fs-3); font-weight: 500; }
+.muted { color: var(--ink2); font-size: var(--fs-1); }
+.row { display: flex; align-items: center; gap: var(--space-2); }
+
+/* 绑定页（主包）：暖白底 + 暖红强调 + 暖金次按钮；单列，间距只用 4/8/12/16/24/32px 刻度 */
+.bind-page { padding-bottom: var(--space-6); }
+.bind-desc { display: block; margin-top: var(--space-2); }
+.bind-entry { color: var(--ink); }
+.entry-body { display: flex; flex-direction: column; gap: var(--space-2); }
+.bind-tabs { display: flex; gap: var(--space-2); margin-bottom: var(--space-3); }
+.bind-tab {
+  flex: 1;
+  min-height: var(--tap);
+  padding: var(--space-2) var(--space-3);
+  border: 1rpx solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: var(--fs-2);
+  font-weight: 400;
+  line-height: 1.5;
+}
+.bind-tab.is-active {
+  border-color: var(--red-d);
+  background: var(--red-soft);
+  color: var(--ink);
+}
+.field { margin-bottom: var(--space-3); }
+.field-label { display: block; margin-bottom: var(--space-2); color: var(--ink2); font-size: var(--fs-1); }
+.input {
+  width: 100%;
+  min-height: var(--tap);
+  padding: var(--space-2) var(--space-3);
+  border: 1rpx solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: var(--fs-2);
+  line-height: 1.5;
+}
+.code-row { align-items: stretch; }
+.code-input { flex: 1; }
+.btn-ghost, .btn-primary, .btn-secondary {
+  min-height: var(--tap);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--r-sm);
+  font-size: var(--fs-2);
+  font-weight: 400;
+  line-height: 1.5;
+}
+.btn-ghost { border: 1rpx solid var(--red-d); background: var(--surface); color: var(--ink); min-width: var(--tap); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.btn-primary { margin-top: var(--space-2); border: 1rpx solid var(--red-d); background: var(--red-d); color: var(--surface); font-size: 44rpx; font-weight: 700; }
+.btn-secondary { margin-top: var(--space-2); border: 1rpx solid var(--gold); background: var(--surface); color: var(--ink); }
+.btn-ghost:active, .btn-primary:active, .btn-secondary:active, .bind-tab:active { opacity: .85; }
+.err { display: block; margin-bottom: var(--space-2); color: var(--red-d); font-size: var(--fs-1); }

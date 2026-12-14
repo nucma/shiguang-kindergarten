@@ -1,0 +1,62 @@
+/* =========================================================
+   @hhf/ui · 八端共用视觉基线（暖白 + 花红 + 金，8px 网格）
+   来源：app/assets/style.css 与 DESIGN-identity.md §4.2 / DESIGN-parent-visibility.md §5
+   唯一 token 源；组件与页面只引用变量，不写字面色值（P0-2）。
+   ========================================================= */
+:root {
+  --paper: #FFFCF8;
+  --surface: #FFFFFF;
+  --paper2: #F5F0E8;
+  --ink: #2E2A26;
+  --ink2: #6B645C;
+  --ink3: #A29A90; /* 仅装饰，禁作文字（对比 2.6:1） */
+  --line: #E9E1D6;
+  --line2: #F1EBE2;
+  --red: #C97C7E;
+  --red-d: #D0575A;
+  --red-soft: #FBEDED;
+  --gold: #D9A441;
+  --gold-soft: #FBF3E2;
+  --ok: #6E9A72;
+  --warn: #C98A3E;
+  --blue: #8AA6BE;
+  --blue-soft: #EDF2F6;
+  /* 字号五档（≤5）：12 / 14 / 18 / 24 + 20 页标题 */
+  --fs-1: 12px;
+  --fs-2: 14px;
+  --fs-3: 18px;
+  --fs-4: 24px;
+  --fs-5: 20px;
+  /* 圆角：沿用 --r-sm 9 / --r-card 14 / full */
+  --r-sm: 9px;
+  --r-card: 14px;
+  /* 8px 网格刻度：4 / 8 / 12 / 16 / 24 / 32 / 48 */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+  --sans: "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: var(--fs-2);
+  line-height: 1.5;
+  letter-spacing: 0;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+::selection { background: var(--red-soft); color: var(--ink); }
+:focus-visible { outline: 2px solid var(--red-d); outline-offset: 2px; }
+/* 图标：只用 16 / 20 / 24 三档，继承文字色，与相邻文字垂直居中 */
+.ic { width: var(--fs-2); height: var(--fs-2); flex: none; vertical-align: -0.14em; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+}

@@ -1,0 +1,28 @@
+# 拾光 · 教室大屏 Tauri 2 Rust 壳
+#
+# 硬事实（SPEC.md §1.2 / §8.2 / platform/README.md）：
+# 1) Tauri 2 复用系统 WebView2，**不打包 Chromium**；安装包 1–10MB、内存低。
+# 2) 前置依赖：Rust 工具链（rustup） + 系统 WebView2 运行时（Win10/11 多数已内置，
+#    缺失需装 Evergreen Runtime）。这是运行前提，不是自带浏览器。
+# 3) 本机实测 rustc/cargo 未安装；本次只落骨架源码，**未尝试安装工具链、未执行编译**。
+#
+# 版本 0.1.0 对齐 platform/package.json 与 apps/desktop/tauri/tauri.conf.json，不单独升版本。
+
+[package]
+name = "shiguang-classroom-desktop"
+version = "0.1.0"
+description = "拾光 · 教室大屏 Tauri 2 壳（最小启动骨架）"
+authors = ["honghua-platform-skeleton"]
+edition = "2021"
+# rust-version 不写死：实际最低版本随锁定的 Tauri 小版本变化，装工具链时用最新 stable 即可。
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+# features 留空：devUrl / frontendDist 由 ../tauri.conf.json 提供，CLI 会自动管理所需 feature。
+tauri = { version = "2", features = [] }
+
+[features]
+# `tauri build` 时由 CLI 自动启用；本地 `cargo run` 走 devUrl，无需手动开。
+custom-protocol = ["tauri/custom-protocol"]

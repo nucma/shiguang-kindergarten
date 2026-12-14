@@ -1,0 +1,17 @@
+{
+  "name": "@hhf/ui",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Vue3 八端共用组件：暖白红金、8px 网格、Remix Icon sprite、零 emoji",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./tokens.css": "./src/tokens.css",
+    "./*.vue": "./src/*.vue"
+  },
+  "peerDependencies": {
+    "vue": "^3.5.0"
+  }
+}

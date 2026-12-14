@@ -1,0 +1,7 @@
+applications:
+  - name: 拾光 · 班级工作台
+    locator: wbapp_dbJ6e99kko7YfkCfsjjRiv
+  - name: 拾光 · 后端服务
+    locator: wbapp_6dmmFvtTyIqZU0LIevPfCY
+  - name: 拾光 · 后端服务
+    locator: wbapp_YHM3UPTOmecdUBM64dnl4W

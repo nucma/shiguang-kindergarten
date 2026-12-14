@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>拾光 · 班级工作台</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<div class="app">
+  <nav class="nav" id="nav"></nav>
+  <main class="main" id="main"><div class="wide" id="view"></div></main>
+</div>
+
+<div id="modalRoot"></div>
+<div class="toasts" id="toasts"></div>
+
+<!-- 云服务 SDK：异步加载，失败不阻塞单机版；加载完成后由 Cloud.init() 单例接管 -->
+<script src="assets/cloud.js"></script>
+<script src="assets/cloud-ui.js"></script>
+<script async src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-cloud-sdk@dev/lib/index.global.js"
+        onload="window.Cloud && window.Cloud.init()"
+        onerror="window.__cloudSdkFailed = true"></script>
+<script src="assets/icons.js"></script>
+<script src="assets/icons-remix.js"></script>
+<script src="assets/store.js"></script>
+<script src="assets/ui.js"></script>
+<script src="assets/care.js"></script>
+<script src="assets/app.js"></script>
+<script src="assets/pages.js"></script>
+<script src="assets/pages2.js"></script>
+<script src="assets/pages3.js"></script>
+<script src="assets/classroom-mode.js"></script>
+<script src="assets/roles.js"></script>
+<script src="assets/desktop-shell.js"></script>
+<script src="assets/sidebar-resize.js"></script>
+</body>
+</html>

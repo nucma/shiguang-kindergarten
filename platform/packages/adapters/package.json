@@ -1,0 +1,16 @@
+{
+  "name": "@hhf/adapters",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "传输适配层：CloudBase 云函数 / HTTP / 桌面 IPC / 离线 outbox，零运行时依赖",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  }
+}

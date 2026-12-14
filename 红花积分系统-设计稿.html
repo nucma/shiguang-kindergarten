@@ -1,0 +1,1380 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>幼儿红花积分系统 · 设计稿 v1</title>
+<style>
+:root{
+  --bg:#FAF7F3; --surface:#FFFFFF; --surface2:#F5F1EB; --surface3:#EFEAE2;
+  --line:#E7E1D7; --line2:#D8D1C4;
+  --ink:#2B2A26; --ink2:#6B675E; --ink3:#9A9488;
+  --red:#D0575A; --red-deep:#A83B3E; --red-soft:#FBECEC;
+  --gold:#D9A441; --gold-soft:#FAF0DC; --gold-deep:#8C6420;
+  --green:#5E8C61; --green-soft:#EDF4ED;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+  background-color:var(--bg);
+  background-image:radial-gradient(#EAE2D4 0.8px, transparent 0.8px);
+  background-size:24px 24px;
+  color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+  font-size:14px; line-height:1.65; -webkit-font-smoothing:antialiased;
+}
+.wrap{max-width:1000px;margin:0 auto;padding:0 28px 120px}
+
+/* ---------- 页头 ---------- */
+.hero{padding:86px 0 104px;border-bottom:1px solid var(--line)}
+.hero-scene{position:absolute;left:0;right:0;top:0;bottom:0;pointer-events:none;z-index:0}
+.hero-scene svg{display:block;width:100%;height:100%}
+.hero>*:not(.hero-scene){position:relative;z-index:1}
+.hero .kicker{font-size:12px;letter-spacing:.22em;color:var(--ink3);text-transform:uppercase}
+.hero h1{
+  font-family:"Songti SC","SimSun",serif;font-size:40px;font-weight:600;
+  letter-spacing:.02em;margin:18px 0 14px;line-height:1.25;
+}
+.hero p{color:var(--ink2);max-width:600px;font-size:14.5px}
+.hero h1{max-width:600px}
+.meta{display:flex;gap:10px;margin-top:22px;flex-wrap:wrap}
+.tag{
+  font-size:11.5px;padding:4px 11px;border:1px solid var(--line2);
+  border-radius:999px;color:var(--ink2);background:var(--surface);
+}
+.tag.hot{border-color:#E8C4C5;background:var(--red-soft);color:var(--red-deep)}
+
+/* ---------- 章节 ---------- */
+.sec{padding-top:64px}
+.sec-h{display:flex;align-items:baseline;gap:14px;margin-bottom:8px}
+.sec-n{
+  font-family:"Songti SC",serif;font-size:13px;color:var(--red);
+  letter-spacing:.1em;padding-top:3px;
+}
+.sec-h h2{font-size:22px;font-weight:600;letter-spacing:.01em}
+.sec p.desc{color:var(--ink2);font-size:13.5px;max-width:720px;margin-bottom:24px}
+
+/* ---------- 架构树 ---------- */
+.arch{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.arch-col{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:20px 22px}
+.arch-col h3{font-size:13px;font-weight:600;color:var(--ink3);letter-spacing:.1em;margin-bottom:14px}
+.arch-row{display:flex;align-items:flex-start;gap:10px;padding:7px 0;border-bottom:1px dashed var(--line)}
+.arch-row:last-child{border-bottom:none}
+.arch-key{font-size:12px;color:var(--red-deep);background:var(--red-soft);border-radius:5px;padding:1px 7px;flex:none;margin-top:2px}
+.arch-val{font-size:13px;color:var(--ink)}
+.arch-val small{color:var(--ink3);font-size:12px}
+
+/* ---------- 规则卡 ---------- */
+.rules{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.rule{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:20px}
+.rule .n{font-size:11px;letter-spacing:.14em;color:var(--ink3)}
+.rule h4{font-size:15px;font-weight:600;margin:8px 0 8px}
+.rule p{font-size:12.5px;color:var(--ink2);line-height:1.7}
+.rule b{color:var(--ink);font-weight:600}
+
+/* ---------- 设备框 ---------- */
+.device{
+  background:var(--surface);border:1px solid var(--line);border-radius:18px;
+  overflow:hidden;margin-top:6px;box-shadow:0 2px 10px rgba(43,42,38,.045);
+}
+.device-bar{
+  height:46px;display:flex;align-items:center;justify-content:space-between;
+  padding:0 20px;background:var(--surface2);border-bottom:1px solid var(--line);
+  font-size:12px;color:var(--ink3);
+}
+.device-bar .left{display:flex;align-items:center;gap:12px;color:var(--ink2)}
+.device-bar .dot{width:6px;height:6px;border-radius:50%;background:var(--green)}
+.app{display:flex;min-height:520px}
+
+/* 侧栏 */
+.nav{
+  width:82px;flex:none;background:var(--surface2);border-right:1px solid var(--line);
+  padding:16px 0;display:flex;flex-direction:column;align-items:center;gap:4px;
+}
+.nav-i{
+  width:64px;padding:9px 0;border-radius:10px;text-align:center;font-size:10.5px;
+  color:var(--ink3);line-height:1.3;
+}
+.nav-i svg{display:block;margin:0 auto 4px}
+.nav-i.on{background:var(--surface);color:var(--red-deep);box-shadow:0 1px 3px rgba(0,0,0,.05)}
+
+/* 主区 */
+.main{flex:1;padding:18px 20px 22px;min-width:0}
+.main-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.main-h h3{font-size:16px;font-weight:600}
+.main-h h3 span{font-size:12px;color:var(--ink3);font-weight:400;margin-left:8px}
+.btn{
+  font-size:12px;padding:6px 13px;border-radius:8px;border:1px solid var(--line2);
+  background:var(--surface);color:var(--ink2);cursor:default;white-space:nowrap;
+}
+.btn.primary{background:var(--red);border-color:var(--red);color:#fff}
+.btn.ghost{border-style:dashed}
+
+/* 理由 chips */
+.reasons{display:flex;gap:7px;margin-bottom:15px;flex-wrap:wrap}
+.chip{
+  font-size:11.5px;padding:5px 11px;border-radius:999px;border:1px solid var(--line2);
+  color:var(--ink2);background:var(--surface);
+}
+.chip.on{background:var(--red-soft);border-color:#E8C4C5;color:var(--red-deep)}
+
+/* 孩子网格 */
+.grid{display:grid;grid-template-columns:repeat(5,1fr);gap:9px}
+.kid{
+  border:1px solid var(--line);border-radius:12px;padding:10px 8px 9px;
+  text-align:center;background:var(--surface);position:relative;
+}
+.kid.ready{border-color:#E3C27E;background:var(--gold-soft)}
+.kid.off{opacity:.45}
+.av{
+  width:36px;height:36px;border-radius:50%;margin:0 auto 6px;
+  display:flex;align-items:center;justify-content:center;
+  font-size:13px;color:#5C574C;background:var(--surface3);
+}
+.av.a1{background:#F5E3E3;color:#9E5254}
+.av.a2{background:#E4EEE4;color:#4E7350}
+.av.a3{background:#EFE8F3;color:#6F5680}
+.av.a4{background:#F8EEDD;color:#8C6420}
+.av.a5{background:#E3EDF5;color:#4A6B85}
+.av.a6{background:#FAE7DE;color:#A2603C}
+.av.a7{background:#E6F0EA;color:#3F6B57}
+.av.a8{background:#F0E8DE;color:#7A6A55}
+.kname{font-size:12px;color:var(--ink);margin-bottom:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.knum{font-size:11.5px;color:var(--red-deep);display:flex;align-items:center;justify-content:center;gap:3px}
+.knum small{color:var(--ink3);font-size:10.5px}
+.bar{height:3px;border-radius:2px;background:var(--surface3);margin-top:7px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--red);border-radius:2px}
+.kid.ready .bar i{background:var(--gold)}
+.flag{
+  position:absolute;top:-6px;right:-4px;font-size:9.5px;padding:1px 6px;
+  border-radius:999px;background:var(--gold);color:#fff;letter-spacing:.04em;
+}
+.hint{font-size:11.5px;color:var(--ink3);margin-top:14px;display:flex;gap:16px;flex-wrap:wrap}
+.hint b{color:var(--ink2);font-weight:500}
+
+/* 详情页 */
+.detail{display:grid;grid-template-columns:250px 1fr;gap:18px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px}
+.panel h4{font-size:13px;font-weight:600;color:var(--ink3);letter-spacing:.08em;margin-bottom:14px}
+.big-av{
+  width:74px;height:74px;border-radius:50%;background:#F5E3E3;color:#9E5254;
+  display:flex;align-items:center;justify-content:center;font-size:24px;margin:0 auto 12px;
+}
+.stat-row{display:flex;justify-content:space-between;font-size:12.5px;padding:6px 0;border-bottom:1px dashed var(--line)}
+.stat-row:last-child{border:none}
+.stat-row span:last-child{color:var(--ink);font-weight:500}
+.timeline{display:flex;flex-direction:column;gap:0}
+.tl{display:flex;gap:12px;padding:9px 0;border-bottom:1px solid var(--surface3)}
+.tl:last-child{border:none}
+.tl-d{font-size:11px;color:var(--ink3);width:46px;flex:none;padding-top:1px}
+.tl-b{flex:1;min-width:0}
+.tl-t{font-size:12.5px;color:var(--ink)}
+.tl-t em{font-style:normal;font-size:10.5px;color:var(--ink3);margin-left:6px}
+.tl-v{font-size:12px;color:var(--red-deep);flex:none}
+.tl-v.minus{color:var(--ink3)}
+.dims{display:flex;flex-direction:column;gap:8px}
+.dim{display:flex;align-items:center;gap:8px;font-size:11.5px;color:var(--ink2)}
+.dim .lb{width:34px;flex:none;color:var(--ink3)}
+.dim .tr{flex:1;height:6px;background:var(--surface3);border-radius:3px;overflow:hidden}
+.dim .tr i{display:block;height:100%;background:#C97C7E;border-radius:3px}
+.dim .vv{width:16px;text-align:right;color:var(--ink);font-size:11px}
+
+/* 礼品 */
+.gifts{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.gift{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--surface)}
+.gift-img{height:66px;background:var(--surface2);display:flex;align-items:center;justify-content:center}
+.gift-b{padding:9px 10px 10px}
+.gift-b h5{font-size:12.5px;font-weight:500;margin-bottom:3px}
+.gift-b small{font-size:11px;color:var(--ink3);display:block}
+.gift-p{font-size:11.5px;color:var(--red-deep);margin-top:5px}
+.gift-p.lock{color:var(--ink3)}
+
+/* 数据页 */
+.charts{display:grid;grid-template-columns:1.15fr 1fr;gap:14px}
+.bars{display:flex;align-items:flex-end;gap:10px;height:120px;padding-top:8px}
+.bcol{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end}
+.bcol i{width:22px;background:#E3B7B8;border-radius:4px 4px 0 0;display:block}
+.bcol.mid i{background:var(--red)}
+.bcol span{font-size:10.5px;color:var(--ink3)}
+.warn-list{display:flex;flex-direction:column;gap:8px}
+.warn{
+  display:flex;align-items:center;gap:10px;padding:9px 11px;
+  background:var(--red-soft);border:1px solid #F0D3D4;border-radius:9px;font-size:12px;
+}
+.warn b{font-weight:600;color:var(--red-deep)}
+.warn small{color:var(--ink2);margin-left:auto;font-size:11px}
+
+/* 手机 */
+.phones{display:flex;gap:24px;justify-content:center;flex-wrap:wrap}
+.phone{
+  width:340px;flex:none;background:var(--surface);border:1px solid var(--line);
+  border-radius:26px;overflow:hidden;box-shadow:0 3px 14px rgba(43,42,38,.06);
+}
+.p-status{height:30px;display:flex;align-items:center;justify-content:space-between;padding:0 20px;font-size:10.5px;color:var(--ink3);background:var(--surface)}
+.p-body{padding:6px 18px 26px}
+.p-title{font-family:"Songti SC",serif;font-size:19px;font-weight:600;margin-bottom:2px}
+.p-sub{font-size:11.5px;color:var(--ink3);margin-bottom:16px}
+
+.p-hero{
+  background:var(--red-soft);border-radius:16px;padding:18px 16px;text-align:center;margin-bottom:14px;
+}
+.p-hero .n{font-family:"Songti SC",serif;font-size:38px;font-weight:600;color:var(--red-deep);line-height:1}
+.p-hero .u{font-size:11.5px;color:var(--ink2);margin-top:6px}
+.p-hero .split{
+  display:flex;justify-content:center;gap:18px;margin-top:14px;padding-top:12px;
+  border-top:1px dashed #E8C4C5;font-size:11px;color:var(--ink2);
+}
+.p-hero .split b{font-size:13px;color:var(--ink);font-weight:600;margin-right:3px}
+
+.p-card{background:var(--surface2);border-radius:12px;padding:13px 14px;margin-bottom:10px}
+.p-card .ch{font-size:11px;color:var(--ink3);letter-spacing:.08em;margin-bottom:9px}
+.p-tl{display:flex;justify-content:space-between;font-size:11.5px;padding:5px 0;border-bottom:1px dashed var(--line2)}
+.p-tl:last-child{border:none}
+.p-tl span:last-child{color:var(--red-deep)}
+
+/* 纸质报告 */
+.report{
+  background:#FFFDF9;border:1px solid var(--line2);border-radius:4px;
+  padding:22px 20px;box-shadow:0 6px 18px rgba(43,42,38,.07);
+}
+.rp-head{text-align:center;padding-bottom:14px;border-bottom:1px solid var(--line2)}
+.rp-head h4{font-family:"Songti SC",serif;font-size:18px;font-weight:600;letter-spacing:.08em}
+.rp-head p{font-size:10.5px;color:var(--ink3);margin-top:5px;letter-spacing:.06em}
+.rp-body{display:flex;flex-direction:column;gap:13px;padding-top:14px}
+.rp-block .t{font-size:10.5px;color:var(--red-deep);letter-spacing:.1em;margin-bottom:6px}
+.rp-block .c{font-size:11.5px;color:var(--ink2);line-height:1.75}
+.rp-block .c b{color:var(--ink);font-weight:600}
+.rp-quote{
+  border-left:2px solid #E3C27E;padding-left:10px;font-size:11.5px;
+  color:var(--ink2);line-height:1.8;font-style:normal;
+}
+.rp-foot{
+  display:flex;justify-content:space-between;align-items:flex-end;
+  margin-top:16px;padding-top:12px;border-top:1px solid var(--line2);font-size:10px;color:var(--ink3);
+}
+.stamp{
+  width:44px;height:44px;border:1px solid #D9A0A1;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  font-size:8px;color:#C06A6C;text-align:center;line-height:1.2;
+  transform:rotate(-9deg);letter-spacing:.04em;
+}
+
+/* 流程 */
+.flow{display:grid;grid-template-columns:repeat(4,1fr);gap:0;margin-top:6px}
+.step{position:relative;padding:0 14px 0 0}
+.step:last-child{padding-right:0}
+.step .num{
+  width:22px;height:22px;border-radius:50%;background:var(--red);color:#fff;
+  font-size:11px;display:flex;align-items:center;justify-content:center;margin-bottom:10px;
+}
+.step h5{font-size:13px;font-weight:600;margin-bottom:5px}
+.step p{font-size:11.5px;color:var(--ink2);line-height:1.7}
+.step::after{
+  content:"";position:absolute;top:11px;left:30px;right:6px;height:1px;
+  background:var(--line2);
+}
+.step:last-child::after{display:none}
+
+/* 待定 */
+.opens{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.open{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+.open h5{font-size:13px;font-weight:600;margin-bottom:6px;display:flex;gap:8px;align-items:baseline}
+.open h5 i{font-style:normal;font-size:11px;color:var(--ink3)}
+.open p{font-size:12px;color:var(--ink2);line-height:1.7}
+
+.foot{margin-top:70px;padding-top:24px;border-top:1px solid var(--line);font-size:11.5px;color:var(--ink3)}
+
+/* ---------- 卡通装饰层 ---------- */
+.hero{position:relative}
+.hero-deco{position:absolute;right:-6px;top:30px;width:212px;pointer-events:none}
+.sec-h{gap:11px}
+.sec-ico{width:21px;height:21px;flex:none;margin-top:-1px;opacity:.8}
+.sec-ico svg{display:block;width:100%;height:100%}
+
+.avd{position:relative;width:36px;height:36px;margin:0 auto 6px}
+.avd .av{margin:0;width:36px;height:36px}
+.badge{
+  position:absolute;right:-7px;bottom:-5px;display:flex;align-items:center;gap:2px;
+  background:#fff;border:1px solid #EBCB8B;border-radius:999px;
+  font-size:9px;line-height:1;color:var(--gold-deep);padding:2px 4px 2px 3px;
+}
+.badge svg{width:8px;height:8px;display:block;color:var(--gold)}
+.fi{width:11px;height:11px;flex:none;color:var(--red)}
+
+.gift-img{position:relative;background:linear-gradient(#FBF7F0,#F5F0E6)}
+.gift-orb{width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center}
+
+.report{position:relative;overflow:hidden}
+.rp-mark{position:absolute;right:-16px;top:-14px;width:84px;height:84px;opacity:.13;pointer-events:none}
+
+.merge{
+  margin-top:24px;background:var(--surface);border:1px solid var(--line);
+  border-radius:16px;padding:22px 26px;display:flex;align-items:center;gap:30px;
+}
+.merge-ring{position:relative;width:158px;height:158px;flex:none}
+.mf{position:absolute;left:50%;top:50%;width:15px;height:15px;margin:-7.5px 0 0 -7.5px;color:#E59597}
+.mf svg{width:15px;height:15px;display:block}
+.mbig{
+  position:absolute;left:50%;top:50%;width:62px;height:62px;margin:-31px 0 0 -31px;
+  color:var(--red);display:flex;align-items:center;justify-content:center;
+}
+.mbig svg{width:62px;height:62px}
+.merge-txt h5{font-size:15px;font-weight:600;margin-bottom:8px}
+.merge-txt p{font-size:12.5px;color:var(--ink2);line-height:1.8;max-width:420px}
+.merge-txt em{font-style:normal;color:var(--red-deep);font-weight:600}
+
+/* ---------- 签到 ---------- */
+.sign-row{display:grid;grid-template-columns:repeat(5,1fr);gap:9px}
+.sign{border:1px solid var(--line);border-radius:12px;padding:11px 6px 9px;text-align:center;background:var(--surface);position:relative}
+.sign.miss{border-style:dashed;background:var(--surface2)}
+.sign.late{border-color:#E3C27E;background:var(--gold-soft)}
+.sign .avd{width:42px;height:42px;margin:0 auto 5px}
+.sign .avd .av{width:42px;height:42px;font-size:14px}
+.sign .kname{font-size:11.5px;color:var(--ink)}
+.sign .tm{font-size:10px;color:var(--ink3);font-variant-numeric:tabular-nums;margin-top:1px}
+.sign.late .tm{color:var(--gold-deep)}
+.sign.miss .kname{color:var(--ink3)}
+.sign .in{position:absolute;top:6px;right:6px;width:12px;height:12px;color:var(--green)}
+
+.tbl{width:100%;border-collapse:collapse;font-size:11.5px}
+.tbl th{text-align:left;font-weight:500;color:var(--ink3);font-size:10.5px;padding:0 0 7px;border-bottom:1px solid var(--line2)}
+.tbl td{padding:7px 0;border-bottom:1px dashed var(--line);color:var(--ink2)}
+.tbl td.nm{color:var(--ink);font-weight:500}
+.tbl td.tm{font-variant-numeric:tabular-nums}
+.st{font-size:10px;padding:1px 6px;border-radius:4px;white-space:nowrap}
+.st.ok{background:var(--green-soft);color:var(--green)}
+.st.warn{background:var(--gold-soft);color:var(--gold-deep)}
+.st.mut{background:var(--surface3);color:var(--ink3)}
+.num{font-variant-numeric:tabular-nums}
+
+/* ---------- 值日 ---------- */
+.duties{display:grid;grid-template-columns:repeat(4,1fr);gap:11px}
+.duty{border:1px solid var(--line);border-radius:12px;background:var(--surface);overflow:hidden;text-align:center}
+.duty .cord{height:9px;background:repeating-linear-gradient(45deg,#DFD5C3 0 4px,#EFE8DA 4px 8px);border-bottom:1px solid var(--line)}
+.duty .bd{padding:11px 8px 12px}
+.duty .av{width:34px;height:34px;margin:0 auto}
+.duty .role{font-size:10.5px;color:var(--ink3);margin-top:7px}
+.duty .nm{font-size:12.5px;font-weight:500;margin-top:2px}
+.tasks{display:flex;flex-direction:column}
+.task{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px dashed var(--line);font-size:12px}
+.task:last-child{border:none}
+.tick{width:15px;height:15px;border-radius:4px;border:1.5px solid var(--line2);flex:none;display:flex;align-items:center;justify-content:center}
+.tick.on{background:var(--green);border-color:var(--green)}
+.tick.on svg{width:9px;height:9px;color:#fff}
+.task .who{margin-left:auto;font-size:10.5px;color:var(--ink3)}
+.rota{display:flex;flex-direction:column;gap:0}
+.rota-r{display:flex;align-items:center;gap:9px;padding:7px 0;border-bottom:1px dashed var(--line);font-size:11.5px}
+.rota-r:last-child{border:none}
+.rota-r .d{width:34px;flex:none;color:var(--ink3);font-size:11px}
+.rota-r .mins{display:flex;gap:3px;flex-wrap:wrap}
+
+/* ---------- 转盘 ---------- */
+.wheel-wrap{display:flex;gap:30px;align-items:center}
+.wheel{width:198px;height:198px;flex:none;position:relative}
+.wheel-hub{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:50px;height:50px;border-radius:50%;background:#fff;border:1px solid var(--line2);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;color:var(--red-deep)}
+.pointer{position:absolute;left:50%;top:0;transform:translateX(-50%);width:0;height:0;border-left:7px solid transparent;border-right:7px solid transparent;border-top:13px solid var(--red)}
+.picklist{flex:1;min-width:0}
+.pick-row{display:flex;align-items:center;gap:9px;font-size:11.5px;padding:6px 0;border-bottom:1px dashed var(--line)}
+.pick-row:last-child{border:none}
+
+/* ---------- 分组 ---------- */
+.groups{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+.grp{border:1px solid var(--line);border-radius:12px;padding:12px 9px 13px;background:var(--surface);text-align:center}
+.grp .gh{width:26px;height:26px;border-radius:8px;margin:0 auto 7px;display:flex;align-items:center;justify-content:center}
+.grp .gn{font-size:12px;font-weight:500}
+.grp .gs{font-size:10px;color:var(--ink3);margin-top:1px}
+.minis{display:flex;flex-wrap:wrap;gap:4px;justify-content:center;margin-top:9px}
+.mini{width:24px;height:24px;border-radius:50%;font-size:10px;display:flex;align-items:center;justify-content:center}
+
+/* ---------- 工具箱 ---------- */
+.tools{display:grid;grid-template-columns:repeat(3,1fr);gap:11px}
+.tool{border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--surface);display:flex;flex-direction:column;gap:8px}
+.tool .th{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:500}
+.tool .orb{width:26px;height:26px;border-radius:8px;display:flex;align-items:center;justify-content:center;flex:none}
+.tool p{font-size:11px;color:var(--ink3);line-height:1.65;margin:0}
+.cups{display:flex;gap:4px}
+.cup{width:12px;height:16px;border-radius:2px 2px 5px 5px;border:1.5px solid var(--line2);border-top-width:3px}
+.cup.on{border-color:#8FB08F;background:#E8F1E8}
+.faces{display:flex;gap:6px;align-items:center}
+.face{width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:9px;color:#fff}
+.timer{font-family:-apple-system,"SF Mono",Consolas,monospace;font-size:15px;font-weight:500;color:var(--ink);letter-spacing:.03em}
+
+.strip{
+  display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:11.5px;color:var(--ink2);
+  background:var(--surface2);border:1px solid var(--line);border-radius:9px;padding:10px 13px;margin-top:14px;
+}
+.strip .k{color:var(--red-deep);background:var(--red-soft);border-radius:4px;padding:1px 6px;font-size:10px;flex:none}
+.strip b{font-weight:500;color:var(--ink)}
+
+.seg{display:flex;border:1px solid var(--line2);border-radius:8px;overflow:hidden;background:var(--surface)}
+.seg span{font-size:11.5px;padding:5px 12px;color:var(--ink3);border-right:1px solid var(--line)}
+.seg span:last-child{border-right:none}
+.seg span.on{background:var(--surface2);color:var(--ink);font-weight:500}
+.meta-line{display:flex;justify-content:space-between;align-items:center;font-size:10.5px;color:var(--ink3);margin-top:12px;padding-top:9px;border-top:1px dashed var(--line)}
+
+.deco-line{display:block;margin:26px auto 0;width:120px;opacity:.35}
+
+@media(max-width:820px){
+  .hero-deco{display:none}
+  .merge{flex-direction:column;text-align:center;gap:18px}
+  .sign-row{grid-template-columns:repeat(3,1fr)}
+  .duties{grid-template-columns:repeat(2,1fr)}
+  .groups{grid-template-columns:repeat(2,1fr)}
+  .tools{grid-template-columns:1fr}
+  .wheel-wrap{flex-direction:column}
+  .wrap{padding:0 18px 80px}
+  .hero h1{font-size:30px}
+  .arch,.rules,.charts,.opens{grid-template-columns:1fr}
+  .grid{grid-template-columns:repeat(3,1fr)}
+  .detail{grid-template-columns:1fr}
+  .flow{grid-template-columns:1fr 1fr;row-gap:22px}
+  .step::after{display:none}
+  .gifts{grid-template-columns:repeat(2,1fr)}
+}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-flower" viewBox="0 0 24 24">
+      <g fill="currentColor">
+        <circle cx="12" cy="6.6" r="3.6"/><circle cx="17.4" cy="10.4" r="3.6"/>
+        <circle cx="15.3" cy="16.6" r="3.6"/><circle cx="8.7" cy="16.6" r="3.6"/>
+        <circle cx="6.6" cy="10.4" r="3.6"/>
+      </g>
+      <circle cx="12" cy="12" r="2.3" fill="#F2C94C"/>
+    </symbol>
+    <symbol id="i-flower-big" viewBox="0 0 24 24">
+      <g fill="currentColor">
+        <circle cx="12" cy="5" r="4"/><circle cx="18.8" cy="9.9" r="4"/>
+        <circle cx="16.2" cy="17.7" r="4"/><circle cx="7.8" cy="17.7" r="4"/>
+        <circle cx="5.2" cy="9.9" r="4"/>
+      </g>
+      <circle cx="12" cy="12" r="2.9" fill="#F2C94C"/>
+    </symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24">
+      <path d="M12 2l2.3 7.7L22 12l-7.7 2.3L12 22l-2.3-7.7L2 12l7.7-2.3z" fill="currentColor"/>
+    </symbol>
+    <symbol id="i-leaf" viewBox="0 0 24 24">
+      <path d="M20 4c0 9.2-5.6 14.2-11.2 14.2-2 0-3.6-1-4.6-2.6C8 6.4 13.4 4 20 4z" fill="currentColor"/>
+    </symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24">
+      <path d="M12 20.4S4.6 15.6 4.6 10.8A4.2 4.2 0 0 1 12 8a4.2 4.2 0 0 1 7.4 2.8c0 4.8-7.4 9.6-7.4 9.6z" fill="currentColor"/>
+    </symbol>
+    <symbol id="i-cloud" viewBox="0 0 24 24">
+      <path d="M7 18.5a4.2 4.2 0 0 1-.6-8.35 5.6 5.6 0 0 1 10.75-1.3A4.6 4.6 0 0 1 17.4 18.5z" fill="currentColor"/>
+    </symbol>
+    <symbol id="kid-run" viewBox="0 0 40 50">
+      <path d="M11 21h13l3 14H8z" fill="currentColor"/>
+      <path d="M25 23l7-4" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" fill="none"/>
+      <path d="M12 23l-6 6" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" fill="none"/>
+      <path d="M15 35l-6 8" stroke="#5A6B7A" stroke-width="3.8" stroke-linecap="round" fill="none"/>
+      <path d="M23 35l8 4" stroke="#5A6B7A" stroke-width="3.8" stroke-linecap="round" fill="none"/>
+      <circle cx="18" cy="12" r="7.4" fill="#F0CDB4"/>
+      <path d="M10.8 11.6a7.4 7.4 0 0 1 12-3.4c-.6-3.1-3.1-5.2-6.4-5.2-3.1 0-5.7 2-6.3 4.8z" fill="#6B4A3A"/>
+    </symbol>
+    <symbol id="kid-wave" viewBox="0 0 40 50">
+      <path d="M12 21h12l2 15H10z" fill="currentColor"/>
+      <path d="M13 23L6 12" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" fill="none"/>
+      <path d="M25 23l7-11" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" fill="none"/>
+      <path d="M14 36v9" stroke="#5A6B7A" stroke-width="3.8" stroke-linecap="round" fill="none"/>
+      <path d="M23 36v9" stroke="#5A6B7A" stroke-width="3.8" stroke-linecap="round" fill="none"/>
+      <circle cx="18" cy="12" r="7.4" fill="#F0CDB4"/>
+      <path d="M10.8 11.6a7.4 7.4 0 0 1 12-3.4c-.6-3.1-3.1-5.2-6.4-5.2-3.1 0-5.7 2-6.3 4.8z" fill="#6B4A3A"/>
+    </symbol>
+    <symbol id="kid-jump" viewBox="0 0 40 50">
+      <path d="M12 22h12l2 13H10z" fill="currentColor"/>
+      <path d="M13 24L7 11" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" fill="none"/>
+      <path d="M25 24l7-13" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" fill="none"/>
+      <path d="M14 35l-5 8" stroke="#5A6B7A" stroke-width="3.8" stroke-linecap="round" fill="none"/>
+      <path d="M23 35l6 7" stroke="#5A6B7A" stroke-width="3.8" stroke-linecap="round" fill="none"/>
+      <circle cx="18" cy="12" r="7.4" fill="#F0CDB4"/>
+      <path d="M10.8 11.6a7.4 7.4 0 0 1 12-3.4c-.6-3.1-3.1-5.2-6.4-5.2-3.1 0-5.7 2-6.3 4.8z" fill="#6B4A3A"/>
+    </symbol>
+    <symbol id="kid-sit" viewBox="0 0 40 50">
+      <path d="M13 26h11l2 12H11z" fill="currentColor"/>
+      <path d="M13 28l-6 1" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" fill="none"/>
+      <path d="M25 28l6-2" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" fill="none"/>
+      <path d="M13 38l-7 6" stroke="#5A6B7A" stroke-width="3.8" stroke-linecap="round" fill="none"/>
+      <path d="M25 38l7 4" stroke="#5A6B7A" stroke-width="3.8" stroke-linecap="round" fill="none"/>
+      <circle cx="18" cy="17" r="7.2" fill="#F0CDB4"/>
+      <path d="M11 16.6a7.2 7.2 0 0 1 11.6-3.4c-.6-3-3-5-6.2-5-3 0-5.5 1.9-6.1 4.6z" fill="#6B4A3A"/>
+    </symbol>
+  </defs>
+</svg>
+
+<div class="wrap">
+
+<!-- ============ 页头 ============ -->
+<header class="hero">
+  <div class="hero-scene" aria-hidden="true">
+    <svg viewBox="0 0 1200 420" preserveAspectRatio="xMidYMax slice">
+      <rect x="0" y="0" width="1200" height="420" fill="#FBF6EE"/>
+
+      <g transform="translate(930,80)">
+        <g stroke="#F0D49A" stroke-width="3.2" stroke-linecap="round">
+          <path d="M0-42v-11M30-30l8-8M42 0h11M30 30l8 8M0 42v11M-30 30l-8 8M-42 0h-11M-30-30l-8-8"/>
+        </g>
+        <circle r="27" fill="#F8DC9F"/>
+      </g>
+
+      <g transform="translate(258,78)" fill="#FFFFFF" opacity=".72">
+        <ellipse cx="0" cy="0" rx="27" ry="17"/>
+        <ellipse cx="25" cy="5" rx="21" ry="13"/>
+        <ellipse cx="-25" cy="6" rx="19" ry="12"/>
+        <rect x="-41" y="4" width="74" height="14" rx="7"/>
+      </g>
+      <g transform="translate(600,44) scale(.66)" fill="#FFFFFF" opacity=".62">
+        <ellipse cx="0" cy="0" rx="27" ry="17"/>
+        <ellipse cx="25" cy="5" rx="21" ry="13"/>
+        <ellipse cx="-25" cy="6" rx="19" ry="12"/>
+        <rect x="-41" y="4" width="74" height="14" rx="7"/>
+      </g>
+
+      <g stroke="#BDB49B" stroke-width="2" fill="none" stroke-linecap="round" opacity=".7">
+        <path d="M400 128q7-8 14 0M421 118q7-8 14 0M462 140q6-7 12 0"/>
+      </g>
+
+      <path d="M0 300 Q160 254 300 292 Q430 328 560 296 Q700 262 860 298 Q1000 332 1200 292 L1200 420 L0 420 Z" fill="#EEE8D8"/>
+      <path d="M0 322 Q220 300 420 316 Q640 336 840 314 Q1020 294 1200 318 L1200 420 L0 420 Z" fill="#DFE6CF"/>
+
+      <g transform="translate(700,196)">
+        <rect x="0" y="40" width="250" height="130" rx="5" fill="#F7E9DC"/>
+        <path d="M-16 44 L125 -12 L266 44 Z" fill="#DCAA8C"/>
+        <path d="M125 -12 V-56" stroke="#B4A48C" stroke-width="3" stroke-linecap="round"/>
+        <path d="M127 -54 L168 -45 L127 -34 Z" fill="#D0575A"/>
+        <rect x="24" y="62" width="48" height="40" rx="4" fill="#EAF2F6"/>
+        <path d="M48 62v40M24 82h48" stroke="#F7E9DC" stroke-width="2.4"/>
+        <rect x="178" y="62" width="48" height="40" rx="4" fill="#EAF2F6"/>
+        <path d="M202 62v40M178 82h48" stroke="#F7E9DC" stroke-width="2.4"/>
+        <rect x="96" y="96" width="56" height="74" rx="4" fill="#C98D72"/>
+        <circle cx="146" cy="133" r="2.6" fill="#F7E9DC"/>
+        <path d="M0 40h250" stroke="#EBD9C8" stroke-width="2"/>
+      </g>
+
+      <g transform="translate(566,356)">
+        <rect x="-5" y="-44" width="10" height="48" rx="4" fill="#C2A585"/>
+        <circle cx="0" cy="-60" r="25" fill="#A8C4A2"/>
+        <circle cx="-19" cy="-48" r="17" fill="#B6CDB0"/>
+        <circle cx="19" cy="-48" r="16" fill="#9CBB96"/>
+        <circle cx="4" cy="-74" r="14" fill="#B6CDB0"/>
+      </g>
+      <g transform="translate(1010,362) scale(.68)">
+        <rect x="-5" y="-44" width="10" height="48" rx="4" fill="#C2A585"/>
+        <circle cx="0" cy="-60" r="25" fill="#A8C4A2"/>
+        <circle cx="-19" cy="-48" r="17" fill="#B6CDB0"/>
+        <circle cx="19" cy="-48" r="16" fill="#9CBB96"/>
+      </g>
+
+      <path d="M0 352 Q300 336 600 352 Q900 368 1200 348 L1200 420 L0 420 Z" fill="#CBD9B4"/>
+      <path d="M0 372 Q260 360 520 374 Q800 388 1200 366 L1200 420 L0 420 Z" fill="#C2D2A8"/>
+      <path d="M90 356 Q160 350 226 358" stroke="#B6C79B" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+      <path d="M340 360 Q420 354 500 362" stroke="#B6C79B" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+      <path d="M700 366 Q790 360 880 368" stroke="#B6C79B" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+
+      <g transform="translate(255,303) scale(1.22)"><use href="#kid-run" width="40" height="50" style="color:#E59597"/></g>
+      <g transform="translate(400,299) scale(1.18)"><use href="#kid-wave" width="40" height="50" style="color:#D9A441"/></g>
+      <g transform="translate(528,303) scale(-1.2,1.2)"><use href="#kid-jump" x="-40" y="0" width="40" height="50" style="color:#8FB08F"/></g>
+      <g transform="translate(652,312) scale(-1.12,1.12)"><use href="#kid-sit" x="-40" y="0" width="40" height="50" style="color:#8AA6BE"/></g>
+
+      <use href="#i-flower" x="150" y="352" width="15" height="15" style="color:#E8A9AB"/>
+      <use href="#i-flower" x="330" y="366" width="12" height="12" style="color:#E9C97A"/>
+      <use href="#i-flower" x="458" y="374" width="13" height="13" style="color:#E8A9AB"/>
+      <use href="#i-flower" x="690" y="372" width="12" height="12" style="color:#A9C8A3"/>
+      <use href="#i-flower" x="880" y="366" width="14" height="14" style="color:#E9C97A"/>
+      <use href="#i-flower" x="1096" y="352" width="12" height="12" style="color:#E8A9AB"/>
+    </svg>
+  </div>
+  <div class="kicker">Design Draft · v1</div>
+  <h1>幼儿红花积分系统</h1>
+  <p>以小红花为原子单位的表现记录系统。老师一次点击完成登记，孩子的每一朵花都有出处，学期末自动长成一份可以直接给家长的成长报告。本文件为界面设计稿，数据均为示例。</p>
+  <div class="meta">
+    <span class="tag">教师端 5 屏</span>
+    <span class="tag">家长端 2 屏</span>
+    <span class="tag hot">不含代码实现</span>
+    <span class="tag">2026-10 · 设计稿</span>
+  </div>
+</header>
+
+<!-- ============ 01 信息架构 ============ -->
+<section class="sec">
+  <div class="sec-h"><div class="sec-n">01</div><span class="sec-ico" style="color:#EBA9AB"><svg><use href="#i-flower"/></svg></span><h2>信息架构</h2></div>
+  <p class="desc">两个角色共用一套数据。老师负责产生记录，家长只读自己孩子的那一份。所有页面都不设置排行榜，横向比较只在教师端的后台视图里以「预警」的形式出现。</p>
+  <div class="arch">
+    <div class="arch-col">
+      <h3>教师端</h3>
+      <div class="arch-row"><span class="arch-key">加分台</span><span class="arch-val">头像网格 · 一点即加 <small>默认首页，占 80% 使用时长</small></span></div>
+      <div class="arch-row"><span class="arch-key">每日签到</span><span class="arch-val">门口触屏 · 孩子自助打卡 <small>准时 +1 · 全勤周结算</small></span></div>
+      <div class="arch-row"><span class="arch-key">值日生</span><span class="arch-val">挂牌 · 任务打卡 · 本周轮值 <small>每项 +1</small></span></div>
+      <div class="arch-row"><span class="arch-key">随机选人</span><span class="arch-val">转盘 / 抽卡 · 抽过不重复 <small>不给花</small></span></div>
+      <div class="arch-row"><span class="arch-key">随机分组</span><span class="arch-val">按人数 · 避开指定组合 · 可投屏</span></div>
+      <div class="arch-row"><span class="arch-key">班级工具</span><span class="arch-val">喝水 · 心情 · 计时 · 座位 · 导出</span></div>
+      <div class="arch-row"><span class="arch-key">孩子详情</span><span class="arch-val">进度 · 时间线 · 维度分布</span></div>
+      <div class="arch-row"><span class="arch-key">兑换台</span><span class="arch-val">礼品墙 · 库存 · 兑换券</span></div>
+      <div class="arch-row"><span class="arch-key">班级数据</span><span class="arch-val">趋势 · 分布 · 零红花预警 · 导出</span></div>
+      <div class="arch-row"><span class="arch-key">设置</span><span class="arch-val">换算比 · 理由库 · 礼品库 · 备份</span></div>
+    </div>
+    <div class="arch-col">
+      <h3>家长端</h3>
+      <div class="arch-row"><span class="arch-key">孩子主页</span><span class="arch-val">当前红花 · 最近记录 <small>只读，仅本人孩子</small></span></div>
+      <div class="arch-row"><span class="arch-key">到园提醒</span><span class="arch-val">签到后自动推送 · 含晨检 <small>迟到不推送警示语</small></span></div>
+      <div class="arch-row"><span class="arch-key">成长报告</span><span class="arch-val">维度汇总 · 高光时刻 · 老师寄语 <small>按学期生成</small></span></div>
+      <div class="arch-row"><span class="arch-key">兑换记录</span><span class="arch-val">已兑换礼品与时间</span></div>
+      <div class="arch-row"><span class="arch-key">值日 / 喝水</span><span class="arch-val">今天该谁值日 · 今日喝了几杯水</span></div>
+      <div class="arch-row"><span class="arch-key">访问方式</span><span class="arch-val">扫码 / 6 位口令 <small>不注册账号</small></span></div>
+      <div class="arch-row"><span class="arch-key">共享层</span><span class="arch-val">同一份流水账本 <small>家长端不产生任何写操作</small></span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 02 核心规则 ============ -->
+<section class="sec">
+  <div class="sec-h"><div class="sec-n">02</div><span class="sec-ico" style="color:#D9A441"><svg><use href="#i-spark"/></svg></span><h2>三条底层规则</h2></div>
+  <p class="desc">规则越少，越不会算错。整个系统只有一个数字：孩子当前拥有多少朵小红花。签到、值日、喝水这些地方产生的花，走的是同一套记录方式，不另设一套账。</p>
+  <div class="rules">
+    <div class="rule">
+      <div class="n">RULE 01</div>
+      <h4>单一原子单位</h4>
+      <p>只存<b>小红花整数</b>。大红花由每满 10 朵自动合成，是显示态而不是独立余额。兑换时按小花扣款（10 大红花 = 100 朵）。<br>好处：永远不会出现两套账对不上的情况。</p>
+    </div>
+    <div class="rule">
+      <div class="n">RULE 02</div>
+      <h4>只记流水，不算余额</h4>
+      <p>每次加分、兑换、撤销都写一条记录，余额是记录的<b>汇总结果</b>。任何一朵花都能追到「谁、何时、因为什么」。<br>好处：误操作可撤销，账目可重算。</p>
+    </div>
+    <div class="rule">
+      <div class="n">RULE 03</div>
+      <h4>撤销代替扣分</h4>
+      <p>系统里没有「减一朵花」这个动作，只有<b>撤销</b>，撤销本身也留痕。同一节课的批量加分带同一个批次号，可以整批撤回。</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 03 加分台 ============ -->
+<section class="sec">
+  <div class="sec-h"><div class="sec-n">03</div><span class="sec-ico" style="color:#D0575A"><svg><use href="#i-flower"/></svg></span><h2>教师端 · 加分台</h2></div>
+  <p class="desc">这个页面决定系统会不会被真的用起来。约束是：老师一手牵着孩子、一手拿平板，必须在两秒内完成一次登记。所以默认路径是「点一下 = 加一朵」，理由是可选的加速器，不是必经步骤。</p>
+
+  <div class="device">
+    <div class="device-bar">
+      <div class="left"><span class="dot"></span>小二班 · 18 人 · 张老师</div>
+      <div>10:24 &nbsp;·&nbsp; 离线可用</div>
+    </div>
+    <div class="app">
+      <div class="nav">
+        <div class="nav-i on">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="8" r="3.4"/><path d="M5 20c0-3.6 3.1-6 7-6s7 2.4 7 6"/></svg>
+          加分台
+        </div>
+        <div class="nav-i">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="8" width="18" height="12" rx="2"/><path d="M3 8l9-4 9 4M12 8v12"/></svg>
+          兑换台
+        </div>
+        <div class="nav-i">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+          数据
+        </div>
+        <div class="nav-i">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+          设置
+        </div>
+      </div>
+      <div class="main">
+        <div class="main-h">
+          <h3>今天给谁一朵花<span>本周已发 46 朵</span></h3>
+          <div style="display:flex;gap:8px">
+            <span class="btn">批量</span>
+            <span class="btn ghost">撤销</span>
+          </div>
+        </div>
+        <div class="reasons">
+          <span class="chip on">主动问好</span>
+          <span class="chip">帮助同伴</span>
+          <span class="chip">专注完成</span>
+          <span class="chip">独立自理</span>
+          <span class="chip">大胆表达</span>
+          <span class="chip">运动积极</span>
+          <span class="chip">+</span>
+        </div>
+        <div class="grid">
+          <div class="kid"><div class="avd"><div class="av a1">礼</div><span class="badge"><svg><use href="#i-flower-big"/></svg>2</span></div><div class="kname">陈奕礼</div><div class="knum"><svg class="fi"><use href="#i-flower"/></svg>23<small>朵</small></div><div class="bar"><i style="width:30%"></i></div></div>
+          <div class="kid ready"><span class="flag">刚升级</span><div class="avd"><div class="av a2">满</div><span class="badge"><svg><use href="#i-flower-big"/></svg>4</span></div><div class="kname">王小满</div><div class="knum"><svg class="fi"><use href="#i-flower"/></svg>40<small>朵</small></div><div class="bar"><i style="width:100%"></i></div></div>
+          <div class="kid"><div class="avd"><div class="av a7">遥</div></div><div class="kname">李知遥</div><div class="knum"><svg class="fi"><use href="#i-flower"/></svg>8<small>朵</small></div><div class="bar"><i style="width:80%"></i></div></div>
+          <div class="kid"><div class="avd"><div class="av a4">安</div><span class="badge"><svg><use href="#i-flower-big"/></svg>6</span></div><div class="kname">周予安</div><div class="knum"><svg class="fi"><use href="#i-flower"/></svg>67<small>朵</small></div><div class="bar"><i style="width:70%"></i></div></div>
+          <div class="kid"><div class="avd"><div class="av a5">念</div><span class="badge"><svg><use href="#i-flower-big"/></svg>1</span></div><div class="kname">苏念</div><div class="knum"><svg class="fi"><use href="#i-flower"/></svg>15<small>朵</small></div><div class="bar"><i style="width:50%"></i></div></div>
+          <div class="kid"><div class="avd"><div class="av a2">乐</div><span class="badge"><svg><use href="#i-flower-big"/></svg>3</span></div><div class="kname">何乐乐</div><div class="knum"><svg class="fi"><use href="#i-flower"/></svg>33<small>朵</small></div><div class="bar"><i style="width:30%"></i></div></div>
+          <div class="kid ready"><span class="flag">刚升级</span><div class="avd"><div class="av a6">诺</div><span class="badge"><svg><use href="#i-flower-big"/></svg>5</span></div><div class="kname">林一诺</div><div class="knum"><svg class="fi"><use href="#i-flower"/></svg>50<small>朵</small></div><div class="bar"><i style="width:100%"></i></div></div>
+          <div class="kid"><div class="avd"><div class="av a1">舟</div></div><div class="kname">郑小舟</div><div class="knum"><svg class="fi"><use href="#i-flower"/></svg>9<small>朵</small></div><div class="bar"><i style="width:90%"></i></div></div>
+          <div class="kid"><div class="avd"><div class="av a4">桐</div><span class="badge"><svg><use href="#i-flower-big"/></svg>2</span></div><div class="kname">吴桐</div><div class="knum"><svg class="fi"><use href="#i-flower"/></svg>27<small>朵</small></div><div class="bar"><i style="width:70%"></i></div></div>
+          <div class="kid"><div class="avd"><div class="av a2">果</div><span class="badge"><svg><use href="#i-flower-big"/></svg>3</span></div><div class="kname">白果</div><div class="knum"><svg class="fi"><use href="#i-flower"/></svg>38<small>朵</small></div><div class="bar"><i style="width:80%"></i></div></div>
+          <div class="kid"><div class="avd"><div class="av a2">野</div><span class="badge"><svg><use href="#i-flower-big"/></svg>1</span></div><div class="kname">顾星野</div><div class="knum"><svg class="fi"><use href="#i-flower"/></svg>12<small>朵</small></div><div class="bar"><i style="width:20%"></i></div></div>
+          <div class="kid"><div class="avd"><div class="av a3">和</div><span class="badge"><svg><use href="#i-flower-big"/></svg>7</span></div><div class="kname">许清和</div><div class="knum"><svg class="fi"><use href="#i-flower"/></svg>74<small>朵</small></div><div class="bar"><i style="width:40%"></i></div></div>
+          <div class="kid"><div class="avd"><div class="av a1">言</div><span class="badge"><svg><use href="#i-flower-big"/></svg>1</span></div><div class="kname">沈可言</div><div class="knum"><svg class="fi"><use href="#i-flower"/></svg>19<small>朵</small></div><div class="bar"><i style="width:90%"></i></div></div>
+          <div class="kid off"><div class="avd"><div class="av a5">豆</div></div><div class="kname">唐豆豆</div><div class="knum"><svg class="fi"><use href="#i-flower"/></svg>6<small>朵</small></div><div class="bar"><i style="width:60%"></i></div></div>
+          <div class="kid"><div class="avd"><div class="av a8">然</div><span class="badge"><svg><use href="#i-flower-big"/></svg>4</span></div><div class="kname">邵亦然</div><div class="knum"><svg class="fi"><use href="#i-flower"/></svg>45<small>朵</small></div><div class="bar"><i style="width:50%"></i></div></div>
+          <div class="kid"><div class="avd"><div class="av a6">夏</div><span class="badge"><svg><use href="#i-flower-big"/></svg>3</span></div><div class="kname">冯知夏</div><div class="knum"><svg class="fi"><use href="#i-flower"/></svg>31<small>朵</small></div><div class="bar"><i style="width:10%"></i></div></div>
+          <div class="kid"><div class="avd"><div class="av a8">满</div><span class="badge"><svg><use href="#i-flower-big"/></svg>2</span></div><div class="kname">崔小满</div><div class="knum"><svg class="fi"><use href="#i-flower"/></svg>21<small>朵</small></div><div class="bar"><i style="width:10%"></i></div></div>
+          <div class="kid"><div class="avd"><div class="av a1">方</div><span class="badge"><svg><use href="#i-flower-big"/></svg>5</span></div><div class="kname">邓一方</div><div class="knum"><svg class="fi"><use href="#i-flower"/></svg>58<small>朵</small></div><div class="bar"><i style="width:80%"></i></div></div>
+        </div>
+        <div class="hint">
+          <span><b>点一下</b> 直接 +1</span>
+          <span><b>长按</b> 选理由 / 连加</span>
+          <span><b>金色卡片</b> 刚合成一朵大红花</span>
+          <span><b>小花苞</b> 该孩子已合成的大红花数</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 04 孩子详情 ============ -->
+<section class="sec">
+  <div class="sec-h"><div class="sec-n">04</div><span class="sec-ico" style="color:#D98A8C"><svg><use href="#i-heart"/></svg></span><h2>教师端 · 孩子详情</h2></div>
+  <p class="desc">加分的价值不只是数字，而是留下来的一段描述。每一条记录同时是「给孩子的即时反馈」和「给老师的期末素材」——写成长档案的时候，直接从这里取。</p>
+  <div class="device">
+    <div class="device-bar">
+      <div class="left">← 返回加分台 &nbsp;·&nbsp; 陈奕礼</div>
+      <div>本学期累计 123 朵</div>
+    </div>
+    <div class="app" style="min-height:auto">
+      <div class="main">
+        <div class="detail">
+          <div class="panel">
+            <div class="big-av">礼</div>
+            <div style="text-align:center;font-size:15px;font-weight:600">陈奕礼</div>
+            <div style="text-align:center;font-size:11px;color:var(--ink3);margin-bottom:14px">小二班 · 4 岁 2 个月</div>
+            <div class="stat-row"><span>当前小红花</span><span>23 朵</span></div>
+            <div class="stat-row"><span>已合成大红花</span><span>2 朵</span></div>
+            <div class="stat-row"><span>距下一朵大红花</span><span>7 朵</span></div>
+            <div class="stat-row"><span>累计兑换</span><span>1 次</span></div>
+            <div style="margin-top:14px">
+              <div style="font-size:11px;color:var(--ink3);margin-bottom:9px">本学期的被肯定方式</div>
+              <div class="dims">
+                <div class="dim"><span class="lb">助人</span><span class="tr"><i style="width:100%"></i></span><span class="vv">8</span></div>
+                <div class="dim"><span class="lb">专注</span><span class="tr"><i style="width:75%"></i></span><span class="vv">6</span></div>
+                <div class="dim"><span class="lb">自理</span><span class="tr"><i style="width:50%"></i></span><span class="vv">4</span></div>
+                <div class="dim"><span class="lb">表达</span><span class="tr"><i style="width:38%"></i></span><span class="vv">3</span></div>
+                <div class="dim"><span class="lb">运动</span><span class="tr"><i style="width:25%"></i></span><span class="vv">2</span></div>
+              </div>
+            </div>
+          </div>
+          <div class="panel">
+            <h4>最近记录</h4>
+            <div class="timeline">
+              <div class="tl"><div class="tl-d">今天 10:22</div><div class="tl-b"><div class="tl-t">户外活动时主动把球让给弟弟<em>助人</em></div></div><div class="tl-v">+1</div></div>
+              <div class="tl"><div class="tl-d">今天 09:05</div><div class="tl-b"><div class="tl-t">独立吃完早餐，碗筷归位<em>自理</em></div></div><div class="tl-v">+1</div></div>
+              <div class="tl"><div class="tl-d">昨天 15:40</div><div class="tl-b"><div class="tl-t">集体活动回答问题声音响亮<em>表达</em></div></div><div class="tl-v">+1</div></div>
+              <div class="tl"><div class="tl-d">昨天 10:10</div><div class="tl-b"><div class="tl-t">操作区专注拼图 15 分钟<em>专注</em></div></div><div class="tl-v">+1</div></div>
+              <div class="tl"><div class="tl-d">10-24</div><div class="tl-b"><div class="tl-t">午睡后自己叠好小被子<em>自理</em></div></div><div class="tl-v">+1</div></div>
+              <div class="tl"><div class="tl-d">10-24</div><div class="tl-b"><div class="tl-t">兑换：恐龙贴纸 &nbsp;— 扣 100 朵</div></div><div class="tl-v minus">−100</div></div>
+              <div class="tl"><div class="tl-d">10-24</div><div class="tl-b"><div class="tl-t">误操作撤销 &nbsp;— 张老师撤回</div></div><div class="tl-v minus">−1</div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 05 兑换台 ============ -->
+<section class="sec">
+  <div class="sec-h"><div class="sec-n">05</div><span class="sec-ico" style="color:#8AA6BE"><svg><use href="#i-cloud"/></svg></span><h2>教师端 · 兑换台</h2></div>
+  <p class="desc">兑换是孩子唯一能主动参与的环节，所以要有仪式感：凑满的那一刻不是数字变了，而是屏幕上开出一朵大红花；兑换的时候给一张能带回家的券。</p>
+  <div class="device">
+    <div class="device-bar">
+      <div class="left">兑换台 · 今日可有 4 人兑换</div>
+      <div>礼品库存 32 件</div>
+    </div>
+    <div class="app" style="min-height:auto">
+      <div class="main">
+        <div class="main-h">
+          <h3>礼品墙<span>100 朵小红花 = 1 件</span></h3>
+          <div style="display:flex;gap:8px"><span class="btn">库存管理</span><span class="btn ghost">兑换记录</span></div>
+        </div>
+        <div class="gifts">
+          <div class="gift">
+            <div class="gift-img"><div class="gift-orb" style="background:#FBE3E4">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none"><rect x="4.2" y="5" width="15.6" height="14" rx="3" fill="#fff" stroke="#E29A9C" stroke-width="1.3"/><path d="M12 8.6l1.4 2.9 3.2.5-2.3 2.2.5 3.2-2.8-1.5-2.8 1.5.5-3.2-2.3-2.2 3.2-.5z" fill="#EBA9AB"/></svg>
+            </div></div>
+            <div class="gift-b"><h5>恐龙贴纸册</h5><small>库存 12</small><div class="gift-p">10 朵大红花</div></div>
+          </div>
+          <div class="gift">
+            <div class="gift-img"><div class="gift-orb" style="background:#FAEFDA">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none"><path d="M8.2 4.4h7.6l2.4 8.6H5.8z" fill="#fff" stroke="#D9A441" stroke-width="1.3" stroke-linejoin="round"/><path d="M12 13v4.2M8.8 19.2h6.4" stroke="#D9A441" stroke-width="1.3" stroke-linecap="round"/><circle cx="12" cy="8.6" r="1.6" fill="#F6DCA8"/></svg>
+            </div></div>
+            <div class="gift-b"><h5>小夜灯</h5><small>库存 4</small><div class="gift-p">15 朵大红花</div></div>
+          </div>
+          <div class="gift">
+            <div class="gift-img"><div class="gift-orb" style="background:#E8F1E8">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none"><path d="M4 12.4h16c0 4.5-3.6 8.2-8 8.2s-8-3.7-8-8.2z" fill="#fff" stroke="#8FB08F" stroke-width="1.3" stroke-linejoin="round"/><path d="M9.2 9.4c0-1.6 1.2-1.6 1.2-3.2M13.6 9.4c0-1.6 1.2-1.6 1.2-3.2" stroke="#8FB08F" stroke-width="1.3" stroke-linecap="round"/></svg>
+            </div></div>
+            <div class="gift-b"><h5>和老师吃一次午饭</h5><small>不限量</small><div class="gift-p">20 朵大红花</div></div>
+          </div>
+          <div class="gift">
+            <div class="gift-img"><div class="gift-orb" style="background:#EFEDE8">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none"><path d="M12 6.4C10 4.6 7.4 4.2 4.6 4.6v13c2.8-.4 5.4 0 7.4 1.8 2-1.8 4.6-2.2 7.4-1.8v-13c-2.8-.4-5.4 0-7.4 1.8z" fill="#fff" stroke="#B4B2A9" stroke-width="1.3" stroke-linejoin="round"/><path d="M12 6.4v13" stroke="#B4B2A9" stroke-width="1.3"/></svg>
+            </div></div>
+            <div class="gift-b"><h5>绘本《好饿的毛毛虫》</h5><small>库存 0</small><div class="gift-p lock">暂时缺货</div></div>
+          </div>
+          <div class="gift">
+            <div class="gift-img"><div class="gift-orb" style="background:#E4EEF6">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none"><path d="M12 3.6l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9L3.5 9.8l5.9-.8z" fill="#fff" stroke="#8AA6BE" stroke-width="1.3" stroke-linejoin="round"/></svg>
+            </div></div>
+            <div class="gift-b"><h5>园徽小徽章</h5><small>库存 9</small><div class="gift-p">5 朵大红花</div></div>
+          </div>
+          <div class="gift">
+            <div class="gift-img"><div class="gift-orb" style="background:#EFE8F3">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none"><path d="M6 20.2V4.4" stroke="#9C86AD" stroke-width="1.4" stroke-linecap="round"/><path d="M6 5.4h11.6l-2.6 3.9 2.6 3.9H6z" fill="#fff" stroke="#9C86AD" stroke-width="1.3" stroke-linejoin="round"/></svg>
+            </div></div>
+            <div class="gift-b"><h5>当一天小组长</h5><small>不限量</small><div class="gift-p">3 朵大红花</div></div>
+          </div>
+        </div>
+        <div style="margin-top:16px;border:1px solid var(--line);border-radius:12px;padding:13px 15px;background:var(--surface2);display:flex;align-items:center;gap:14px">
+          <div style="width:34px;height:34px;border-radius:50%;background:#F5E3E3;color:#9E5254;display:flex;align-items:center;justify-content:center;font-size:13px;flex:none">满</div>
+          <div style="flex:1;min-width:0">
+            <div style="font-size:12.5px;font-weight:500">王小满 · 当前 40 朵 · 可兑换</div>
+            <div style="font-size:11px;color:var(--ink3)">已选中「恐龙贴纸册」，将扣除 100 朵小红花</div>
+          </div>
+          <span class="btn primary">确认兑换</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 06 班级数据 ============ -->
+<section class="sec">
+  <div class="sec-h"><div class="sec-n">06</div><span class="sec-ico" style="color:#7BA37D"><svg><use href="#i-leaf"/></svg></span><h2>教师端 · 班级数据</h2></div>
+  <p class="desc">这一页不给孩子看。它回答老师的两个真实问题：这个班最近被肯定的频率在上升还是下降；哪个孩子正在被忽略。</p>
+  <div class="device">
+    <div class="device-bar">
+      <div class="left">数据 · 小二班</div>
+      <div>近 8 周 · 可导出</div>
+    </div>
+    <div class="app" style="min-height:auto">
+      <div class="main">
+        <div class="charts">
+          <div class="panel">
+            <h4>每周发出的小红花</h4>
+            <div class="bars">
+              <div class="bcol"><i style="height:42%"></i><span>W1</span></div>
+              <div class="bcol"><i style="height:56%"></i><span>W2</span></div>
+              <div class="bcol"><i style="height:48%"></i><span>W3</span></div>
+              <div class="bcol"><i style="height:70%"></i><span>W4</span></div>
+              <div class="bcol"><i style="height:64%"></i><span>W5</span></div>
+              <div class="bcol mid"><i style="height:92%"></i><span>W6</span></div>
+              <div class="bcol"><i style="height:78%"></i><span>W7</span></div>
+              <div class="bcol mid"><i style="height:86%"></i><span>W8</span></div>
+            </div>
+            <div style="font-size:11px;color:var(--ink3);margin-top:12px">最近两周明显上升，主要来自「生活自理」类记录的增加。</div>
+          </div>
+          <div class="panel">
+            <h4>需要多看一眼</h4>
+            <div class="warn-list">
+              <div class="warn"><b>唐豆豆</b> 已 3 天没有被肯定<small>上次：10-24</small></div>
+              <div class="warn"><b>郑小舟</b> 已 3 天没有被肯定<small>上次：10-24</small></div>
+              <div class="warn" style="background:var(--gold-soft);border-color:#E3C27E"><b>王小满</b> 刚合成一朵大红花<small>40 朵</small></div>
+            </div>
+            <div style="font-size:11px;color:var(--ink3);margin-top:14px">系统只做提醒，不做排名。班级内任何位置都不展示「谁的花最多」。</div>
+          </div>
+        </div>
+        <div class="panel" style="margin-top:14px">
+          <h4>维度分布 · 全班本学期</h4>
+          <div class="dims" style="gap:10px">
+            <div class="dim"><span class="lb">助人</span><span class="tr"><i style="width:86%"></i></span><span class="vv">142</span></div>
+            <div class="dim"><span class="lb">自理</span><span class="tr"><i style="width:72%"></i></span><span class="vv">118</span></div>
+            <div class="dim"><span class="lb">专注</span><span class="tr"><i style="width:64%"></i></span><span class="vv">104</span></div>
+            <div class="dim"><span class="lb">表达</span><span class="tr"><i style="width:41%"></i></span><span class="vv">67</span></div>
+            <div class="dim"><span class="lb">运动</span><span class="tr"><i style="width:29%"></i></span><span class="vv">48</span></div>
+          </div>
+          <div style="font-size:11px;color:var(--ink3);margin-top:14px">「表达」和「运动」偏少 —— 可能不是孩子做得少，而是这两类行为更容易被忽略。建议下周有意识地补记。</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 07 签到 ============ -->
+<section class="sec">
+  <div class="sec-h"><div class="sec-n">07</div><span class="sec-ico" style="color:#7BA37D"><svg><use href="#i-leaf"/></svg></span><h2>每日签到 · 自动对接红花</h2></div>
+  <p class="desc">门口那块触屏是孩子每天第一个碰到的东西。孩子自己点自己的头像完成签到，老师不用一边接孩子一边低头翻手机。签到结果直接写进红花流水，不需要任何第二次录入。</p>
+
+  <div class="device">
+    <div class="device-bar">
+      <div class="left">小二班门口 · 32 吋触屏 · 晨间接园</div>
+      <div>10月27日 星期二 · 晴 18℃ · v1.0.3</div>
+    </div>
+    <div class="app" style="min-height:auto">
+      <div class="main">
+        <div class="main-h">
+          <h3>点到啦<span>已到 15 / 18 · 迟到 2 · 请假 2</span></h3>
+          <div style="display:flex;gap:8px"><span class="btn ghost">切换为离园点</span><span class="btn primary">老师：晨检记录</span></div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 292px;gap:16px">
+          <div>
+            <div class="sign-row">
+              <div class="sign"><div class="avd"><div class="av a1">礼</div></div><div class="kname">陈奕礼</div><div class="tm">7:38</div></div>
+              <div class="sign"><div class="avd"><div class="av a4">满</div></div><div class="kname">王小满</div><div class="tm">7:41</div></div>
+              <div class="sign miss"><div class="avd"><div class="av a7">遥</div></div><div class="kname">李知遥</div><div class="tm">请假</div></div>
+              <div class="sign"><div class="avd"><div class="av a5">安</div></div><div class="kname">周予安</div><div class="tm">7:44</div></div>
+              <div class="sign"><div class="avd"><div class="av a3">念</div></div><div class="kname">苏念</div><div class="tm">7:46</div></div>
+              <div class="sign"><div class="avd"><div class="av a2">乐</div></div><div class="kname">何乐乐</div><div class="tm">7:50</div></div>
+              <div class="sign"><div class="avd"><div class="av a6">诺</div></div><div class="kname">林一诺</div><div class="tm">7:52</div></div>
+              <div class="sign"><div class="avd"><div class="av a8">舟</div></div><div class="kname">郑小舟</div><div class="tm">7:55</div></div>
+              <div class="sign"><div class="avd"><div class="av a4">桐</div></div><div class="kname">吴桐</div><div class="tm">7:58</div></div>
+              <div class="sign"><div class="avd"><div class="av a2">果</div></div><div class="kname">白果</div><div class="tm">7:59</div></div>
+              <div class="sign"><div class="avd"><div class="av a7">野</div></div><div class="kname">顾星野</div><div class="tm">8:00</div></div>
+              <div class="sign late"><div class="avd"><div class="av a3">和</div></div><div class="kname">许清和</div><div class="tm">8:06</div></div>
+              <div class="sign"><div class="avd"><div class="av a1">言</div></div><div class="kname">沈可言</div><div class="tm">8:02</div></div>
+              <div class="sign miss"><div class="avd"><div class="av a5">豆</div></div><div class="kname">唐豆豆</div><div class="tm">病假</div></div>
+              <div class="sign"><div class="avd"><div class="av a8">然</div></div><div class="kname">邵亦然</div><div class="tm">8:03</div></div>
+              <div class="sign"><div class="avd"><div class="av a6">夏</div></div><div class="kname">冯知夏</div><div class="tm">8:04</div></div>
+              <div class="sign late"><div class="avd"><div class="av a2">满</div></div><div class="kname">崔小满</div><div class="tm">8:14</div></div>
+              <div class="sign miss"><div class="avd"><div class="av a1">方</div></div><div class="kname">邓一方</div><div class="tm">未到</div></div>
+            </div>
+            <div class="meta-line">
+              <span>孩子点自己的头像即可签到，连续三次点错会提示找老师</span>
+              <span class="num">上次同步 10:24</span>
+            </div>
+          </div>
+          <div class="panel" style="padding:15px 16px">
+            <h4 style="margin-bottom:11px">晨检记录 · 今天</h4>
+            <table class="tbl">
+              <tr><th>姓名</th><th>到园</th><th>体温</th><th>咽 / 手</th><th>备注</th></tr>
+              <tr><td class="nm">陈奕礼</td><td class="tm">7:38</td><td class="num">36.5</td><td><span class="st ok">正常</span></td><td>—</td></tr>
+              <tr><td class="nm">王小满</td><td class="tm">7:41</td><td class="num">36.7</td><td><span class="st ok">正常</span></td><td>—</td></tr>
+              <tr><td class="nm">周予安</td><td class="tm">7:44</td><td class="num">36.6</td><td><span class="st warn">咽红</span></td><td>已告知家长</td></tr>
+              <tr><td class="nm">苏念</td><td class="tm">7:46</td><td class="num">36.4</td><td><span class="st ok">正常</span></td><td>—</td></tr>
+              <tr><td class="nm">林一诺</td><td class="tm">7:52</td><td class="num">36.8</td><td><span class="st warn">手部 1 处</span></td><td>已消毒</td></tr>
+              <tr><td class="nm">郑小舟</td><td class="tm">7:55</td><td class="num">36.5</td><td><span class="st ok">正常</span></td><td>—</td></tr>
+            </table>
+            <div class="meta-line"><span>共 16 条记录</span><span style="color:var(--red-deep)">查看全部 →</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="strip">
+    <span class="k">红花联动</span>
+    <span>8:00 前到园 <b>+1 朵</b>，自动结算，不用老师点。连续五天全勤，周五放学前自动 <b>+3 朵</b>。迟到、病假不计，也不倒扣。</span>
+  </div>
+</section>
+
+<!-- ============ 08 值日生 ============ -->
+<section class="sec">
+  <div class="sec-h"><div class="sec-n">08</div><span class="sec-ico" style="color:#8AA6BE"><svg><use href="#i-cloud"/></svg></span><h2>值日生 · 轮值与任务打卡</h2></div>
+  <p class="desc">值日不是挂个牌子好看，是有人真的要把椅子摆好。所以每个岗位下面都有具体任务清单，谁做了、做到哪一步，墙上的屏和老师的手机同步。老师确认完成，红花才入库。</p>
+
+  <div class="device">
+    <div class="device-bar">
+      <div class="left">活动室墙面屏 · 今日值日</div>
+      <div>第 9 周 星期二 · 轮值到第 3 组</div>
+    </div>
+    <div class="app" style="min-height:auto">
+      <div class="main">
+        <div class="main-h">
+          <h3>今天谁值日<span>4 个岗位 · 已确认 3 项</span></h3>
+          <div style="display:flex;gap:8px"><span class="btn ghost">打印挂牌</span><span class="btn">调整轮值</span></div>
+        </div>
+        <div class="duties">
+          <div class="duty"><div class="cord"></div><div class="bd"><div class="av a5">安</div><div class="role">分发餐具</div><div class="nm">周予安</div></div></div>
+          <div class="duty"><div class="cord"></div><div class="bd"><div class="av a3">念</div><div class="role">照顾植物</div><div class="nm">苏念</div></div></div>
+          <div class="duty"><div class="cord"></div><div class="bd"><div class="av a4">桐</div><div class="role">整理椅子</div><div class="nm">吴桐</div></div></div>
+          <div class="duty"><div class="cord"></div><div class="bd"><div class="av a2">果</div><div class="role">洗手监督</div><div class="nm">白果</div></div></div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 292px;gap:16px;margin-top:16px">
+          <div class="panel" style="padding:16px 18px">
+            <h4>午餐前后任务</h4>
+            <div class="tasks">
+              <div class="task"><span class="tick on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4"><path d="M4 12.5l5.5 5.5L20 6.5"/></svg></span><span>饭前把椅子摆成一排</span><span class="who">吴桐 · 老师已确认</span></div>
+              <div class="task"><span class="tick on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4"><path d="M4 12.5l5.5 5.5L20 6.5"/></svg></span><span>按人数分好勺子和碗</span><span class="who">周予安 · 老师已确认</span></div>
+              <div class="task"><span class="tick on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4"><path d="M4 12.5l5.5 5.5L20 6.5"/></svg></span><span>给自然角的绿萝浇水</span><span class="who">苏念 · 老师已确认</span></div>
+              <div class="task"><span class="tick"></span><span>提醒同伴冲完洗手液</span><span class="who">白果</span></div>
+              <div class="task"><span class="tick"></span><span>饭后擦桌子（两遍）</span><span class="who">周予安</span></div>
+              <div class="task"><span class="tick"></span><span>午睡前关灯拉窗帘</span><span class="who">吴桐</span></div>
+            </div>
+            <div class="meta-line"><span>已完成 3 / 6</span><span>剩余任务预计 12:40 前完成</span></div>
+          </div>
+          <div class="panel" style="padding:15px 16px">
+            <h4>本周轮值表</h4>
+            <div class="rota">
+              <div class="rota-r"><span class="d">周一</span><span class="mins"><span class="mini" style="background:#E6F0EA;color:#3F6B57">和</span><span class="mini" style="background:#FAE7DE;color:#A2603C">夏</span><span class="mini" style="background:#E3EDF5;color:#4A6B85">然</span><span class="mini" style="background:#F8EEDD;color:#8C6420">一</span></span></div>
+              <div class="rota-r" style="background:var(--red-soft);margin:0 -6px;padding:7px 6px;border-radius:6px"><span class="d" style="color:var(--red-deep)">周二</span><span class="mins"><span class="mini" style="background:#E3EDF5;color:#4A6B85">安</span><span class="mini" style="background:#EFE8F3;color:#6F5680">念</span><span class="mini" style="background:#F8EEDD;color:#8C6420">桐</span><span class="mini" style="background:#E4EEE4;color:#4E7350">果</span></span></div>
+              <div class="rota-r"><span class="d">周三</span><span class="mins"><span class="mini" style="background:#F5E3E3;color:#9E5254">言</span><span class="mini" style="background:#E6F0EA;color:#3F6B57">野</span><span class="mini" style="background:#F0E8DE;color:#7A6A55">舟</span><span class="mini" style="background:#FAE7DE;color:#A2603C">诺</span></span></div>
+              <div class="rota-r"><span class="d">周四</span><span class="mins"><span class="mini" style="background:#E4EEE4;color:#4E7350">乐</span><span class="mini" style="background:#F5E3E3;color:#9E5254">礼</span><span class="mini" style="background:#FAE7DE;color:#A2603C">夏</span><span class="mini" style="background:#EFE8F3;color:#6F5680">和</span></span></div>
+              <div class="rota-r"><span class="d">周五</span><span class="mins"><span class="mini" style="background:#F0E8DE;color:#7A6A55">然</span><span class="mini" style="background:#F8EEDD;color:#8C6420">满</span><span class="mini" style="background:#E3EDF5;color:#4A6B85">豆</span><span class="mini" style="background:#E6F0EA;color:#3F6B57">野</span></span></div>
+            </div>
+            <div class="meta-line"><span>按组自动轮，请假自动顺延</span><span class="num">下次轮到第 4 组</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="strip">
+    <span class="k">红花联动</span>
+    <span>值日任务经老师确认后每项 <b>+1 朵</b>；当天全部完成再 <b>+1 朵</b>。值日当天获得的花会带一个小挂牌标记，学期报告里单独统计「为班级做过什么」。</span>
+  </div>
+</section>
+
+<!-- ============ 09 随机选人 ============ -->
+<section class="sec">
+  <div class="sec-h"><div class="sec-n">09</div><span class="sec-ico" style="color:#D9A441"><svg><use href="#i-spark"/></svg></span><h2>随机选人 · 谁也别说偏心</h2></div>
+  <p class="desc">举手永远是同一批孩子。转盘的作用是让老师不用选——转出来的结果谁都没话说，孩子也爱看。关键是「不重复」：抽过的人自动退出，直到所有孩子都答过一轮。</p>
+
+  <div class="device">
+    <div class="device-bar">
+      <div class="left">投屏 · 集体活动抽签</div>
+      <div>第 2 轮 · 剩 12 人未抽</div>
+    </div>
+    <div class="app" style="min-height:auto">
+      <div class="main">
+        <div class="main-h">
+          <h3>谁来回答问题<span>本轮范围：未答过的 12 人</span></h3>
+          <div style="display:flex;gap:8px;align-items:center"><span class="seg"><span class="on">转盘</span><span>抽卡</span><span>点名条</span></span><span class="btn ghost">设置</span></div>
+        </div>
+        <div class="wheel-wrap">
+          <div class="wheel">
+            <div class="pointer"></div>
+            <svg viewBox="0 0 200 200" width="198" height="198">
+              <g transform="rotate(0 100 100)"><path d="M100 100 L100 12 A88 88 0 0 1 176.2 56 Z" fill="#F6DFE0"/><text x="131" y="46" text-anchor="middle" font-size="11" fill="#9E5254" transform="rotate(30 131 46)">陈奕礼</text></g>
+              <g transform="rotate(60 100 100)"><path d="M100 100 L100 12 A88 88 0 0 1 176.2 56 Z" fill="#E8F1E8"/><text x="131" y="46" text-anchor="middle" font-size="11" fill="#4E7350" transform="rotate(30 131 46)">何乐乐</text></g>
+              <g transform="rotate(120 100 100)"><path d="M100 100 L100 12 A88 88 0 0 1 176.2 56 Z" fill="#FBEFD9"/><text x="131" y="46" text-anchor="middle" font-size="11" fill="#8C6420" transform="rotate(30 131 46)">吴桐</text></g>
+              <g transform="rotate(180 100 100)"><path d="M100 100 L100 12 A88 88 0 0 1 176.2 56 Z" fill="#EEE8F4"/><text x="131" y="46" text-anchor="middle" font-size="11" fill="#6F5680" transform="rotate(30 131 46)">苏念</text></g>
+              <g transform="rotate(240 100 100)"><path d="M100 100 L100 12 A88 88 0 0 1 176.2 56 Z" fill="#E3EDF5"/><text x="131" y="46" text-anchor="middle" font-size="11" fill="#4A6B85" transform="rotate(30 131 46)">周予安</text></g>
+              <g transform="rotate(300 100 100)"><path d="M100 100 L100 12 A88 88 0 0 1 176.2 56 Z" fill="#FAE7DE"/><text x="131" y="46" text-anchor="middle" font-size="11" fill="#A2603C" transform="rotate(30 131 46)">许清和</text></g>
+              <circle cx="100" cy="100" r="88" fill="none" stroke="#FFFFFF" stroke-width="4"/>
+            </svg>
+            <div class="wheel-hub">转</div>
+          </div>
+          <div class="picklist">
+            <div style="display:flex;gap:7px;margin-bottom:11px;flex-wrap:wrap">
+              <span class="chip on">抽过的不重复</span>
+              <span class="chip">按性别均衡</span>
+              <span class="chip">只抽今天在园的</span>
+              <span class="chip">+</span>
+            </div>
+            <div class="panel" style="padding:14px 16px">
+              <div style="font-size:11.5px;color:var(--ink3);margin-bottom:8px">本轮已抽出 · 6 人</div>
+              <div class="pick-row"><span class="mini" style="background:#F5E3E3;color:#9E5254">礼</span><span style="flex:1">陈奕礼</span><span style="font-size:10.5px;color:var(--ink3)">10:02</span><span class="st ok">答对</span></div>
+              <div class="pick-row"><span class="mini" style="background:#E4EEE4;color:#4E7350">乐</span><span style="flex:1">何乐乐</span><span style="font-size:10.5px;color:var(--ink3)">10:04</span><span class="st warn">再想想</span></div>
+              <div class="pick-row"><span class="mini" style="background:#F8EEDD;color:#8C6420">桐</span><span style="flex:1">吴桐</span><span style="font-size:10.5px;color:var(--ink3)">10:06</span><span class="st ok">答对</span></div>
+              <div class="pick-row"><span class="mini" style="background:#EFE8F3;color:#6F5680">念</span><span style="flex:1">苏念</span><span style="font-size:10.5px;color:var(--ink3)">10:08</span><span class="st ok">答对</span></div>
+              <div class="pick-row" style="background:var(--gold-soft);margin:2px -8px;padding:6px 8px;border-radius:6px"><span class="mini" style="background:#E3EDF5;color:#4A6B85">安</span><span style="flex:1">周予安</span><span style="font-size:10.5px;color:var(--ink3)">刚刚</span><span class="st warn">进行中</span></div>
+              <div class="meta-line"><span>答错不淘汰，会重新回到池子里</span><span class="num">一轮结束后自动重置</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="strip">
+    <span class="k">与红花的关系</span>
+    <span>抽签结果 <b>不给花</b>。答得好是老师事后在加分台给，不在转盘上自动发——回答问题是课堂参与，不是奖励。<b>回答问题 +1 朵</b>在老师的加分理由库里单独存在。</span>
+  </div>
+</section>
+
+<!-- ============ 10 随机分组 ============ -->
+<section class="sec">
+  <div class="sec-h"><div class="sec-n">10</div><span class="sec-ico" style="color:#9C86AD"><svg><use href="#i-leaf"/></svg></span><h2>随机分组 · 十秒排好五个组</h2></div>
+  <p class="desc">分组最费时间的不是分，是分完之后老师说「不行，他俩不能在一组」。所以规则放在前面：先选要避开的组合，再按人数组，结果可以直接投屏。</p>
+
+  <div class="device">
+    <div class="device-bar">
+      <div class="left">投屏 · 区域活动分组</div>
+      <div>18 人 · 5 组 · 用时 1.2 秒</div>
+    </div>
+    <div class="app" style="min-height:auto">
+      <div class="main">
+        <div class="main-h">
+          <h3>区域活动怎么分<span>已避开 2 组指定不同组的人</span></h3>
+          <div style="display:flex;gap:8px;align-items:center">
+            <span class="seg"><span>2 组</span><span>3 组</span><span>4 组</span><span class="on">5 组</span><span>6 组</span></span>
+            <span class="btn ghost">锁定某人必须在同组</span>
+            <span class="btn primary">重新分</span>
+          </div>
+        </div>
+        <div style="display:flex;gap:7px;margin-bottom:13px;flex-wrap:wrap">
+          <span class="chip on">男女均衡</span>
+          <span class="chip on">能力混合</span>
+          <span class="chip">按昨天的值日组</span>
+          <span class="chip">避开：许清和 / 邓一方</span>
+          <span class="chip">避开：白果 / 苏念</span>
+          <span class="chip">+</span>
+        </div>
+        <div class="groups">
+          <div class="grp"><div class="gh" style="background:#FBEAEC;color:#B44E50"><svg width="13" height="13"><use href="#i-flower"/></svg></div><div class="gn">苹果组</div><div class="gs">4 人 · 2男2女</div><div class="minis"><span class="mini" style="background:#F5E3E3;color:#9E5254">礼</span><span class="mini" style="background:#FAE7DE;color:#A2603C">诺</span><span class="mini" style="background:#E6F0EA;color:#3F6B57">野</span><span class="mini" style="background:#F0E8DE;color:#7A6A55">然</span></div></div>
+          <div class="grp"><div class="gh" style="background:#FBEFD9;color:#8C6420"><svg width="13" height="13"><use href="#i-flower"/></svg></div><div class="gn">香蕉组</div><div class="gs">4 人 · 2男2女</div><div class="minis"><span class="mini" style="background:#F8EEDD;color:#8C6420">满</span><span class="mini" style="background:#E4EEE4;color:#4E7350">乐</span><span class="mini" style="background:#F5E3E3;color:#9E5254">言</span><span class="mini" style="background:#E3EDF5;color:#4A6B85">豆</span></div></div>
+          <div class="grp"><div class="gh" style="background:#E4EEE4;color:#4E7350"><svg width="13" height="13"><use href="#i-flower"/></svg></div><div class="gn">草莓组</div><div class="gs">4 人 · 2男2女</div><div class="minis"><span class="mini" style="background:#E4EEE4;color:#4E7350">果</span><span class="mini" style="background:#F0E8DE;color:#7A6A55">舟</span><span class="mini" style="background:#E3EDF5;color:#4A6B85">安</span><span class="mini" style="background:#EFE8F3;color:#6F5680">念</span></div></div>
+          <div class="grp"><div class="gh" style="background:#E3EDF5;color:#4A6B85"><svg width="13" height="13"><use href="#i-flower"/></svg></div><div class="gn">西瓜组</div><div class="gs">3 人 · 1男2女</div><div class="minis"><span class="mini" style="background:#FAE7DE;color:#A2603C">夏</span><span class="mini" style="background:#E6F0EA;color:#3F6B57">野</span><span class="mini" style="background:#F5E3E3;color:#9E5254">方</span></div></div>
+          <div class="grp"><div class="gh" style="background:#EEE8F4;color:#6F5680"><svg width="13" height="13"><use href="#i-flower"/></svg></div><div class="gn">葡萄组</div><div class="gs">3 人 · 2男1女</div><div class="minis"><span class="mini" style="background:#EFE8F3;color:#6F5680">和</span><span class="mini" style="background:#F8EEDD;color:#8C6420">桐</span><span class="mini" style="background:#F0E8DE;color:#7A6A55">豆</span></div></div>
+        </div>
+        <div class="meta-line"><span>每组自动指定一名小组长（轮值表复用）</span><span class="num">按 Z 键可快速重排 · 结果可存为常用分组</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="strip">
+    <span class="k">与红花的关系</span>
+    <span>分组本身不给花。但 <b>小组合作被表扬</b>时，加分台上可以一次给全组——这时红花流水里会记录 <b>同一批次号</b>，方便事后整组撤回或整组加分。</span>
+  </div>
+</section>
+
+<!-- ============ 11 班级小工具 ============ -->
+<section class="sec">
+  <div class="sec-h"><div class="sec-n">11</div><span class="sec-ico" style="color:#A2603C"><svg><use href="#i-heart"/></svg></span><h2>顺手放进去的几个小事</h2></div>
+  <p class="desc">这些是老师每天要做、又没人给做软件的事。做进同一个系统，好处是不用再开第二个 App，而且数据能互相用——比如喝水少的孩子，午睡时老师会多看一眼。</p>
+
+  <div class="device">
+    <div class="device-bar">
+      <div class="left">教师平板 · 班级常用</div>
+      <div>2026-10-27 星期二</div>
+    </div>
+    <div class="app" style="min-height:auto">
+      <div class="main">
+        <div class="tools">
+          <div class="tool">
+            <div class="th"><span class="orb" style="background:#E8F1E8;color:#5E8C61"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6 5h12l-1.5 15H7.5z"/></svg></span>喝水打卡</div>
+            <div class="row"><div class="cups"><span class="cup on"></span><span class="cup on"></span><span class="cup on"></span><span class="cup on"></span><span class="cup on"></span><span class="cup on"></span><span class="cup"></span><span class="cup"></span></div><span style="font-size:11px;color:var(--ink3)">6 / 8 杯</span></div>
+            <p>全班共喝 104 杯，最少的是唐豆豆（3 杯）。超过下午四点没喝满 5 杯会提醒。</p>
+          </div>
+          <div class="tool">
+            <div class="th"><span class="orb" style="background:#FBEAEC;color:#B44E50"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><path d="M9 10h.01M15 10h.01M8.5 14.5a4.5 4.5 0 0 0 7 0"/></svg></span>今天心情</div>
+            <div class="row"><div class="faces"><span class="face" style="background:#7BA37D">12</span><span class="face" style="background:#D9A441">4</span><span class="face" style="background:#C97C7E">1</span><span class="face" style="background:#D3D1C7">1</span></div></div>
+            <p>入园时孩子自己点。连续两天「不开心」会进老师的关注列表，但不通知家长。</p>
+          </div>
+          <div class="tool">
+            <div class="th"><span class="orb" style="background:#E3EDF5;color:#4A6B85"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/></svg></span>洗手 / 活动计时</div>
+            <div class="row"><span class="timer">02:45</span><span style="font-size:11px;color:var(--ink3)">玩具收纳倒计时</span></div>
+            <p>预设 20 秒洗手、2 分钟刷牙、10 分钟静心。响铃用铃声而不是音乐，不吓到孩子。</p>
+          </div>
+          <div class="tool">
+            <div class="th"><span class="orb" style="background:#EEE8F4;color:#6F5680"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 9v11"/></svg></span>座位表</div>
+            <div class="row"><span class="chip">6 桌 × 3 人</span><span class="chip">每周一自动换</span></div>
+            <p>换座位沿用同一套「避开」规则，和随机分组共用一张关系表，不用重复设置。</p>
+          </div>
+          <div class="tool">
+            <div class="th"><span class="orb" style="background:#FBEFD9;color:#8C6420"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M19 5l-1.5 1.5M6.5 17.5L5 19"/></svg></span>今日晨读板</div>
+            <div class="row"><span class="chip">晴 18℃</span><span class="chip">星期三值日</span><span class="chip">食谱已更新</span></div>
+            <p>门口屏在签到前自动切换成这块板：日期、天气、值日生、今日食谱和一句话通知。</p>
+          </div>
+          <div class="tool">
+            <div class="th"><span class="orb" style="background:#F1EFE8;color:#5F5E5A"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></svg></span>期末导出</div>
+            <div class="row"><span class="chip">18 人 × 一学期</span></div>
+            <p>按维度汇总每个孩子的记录，导出为可直接编辑的文档，接成长报告。省掉学期末那两天。</p>
+          </div>
+        </div>
+        <div class="meta-line"><span>工具可以拖动排序，用不到的可以关掉</span><span class="num">当前启用 6 / 9</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="strip">
+    <span class="k">原则</span>
+    <span>这几个工具 <b>只有喝水打卡给花</b>（每天喝满 5 杯 +1 朵）。心情、计时、座位都不进红花——不是所有事都值得奖励，把红花留给真正该夸的事。</span>
+  </div>
+</section>
+
+<!-- ============ 12 家长端主页 ============ -->
+<section class="sec">
+  <div class="sec-h"><div class="sec-n">12</div><span class="sec-ico" style="color:#D98A8C"><svg><use href="#i-flower"/></svg></span><h2>家长端 · 孩子主页</h2></div>
+  <p class="desc">家长扫码进入，只看得到自己孩子。不放班级排名、不放别人的花，避免家长之间横向比较，也避免给孩子压力。家长看到的是「今天发生了什么」。</p>
+  <div class="phones">
+    <div class="phone">
+      <div class="p-status"><span>9:41</span><span>小二班</span></div>
+      <div class="p-body">
+        <div class="p-title">陈奕礼的小红花</div>
+        <div class="p-sub">2026 秋季学期 · 更新至今天 10:22</div>
+        <div class="p-hero">
+          <div style="display:flex;justify-content:center;align-items:flex-end;gap:6px;margin-bottom:11px">
+            <svg width="12" height="12" style="color:#F3C6C7"><use href="#i-flower"/></svg>
+            <svg width="18" height="18" style="color:#EBA9AB"><use href="#i-flower"/></svg>
+            <svg width="12" height="12" style="color:#F3C6C7"><use href="#i-flower"/></svg>
+          </div>
+          <div class="n">23</div>
+          <div class="u">朵小红花</div>
+          <div class="split">
+            <span><b>2</b>朵大红花</span>
+            <span><b>1</b>次兑换</span>
+            <span><b>7</b>朵升级</span>
+          </div>
+        </div>
+        <div class="p-card">
+          <div class="ch">最近七天</div>
+          <div class="p-tl"><span>主动把球让给弟弟</span><span>+1</span></div>
+          <div class="p-tl"><span>独立吃完早餐</span><span>+1</span></div>
+          <div class="p-tl"><span>回答问题声音响亮</span><span>+1</span></div>
+          <div class="p-tl"><span>专注拼图十五分钟</span><span>+1</span></div>
+          <div class="p-tl"><span>午睡后自己叠被子</span><span>+1</span></div>
+        </div>
+        <div class="p-card" style="background:var(--gold-soft)">
+          <div class="ch" style="color:var(--gold-deep)">再得 7 朵，就能换一个礼物</div>
+          <div style="height:5px;background:#fff;border-radius:3px;overflow:hidden">
+            <div style="width:70%;height:100%;background:var(--gold)"></div>
+          </div>
+          <div style="font-size:11px;color:var(--ink2);margin-top:7px">这 7 朵需要老师在日常里慢慢发现</div>
+        </div>
+        <div style="text-align:center;margin-top:16px">
+          <span style="font-size:11px;color:var(--ink3);border-bottom:1px solid var(--line2);padding-bottom:2px">查看本学期成长报告 →</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 成长报告 -->
+    <div class="phone" style="background:var(--surface2)">
+      <div class="p-status" style="background:var(--surface2)"><span>9:41</span><span>成长报告</span></div>
+      <div class="p-body" style="padding-top:10px">
+        <div class="report">
+          <svg class="rp-mark" aria-hidden="true" style="color:#D0575A"><use href="#i-flower-big"/></svg>
+          <div class="rp-head">
+            <h4>成长报告</h4>
+            <p>陈奕礼 · 小二班 · 2026 秋季学期</p>
+          </div>
+          <div class="rp-body">
+            <div class="rp-block">
+              <div class="t">本学期一共</div>
+              <div class="c">被看见 <b>23 次</b>，合成了 <b>2 朵大红花</b>，用其中 1 朵换回了恐龙贴纸册。</div>
+            </div>
+            <div class="rp-block">
+              <div class="t">最常被夸的地方</div>
+              <div class="c">
+                乐于助人 <b>8 次</b> · 专注做事 <b>6 次</b><br>
+                自己照顾自己 <b>4 次</b> · 大胆表达 <b>3 次</b>
+              </div>
+            </div>
+            <div class="rp-block">
+              <div class="t">三个高光时刻</div>
+              <div class="c">
+                10-22 &nbsp;户外活动时主动把球让给弟弟，还拍了拍他。<br>
+                10-15 &nbsp;第一次独立穿好外套，扣子全对上了。<br>
+                09-28 &nbsp;集体活动时举起手，说了一个完整的句子。
+              </div>
+            </div>
+            <div class="rp-block">
+              <div class="t">老师想对你说</div>
+              <div class="rp-quote">这个学期你学会的第一件事，是把「我」慢慢说成「我们」。老师记得你让球的那天，弟弟笑得特别开心。</div>
+            </div>
+            <div class="rp-block">
+              <div class="t">下阶段的小目标</div>
+              <div class="c">试着在集体活动里多举一次手，把想到的说出来。</div>
+            </div>
+          </div>
+          <div class="rp-foot">
+            <span>诸城市第三实验幼儿园<br>2027 年 1 月 20 日</span>
+            <div class="stamp">小二班<br>红花章</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 13 关键交互 ============ -->
+<section class="sec">
+  <div class="sec-h"><div class="sec-n">13</div><span class="sec-ico" style="color:#D9A441"><svg><use href="#i-spark"/></svg></span><h2>关键交互：凑满 10 朵的那一刻</h2></div>
+  <p class="desc">孩子并不真的理解「10」这个数字，但他理解屏幕突然变亮、所有人看过来。这一刻是整个系统唯一值得做重动画的地方，其他所有操作都要快、要静。</p>
+
+  <div class="merge">
+    <div class="merge-ring">
+      <span class="mf" style="transform:rotate(0deg) translateY(-58px)"><svg><use href="#i-flower"/></svg></span>
+      <span class="mf" style="transform:rotate(36deg) translateY(-58px)"><svg><use href="#i-flower"/></svg></span>
+      <span class="mf" style="transform:rotate(72deg) translateY(-58px)"><svg><use href="#i-flower"/></svg></span>
+      <span class="mf" style="transform:rotate(108deg) translateY(-58px)"><svg><use href="#i-flower"/></svg></span>
+      <span class="mf" style="transform:rotate(144deg) translateY(-58px)"><svg><use href="#i-flower"/></svg></span>
+      <span class="mf" style="transform:rotate(180deg) translateY(-58px)"><svg><use href="#i-flower"/></svg></span>
+      <span class="mf" style="transform:rotate(216deg) translateY(-58px)"><svg><use href="#i-flower"/></svg></span>
+      <span class="mf" style="transform:rotate(252deg) translateY(-58px)"><svg><use href="#i-flower"/></svg></span>
+      <span class="mf" style="transform:rotate(288deg) translateY(-58px)"><svg><use href="#i-flower"/></svg></span>
+      <span class="mf" style="transform:rotate(324deg) translateY(-58px)"><svg><use href="#i-flower"/></svg></span>
+      <span class="mbig"><svg><use href="#i-flower-big"/></svg></span>
+    </div>
+    <div class="merge-txt">
+      <h5>10 朵小花围成一圈，合成 1 朵大红花</h5>
+      <p>孩子记不住「10」这个数字，但他看得见花一朵一朵围成圈、最后收拢成一朵大的。所以动画只做这一件事：<em>十朵飞向中心，合成一朵</em>。其余所有操作都是 120 毫秒的静默反馈，不打断上课。</p>
+    </div>
+  </div>
+
+  <div class="flow" style="margin-top:30px">
+    <div class="step">
+      <div class="num">1</div>
+      <h5>点击完成</h5>
+      <p>老师点下头像，卡片上出现一朵花，数字从 9 跳到 10，只有 120ms，不打断上课。</p>
+    </div>
+    <div class="step">
+      <div class="num">2</div>
+      <h5>花瓣合拢</h5>
+      <p>10 朵小花依次飞向中心、旋转、合成一朵大红花，配一声轻响。全屏约 1.5 秒。</p>
+    </div>
+    <div class="step">
+      <div class="num">3</div>
+      <h5>班级一起看</h5>
+      <p>如果投屏开着，大红花会出现在屏幕上，老师顺势说一句「我们一起看看谁做到了」。</p>
+    </div>
+    <div class="step">
+      <div class="num">4</div>
+      <h5>回到原状</h5>
+      <p>动画结束自动归位，余额变成 1 朵大红花 + 0 朵小花，卡片恢复常态，继续上课。</p>
+    </div>
+  </div>
+  <div class="rules" style="margin-top:26px">
+    <div class="rule">
+      <div class="n">FLOW A</div>
+      <h4>一次夸八个</h4>
+      <p>点右上角<b>批量</b> → 勾选多个孩子 → 选一个理由 → 一次提交。生成同一个批次号，事后可以<b>整批撤回</b>。</p>
+    </div>
+    <div class="rule">
+      <div class="n">FLOW B</div>
+      <h4>手滑点错了</h4>
+      <p>点<b>撤销</b> → 列出最近 10 条记录 → 选中撤回，写一条反向流水。不删除原记录，账本保持完整。</p>
+    </div>
+    <div class="rule">
+      <div class="n">FLOW C</div>
+      <h4>礼品换回来</h4>
+      <p>选孩子 → 选礼品 → 二次确认（显示扣完还剩多少）→ 生成兑换券，可打印带回家。</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 14 待拍板 ============ -->
+<section class="sec">
+  <div class="sec-h"><div class="sec-n">14</div><span class="sec-ico" style="color:#D0575A"><svg><use href="#i-heart"/></svg></span><h2>需要你拍板的几件事</h2></div>
+  <p class="desc">这些不是技术问题，是班级规则问题。定下来就可以开工了。</p>
+  <div class="opens">
+    <div class="open">
+      <h5>换算比 <i>建议：可设置</i></h5>
+      <p>你举例是 10 朵合 1 朵、10 朵换一礼。小班 5 朵合成更容易有成就感，大班 10 朵才够分量。默认 10/10，设置里可改。</p>
+    </div>
+    <div class="open">
+      <h5>家长能不能看到兑换门槛 <i>建议：能</i></h5>
+      <p>家长知道「还差 7 朵」会在家里配合强化，但也会带来催促。可以用开关控制。</p>
+    </div>
+    <div class="open">
+      <h5>老师寄语谁来写 <i>建议：系统起草 + 老师改</i></h5>
+      <p>报告里的「老师想对你说」可以按维度记录自动生成初稿，老师改两句就能发，别让老师从空白框开始写。</p>
+    </div>
+    <div class="open">
+      <h5>一朵花的标准 <i>建议：列一张清单</i></h5>
+      <p>全班统一「什么样算一朵」比数量更重要。理由库里的 6 个标签就是这张清单，可以先和配班老师对一遍。</p>
+    </div>
+    <div class="open">
+      <h5>花会不会贬值 <i>建议：设上限</i></h5>
+      <p>一天一个孩子最多 3 朵，避免「哄着给」。超过上限时系统提示但不禁止，留出特殊情况的空间。</p>
+    </div>
+    <div class="open">
+      <h5>学期之间怎么算 <i>建议：大红花保留</i></h5>
+      <p>新学期小红花清零、已合成的大红花保留，孩子不会因为放假「一夜回到解放前」。</p>
+    </div>
+  </div>
+</section>
+
+<svg class="deco-line" viewBox="0 0 120 16" fill="none" aria-hidden="true">
+  <path d="M4 8h44" stroke="#DCCBA8" stroke-width="1.5" stroke-linecap="round"/>
+  <path d="M72 8h44" stroke="#DCCBA8" stroke-width="1.5" stroke-linecap="round"/>
+  <use href="#i-flower" x="52" y="0" width="16" height="16" style="color:#E5A0A2"/>
+</svg>
+
+<div class="foot">
+  设计稿 v1 · 幼儿红花积分系统 · 数据均为示例，用于确认版式与规则<br>
+  下一步：确认规则 → 做可点击原型 → 落地为单机网页版
+</div>
+
+</div>
+</body>
+</html>

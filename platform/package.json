@@ -1,0 +1,28 @@
+{
+  "name": "hhf-kindergarten-platform",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@9.15.4",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @hhf/web-teacher dev",
+    "build": "pnpm --filter @hhf/core build && pnpm --filter @hhf/web-teacher build",
+    "test": "pnpm --filter @hhf/core test",
+    "typecheck": "tsc --noEmit -p tsconfig.base.json",
+    "gates": "node scripts/gates-local.mjs"
+  },
+  "dependencies": {
+    "@tarojs/cli": "^4.0.0",
+    "vue": "^3.5.13"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "@vitejs/plugin-vue": "^5.2.4",
+    "typescript": "~5.7.2",
+    "vite": "^6.3.5",
+    "vitest": "^2.1.8"
+  }
+}

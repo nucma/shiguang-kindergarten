@@ -1,0 +1,16 @@
+{
+  "name": "@hhf/icons",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "全项目唯一图标源：Remix Icon 4.5 单一 SVG sprite，生成自 app/assets/icons-remix.js",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./sprite.svg": "./src/sprite.svg"
+  },
+  "scripts": {
+    "generate": "node scripts/generate-sprite.mjs"
+  }
+}

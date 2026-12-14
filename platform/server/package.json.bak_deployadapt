@@ -1,0 +1,20 @@
+{
+  "name": "hhf-server",
+  "private": true,
+  "version": "0.1.0",
+  "description": "幼儿积分多端化 · CloudBase 云函数后端骨架",
+  "scripts": {
+    "start": "node --experimental-strip-types http/index.ts",
+    "test:idor": "cd .. && JWT_SECRET=dev-test-secret node --experimental-strip-types tests/security/idor.spec.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@cloudbase/node-sdk": "^3.9.0",
+    "@tencent-ai/workbuddy-cloud-sdk": "^0.1.4"
+  },
+  "devDependencies": {
+    "tsx": "^4.19.0",
+    "typescript": "^5.6.0",
+    "@types/node": "^22.0.0"
+  }
+}
