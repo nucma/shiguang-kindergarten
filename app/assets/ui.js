@@ -38,7 +38,7 @@
     if (!modalStack.length) document.body.style.overflow = '';
   }
   function openModal(o) {
-    var mask = h('<div class="mask"><div class="modal ' + (o.wide ? 'wide' : '') + '">' +
+    var mask = h('<div class="mask"><div class="modal ' + (o.wide ? 'wide' : '') + ' ' + (o.className || '') + '">' +
       '<div class="mh">' + (o.icon ? '<span class="ic" style="font-size:17px;color:var(--ink3)"><svg><use href="#ic-' + o.icon + '"/></svg></span>' : '') +
       '<h3>' + esc(o.title || '') + '</h3>' +
       '<button class="btn ghost icon sm x" data-x>' +

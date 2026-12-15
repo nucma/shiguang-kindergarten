@@ -53,6 +53,61 @@
     html += '<div class="nav-foot">' + esc(S.db.config.term.name) + '<br>数据存在本机浏览器 · 记得定期导出备份</div>';
     var n = $('#nav'); n.innerHTML = html;
     $$('.nav-item', n).forEach(function (b) { b.onclick = function () { App.go(b.dataset.r); }; });
+    placeNavUnderline(n);
+  }
+
+  /* 竖版 Underline Tabs —— 照抄 DawnUI 的 stretch() 蠕虫滑动：
+     前缘(移动方向一侧)用 .5s ease 快速到位，后缘用 .5s spring 延迟 .08s 跟随，
+     竖条在选中项间滑动时先拉伸再收拢、贴合每项高度。
+     竖条存闭包变量，renderNav 重建 innerHTML 后重新挂载但保留旧位置，滑动才生效。 */
+  var _navUnderline = null;
+  var SPRING = 'cubic-bezier(.34,1.56,.64,1)';
+  function stretchV(bar, T, H, dir, fast, slow) {
+    /* DawnUI stretch 竖版：transform(位置) 与 height(贴合高度) 双段时序。
+       前缘=先动的边，后缘=弹簧跟随的边，先拉伸再收拢。 */
+    var e = 'cubic-bezier(.5,0,.2,1)';
+    // 向下：位置(transform)是前缘快速到位、height 后缘弹簧跟随（先拉长再收回贴合）
+    var lead = dir > 0 ? 'transform' : 'height';
+    var trail = dir > 0 ? 'height' : 'transform';
+    bar.style.transition = lead + ' ' + fast + 's ' + e + ', ' + trail + ' ' + slow + 's ' + SPRING + ' .08s';
+    bar.style.transform = 'translateY(' + T + 'px)';
+    bar.style.height = H + 'px';
+  }
+  function placeNavUnderline(n) {
+    if (!_navUnderline) { _navUnderline = document.createElement('i'); _navUnderline.className = 'nav-underline'; }
+    var bar = _navUnderline;
+    var cur = n.querySelector('.nav-item.on');
+    if (!cur) { bar.style.opacity = '0'; return; }
+    var pad = 6;
+    var T = cur.offsetTop + pad;          // 目标位置(top)
+    var H = cur.offsetHeight - pad * 2;   // 目标高度(贴合选中项)
+    var prevT = parseFloat(bar.dataset.t);
+    var hasPrev = !isNaN(prevT) && bar.dataset.placed === '1';
+    // innerHTML 重建会摘掉竖条 → 先无动画放回旧位置，强制回流确立动画起点
+    if (bar.parentNode !== n) {
+      bar.style.transition = 'none';
+      if (!isNaN(prevT)) {
+        bar.style.transform = 'translateY(' + prevT + 'px)';
+        bar.style.height = (bar.dataset.h || H) + 'px';
+      }
+      n.appendChild(bar);
+      void bar.offsetHeight; // reflow：让旧位置成为过渡起点
+    }
+    bar.dataset.placed = '1';
+    if (!hasPrev) {
+      bar.style.transition = 'none';
+      bar.style.transform = 'translateY(' + T + 'px)';
+      bar.style.height = H + 'px';
+      bar.style.opacity = '1';
+      bar.dataset.t = T; bar.dataset.h = H;
+      return;
+    }
+    var dir = T >= prevT ? 1 : -1;
+    bar.dataset.t = T; bar.dataset.h = H;
+    // 两帧后触发，确保旧位置已渲染确立，滑动才可见
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () { stretchV(bar, T, H, dir, 0.28, 0.5); });
+    });
   }
 
   function go(r) {
@@ -135,9 +190,13 @@
       return { c: S.child(id), n: S.bigOf(id), was: before[id] };
     }).filter(function (x) { return x.n > x.was; });
     if (merged.length) {
+      // 合成特效独占：清掉可能残留的居中 logo 花，避免两朵花叠加卡顿
+      if (window.DawnMotion && window.DawnMotion.clear) window.DawnMotion.clear();
       var m = merged[0];
       U.mergeFx(m.c, m.n, function () { after && after(res); });
     } else {
+      // 普通给花：居中 logo 动效（合成时由 mergeFx 全屏特效独占，避免两个特效叠一起卡顿）
+      if ((delta || 1) > 0 && window.DawnMotion && window.DawnMotion.bloom) window.DawnMotion.bloom();
       if (ids.length === 1) U.toast(first.name + ' +' + (delta || 1) + ' 朵小红花', 'ok');
       else U.toast(ids.length + ' 位小朋友各 +' + (delta || 1) + ' 朵', 'ok');
       after && after(res);
@@ -416,7 +475,45 @@
     wbMark(cid);
   }
   function wbOpenChild(cid, from) {
-    wbDrill('child', cid, from || '孩子详情');
+    var c = S.child(cid);
+    if (!c) return;
+    var agg = wbAggregate(S.today()), row = agg.cards.filter(function (x) { return x.child.id === cid; })[0];
+    if (!row) return;
+    /* 点卡片 → 就地弹浮层卡片，不跳页；各维度仍可下钻 */
+    function tile(d) {
+      var s = row.slots[d.k];
+      var glyph = s.dot ? '<span class="wb-dot"></span>'
+        : d.k === 'mood' ? wbMoodFaceHTML(s) : wbIconHTML(s.icon, s.hollow);
+      return '<button type="button" class="kc-tile wb-tone-' + s.tone + (s.hollow ? ' is-hollow' : '') +
+        '" data-wb-dim="' + d.k + '" data-cid="' + cid + '">' +
+        '<span class="kc-ic">' + glyph + '</span>' +
+        '<span class="kc-name">' + d.d + '</span>' +
+        '<span class="kc-text">' + esc(s.text) + '</span>' +
+        '<svg class="ic kc-next"><use href="#ic-next"/></svg></button>';
+    }
+    var core = WB_DIMS.slice(0, 4).map(tile).join('');
+    var minor = WB_DIMS.slice(4).map(tile).join('');
+    var body = '<div class="kc-hero">' +
+      '<span class="kc-avatar">' + wbAvatar(c) + '</span>' +
+      '<div class="kc-ident"><h2>' + esc(c.name) + '</h2>' +
+      '<div class="kc-meta">' + U.cnDate(agg.date) + ' ' + U.weekday(agg.date) + ' · 今日状态</div></div>' +
+      '<span class="kc-seal"><svg class="ic"><use href="#ic-bloom"/></svg></span>' +
+      '</div>' +
+      '<div class="kc-section"><div class="kc-sec-t">今日重点</div><div class="kc-grid">' + core + '</div></div>' +
+      '<div class="kc-section"><div class="kc-sec-t">保教记录</div><div class="kc-grid">' + minor + '</div></div>';
+    U.modal({
+      title: '孩子今日状态', icon: 'users', wide: true, className: 'child-modal', body: body,
+      buttons: [{ label: '看积分明细', cls: 'primary', onClick: function () { wbDrill('score', cid, '积分'); } },
+                { label: '关闭' }],
+      onMount: function (mask) {
+        $$('[data-wb-dim]', mask).forEach(function (b) {
+          b.onclick = function () {
+            var k = b.dataset.wbDim, d = WB_DIMS.filter(function (x) { return x.k === k; })[0];
+            if (d) { U.close(); wbDrill(d.r, cid, d.d); }
+          };
+        });
+      }
+    });
   }
   App.pages.child = function (root) {
     var cid = App.state.cid || (S.activeChildren()[0] || {}).id;
@@ -509,17 +606,18 @@
         }).join('') + '</div></div>';
     }).join('');
 
-    root.innerHTML = '<div class="wb-head"><h1>全班状态</h1>' +
-      '<span class="wb-date">' + U.cnDate(agg.date) + ' ' + U.weekday(agg.date) + ' · ' + esc(S.db.meta.className) + ' · ' + agg.cards.length + ' 人</span>' +
-      '<span class="wb-spacer"></span>' + (App.role === 'classroom' ? '' : viewSwitchHTML()) + '</div>' +
-      '<div class="wb-focus-wrap"><div class="focus-bar" role="group" aria-label="今日关注">' + focus + '</div>' +
-      '<div id="wb-panel-host"></div></div>' +
-      '<div class="wb-legend" aria-label="槽位图例">' +
+    var legendHTML = '<div class="wb-legend" aria-label="槽位图例">' +
       '<div class="wb-lg-group">' + legend([
         { i: 'ic-check', n: '出勤' }, { i: 'ic-mood', n: '心情' }, { i: 'ic-flower', n: '积分' }, { i: 'ic-broom', n: '值日' }
       ]) + '</div><div class="wb-lg-group">' + legend([
         { i: 'ic-shield', n: '健康' }, { i: 'ic-timer', n: '待服药' }, { i: 'ic-sun', n: '在园动态' }, { i: 'ic-pencil', n: '观察' }
-      ]) + '</div></div>' +
+      ]) + '</div></div>';
+    root.innerHTML = '<div class="wb-head"><h1>全班状态</h1>' +
+      '<span class="wb-date">' + U.cnDate(agg.date) + ' ' + U.weekday(agg.date) + ' · ' + esc(S.db.meta.className) + ' · ' + agg.cards.length + ' 人</span>' +
+      '<span class="wb-spacer"></span>' + legendHTML + (App.role === 'classroom' ? '' : viewSwitchHTML()) + '</div>' +
+      '<div class="wb-focus-wrap">' +
+      '<div class="wb-ticket"><div class="focus-bar" role="group" aria-label="今日关注">' + focus + '</div></div>' +
+      '<div id="wb-panel-host"></div></div>' +
       '<div class="kid-grid" id="kidGrid">' + cards + '</div>';
 
     $$('.focus-cell', root).forEach(function (b) { b.onclick = function () { wbOpenPanel(b); }; });
@@ -726,15 +824,18 @@
             (App.sel[c.id] ? 'checked' : '') + ' aria-label="选择 ' + esc(c.name) + '">' : '') + '</span>' +
           '<span class="score-nm" role="cell">' + esc(c.name) +
           (zero[c.id] ? '<span class="score-zero">3 天没夸</span>' : '') + '</span>' +
-          '<span class="score-num num" role="cell">' + S.balance(c.id) + '</span>' +
-          '<span class="score-big num" role="cell"><svg class="ic"><use href="#ic-flower"/></svg>' + S.bigOf(c.id) + '</span>' +
-          '<span class="score-today num" role="cell">' + (today ? '+' + today : '—') + '</span>' +
+          '<span class="score-stats" role="cell">' +
+          '<span class="score-num num" title="累计小红花">' + S.balance(c.id) + '</span>' +
+          '<span class="score-big num" title="已合成大红花"><img src="assets/bloom.svg" class="score-bloom" alt="大红花">' + S.bigOf(c.id) + '</span>' +
+          '<span class="score-today num" title="今天获得">' + (today ? '+' + today : '—') + '</span>' +
+          '</span>' +
           '<span class="score-why" role="cell" title="' + esc(last ? (last.reason || '表现好') : '') + '">' +
           esc(last ? (last.reason || '表现好') : '—') + '</span>' +
-          '<span class="score-act" role="cell"><button type="button" class="score-undo" data-undo="' + c.id +
+          '<span class="score-actions" role="cell">' +
+          '<button type="button" class="score-undo" data-undo="' + c.id +
           '" ' + (last ? '' : 'disabled title="还没有可撤销的记录"') +
-          ' aria-label="撤销 ' + esc(c.name) + ' 的最近一笔红花"><svg class="ic"><use href="#ic-undo"/></svg></button></span>' +
-          '<span class="score-act" role="cell"><button type="button" class="btn primary score-give" data-give="' + c.id +
+          ' aria-label="撤销 ' + esc(c.name) + ' 的最近一笔红花"><svg class="ic"><use href="#ic-undo"/></svg></button>' +
+          '<button type="button" class="btn primary score-give" data-give="' + c.id +
           '" aria-label="给 ' + esc(c.name) + ' 加一朵小红花">+1</button></span></div>';
       }).join('');
 

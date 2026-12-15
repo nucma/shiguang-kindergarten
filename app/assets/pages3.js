@@ -63,10 +63,17 @@
           '<div style="flex:1"><div style="font-size:13px">' + esc(a.child.name) + '</div>' +
           '<div class="small muted">' + a.days.map(function (x) { return U.cnDate(x.date) + ' ' + x.temp + '°'; }).join(' · ') + '</div></div>' +
           '<button class="btn sm" data-hv="' + a.child.id + '">看记录</button></div>';
-      }).join('') : '<div class="small muted">没有。单天偏高不算，连续三个工作日 ≥37.2 才会出现在这里。</div>') + '</div></div>' +
+      }).join('') : '<div class="empty-state">' +
+        '<span class="es-ic"><svg class="ic"><use href="#ic-shield"/></svg></span>' +
+        '<div class="es-t">暂无连续偏高</div>' +
+        '<div class="es-d">单天偏高不计入。同一孩子连续三个工作日体温 ≥ 37.2°，才会出现在这里。</div>' +
+        '</div>') + '</div></div>' +
       '<div class="panel mt16"><div class="p-h"><span class="ic"><svg><use href="#ic-info"/></svg></span><h3>口径</h3></div>' +
-      '<div class="p-b small muted" style="line-height:1.85">一摸二看三问四查。体温录实测数值，不勾「正常」——同一个孩子连续三天 37.2，勾选看不出来，数值能看出来。<br>' +
-      '异常处置要留时间：通知家长几点、家长接回几点。这些都是保教记录，<b>不进红花账本</b>。</div></div></div></div>';
+      '<div class="p-b"><ol class="rule-list">' +
+      '<li><span class="rn">1</span><div><b>一摸二看三问四查</b><br>体温记实测数值，不勾「正常」。</div></li>' +
+      '<li><span class="rn">2</span><div><b>为什么记数值</b><br>同一孩子连续三天 37.2，勾选看不出来，数值看得出来。</div></li>' +
+      '<li><span class="rn">3</span><div><b>异常要留时间</b><br>通知家长几点、家长接回几点。保教记录，<b>不进红花账本</b>。</div></li>' +
+      '</ol></div></div></div></div>';
 
     bindDay('health');
     $('#hAdd').onclick = function () { healthForm(date); };
@@ -77,7 +84,7 @@
       };
     });
     $$('[data-hd]', root).forEach(function (b) {
-      b.onclick = function () { U.confirmBox('删除晨检记录', '删除后不可恢复。', function () { C.remove('health', b.dataset.hd); A.go('health'); }, '删除'); };
+      b.onclick = function () { U.confirm('删除晨检记录', '删除后不可恢复。', function () { C.remove('health', b.dataset.hd); A.go('health'); }, '删除'); };
     });
     $$('[data-hv]', root).forEach(function (b) {
       b.onclick = function () { A.state.cid = b.dataset.hv; A.go('observe'); };
@@ -137,7 +144,8 @@
           (m.note ? '<br>备注：' + esc(m.note) : '') + '</div></div>' +
           '<div class="row tight">' +
           (m.verifyBy ? '' : '<button class="btn sm" data-mv="' + m.id + '">核对</button>') +
-          (done ? '<span class="chip ok">已喂</span>' : '<button class="btn sm primary" data-md="' + m.id + '">已喂</button>') +
+          (done ? '<span class="chip ok">已喂</span><button class="btn sm ghost" data-mu="' + m.id + '" title="撤销已喂"><svg class="ic"><use href="#ic-undo"/></svg>撤销</button>'
+                : '<button class="btn sm primary" data-md="' + m.id + '">已喂</button>') +
           '<button class="btn sm ghost" data-mx="' + m.id + '"><svg class="ic"><use href="#ic-trash"/></svg></button></div></div>';
       }).join('') : '<div class="small muted">这一天没有服药委托</div>') + '</div></div>' +
       '<div class="panel"><div class="p-h"><span class="ic"><svg><use href="#ic-shield"/></svg></span><h3>流程</h3></div>' +
@@ -171,8 +179,16 @@
     $$('[data-md]', root).forEach(function (b) {
       b.onclick = function () { C.update('medicine', b.dataset.md, { status: 'done', doneAt: S.nowTime() }); U.toast('已记录喂药', 'ok'); A.go('medicine'); };
     });
+    $$('[data-mu]', root).forEach(function (b) {
+      b.onclick = function () {
+        U.confirm('撤销已喂', '撤销后这条委托回到「未喂」，喂药时间会清除。', function () {
+          C.update('medicine', b.dataset.mu, { status: 'pending', doneAt: null });
+          U.toast('已撤销，恢复为未喂', 'ok'); A.go('medicine');
+        }, '撤销');
+      };
+    });
     $$('[data-mx]', root).forEach(function (b) {
-      b.onclick = function () { U.confirmBox('删除委托', '删除后不可恢复。', function () { C.remove('medicine', b.dataset.mx); A.go('medicine'); }, '删除'); };
+      b.onclick = function () { U.confirm('删除委托', '删除后不可恢复。', function () { C.remove('medicine', b.dataset.mx); A.go('medicine'); }, '删除'); };
     });
   };
 

@@ -42,4 +42,13 @@ desktop.ini
 .workbuddy/*_profile/
 .workbuddy/gitops/
 .workbuddy/preschool-evidence/
+.workbuddy/tmp/
 .wbapp_*.genie
+
+# ===== 抓取/调试探针（非项目代码） =====
+p.txt
+proxy_try.txt
+dawnuix_content.txt
+*.miora
+app/dom-score.html
+app/_*.html

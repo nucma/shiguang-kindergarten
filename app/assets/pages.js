@@ -281,7 +281,7 @@
         '<div class="row tight">' +
         '<button class="btn sm ghost" data-act="pick">换人</button>' +
         (c && !done ? '<button class="btn sm primary" data-act="ok">确认</button>' : '') +
-        (done ? '<button class="btn sm ghost" data-act="undo"><svg class="ic"><use href="#ic-undo"/></svg></button>' : '') +
+        (done ? '<button class="btn sm ghost" data-act="undo"><svg class="ic"><use href="#ic-undo"/></svg>撤销</button>' : '') +
         '</div></div>' +
         '<div class="p-b tight small muted" style="border-top:1px solid var(--line2)">' +
         (d.grades || []).map(function (g) { return (S.db.config.grades[g] || {}).label || g; }).join(' · ') +
@@ -440,11 +440,10 @@
 
     function paint() { A.go('pick'); }
 
-    var show = avail.slice(0, 10);
-    var wheel = wheelSVG(show, A.state.angle || 0);
+    var show = avail.slice();  // 矩阵覆盖全部可用孩子
 
     root.innerHTML = head('随机选人',
-      '池里还有 ' + avail.length + ' 人 · 转盘放前 ' + show.length + ' 位，抽卡模式覆盖全部 · 抽过自动退出',
+      '池里还有 ' + avail.length + ' 人 · 名字矩阵覆盖全部 · 抽过自动退出',
       gseg(A.grade) +
       '<button class="btn ghost" id="wReset"><svg class="ic"><use href="#ic-refresh"/></svg>重置</button>' +
       '<button class="btn ghost" id="wMode">' + (A.state.pmode === 'card' ? '转盘模式' : '抽卡模式') + '</button>');
@@ -452,10 +451,15 @@
     root.innerHTML += '<div class="grid2" style="grid-template-columns:1fr .8fr">' +
       '<div class="panel"><div class="p-b">' +
       (A.state.pmode === 'card' ? cardArea(show) :
-        '<div class="wheel-wrap"><span class="wheel-pin"><svg class="ic"><use href="#ic-flowerBig"/></svg></span>' +
-        wheel + '</div>' +
+        '<div class="pick-grid" id="pickGrid">' + show.map(function (id) {
+          var c = S.child(id); if (!c) return '';
+          return '<div class="pick-cell" data-pid="' + id + '">' +
+            '<span class="pick-av">' + av(c) + '</span>' +
+            '<span class="pick-nm">' + esc(c.name) + '</span></div>';
+        }).join('') + '</div>' +
         '<div class="row mt16" style="justify-content:center">' +
-        '<button class="btn primary big" id="go">开始转</button></div>') +
+        '<button class="btn primary big" id="go">' +
+        '<svg class="ic"><use href="#ic-wheel"/></svg>随机抽人</button></div>') +
       '<div id="winner" class="mt16"></div>' +
       '</div></div>' +
 
@@ -502,19 +506,35 @@
         $('#again').onclick = paint;
         $('#keep').onclick = function () { land(idc); };
       } else {
-        // 关键：索引必须取自转盘上真实存在的格子（show），否则指针会指向别人
-        var step = 360 / show.length;
-        var idx = Math.floor(Math.random() * show.length);
-        var id = show[idx];
-        var turn = 360 * (5 + Math.floor(Math.random() * 2));
-        A.state.angle = (A.state.angle || 0) + turn - (idx + 0.5) * step;
-        A.state.spin = id;
-        var svg = $('.wheel-wrap svg', root);
-        if (svg) {
-          svg.style.transition = 'transform 3.2s cubic-bezier(.16,.86,.24,1)';
-          svg.style.transform = 'rotate(' + A.state.angle + 'deg)';
+        // 矩阵滚动抽人：随机高亮在格子间跳动，逐渐减速，最后停在选中者
+        var target = avail[Math.floor(Math.random() * avail.length)];
+        var cells = $$('.pick-cell', root);
+        var goBtn = $('#go', root); if (goBtn) goBtn.disabled = true;
+        var rounds = 2, ticks = 0, total = rounds * show.length + show.indexOf(target);
+        if (total < 0) total = rounds * show.length;
+        var seq = [];
+        for (var t = 0; t < total; t++) seq.push(show[t % show.length]);
+        seq.push(target); // 最后定格
+        var i = 0;
+        function stepHighlight() {
+          $$('.pick-cell.on', root).forEach(function (x) { x.classList.remove('on'); });
+          var idNow = seq[i];
+          var cell = $('.pick-cell[data-pid="' + idNow + '"]', root);
+          if (cell) cell.classList.add('on');
+          i++;
+          if (i < seq.length) {
+            // 先快后慢：间隔从 30ms 递增到 130ms（总时长约 2.6 秒）
+            var p = i / seq.length;
+            var delay = 30 + p * p * 100;
+            setTimeout(stepHighlight, delay);
+          } else {
+            // 定格庆祝
+            if (cell) { cell.classList.add('picked'); cell.classList.remove('on'); }
+            A.state.winner = target;
+            setTimeout(function () { land(target); }, 550);
+          }
         }
-        setTimeout(function () { land(id); }, 3250);
+        stepHighlight();
       }
     };
 
@@ -836,13 +856,13 @@
     }
     var wcards = kids.map(function (c) {
       var n = water[c.id] || 0;
-      return '<div class="att-card' + (n >= 8 ? ' ok' : '') + '" data-w="' + c.id + '">' + av(c) +
+      var lv = Math.round(n / 8 * 100);
+      return '<div class="att-card' + (n >= 8 ? ' ok' : '') + '" data-w="' + c.id + '" style="--lv:' + lv + '%">' +
         '<button class="wminus" data-wm="' + c.id + '" title="撤一杯" ' + (n > 0 ? '' : 'disabled') + '>−</button>' +
+        '<div class="cup" aria-label="' + n + '/8 杯">' +
+        '<div class="cup-glass"><div class="cup-water"><span class="wave"></span></div><span class="cup-shine"></span></div>' +
+        '</div>' +
         '<div class="n">' + esc(c.name) + '</div>' +
-        '<div class="row tight" style="justify-content:center;margin-top:8px">' +
-        Array.from({ length: 8 }, function (_, i) {
-          return '<span style="width:8px;height:12px;border-radius:2px;background:' + (i < n ? '#8AA6BE' : '#E9E1D6') + '"></span>';
-        }).join('') + '</div>' +
         '<div class="t">' + n + '/8 杯</div></div>';
     }).join('');
 
@@ -912,6 +932,14 @@
       }, '清空');
     };
 
+    /* 局部更新单个水杯：不重建整页，水位从当前值平滑上涨（消除闪烁） */
+    function updateCup(cd, n) {
+      cd.style.setProperty('--lv', Math.round(n / 8 * 100) + '%');
+      var t = cd.querySelector('.t'); if (t) t.textContent = n + '/8 杯';
+      var cup = cd.querySelector('.cup'); if (cup) cup.setAttribute('aria-label', n + '/8 杯');
+      cd.classList.toggle('ok', n >= 8);
+      var minus = cd.querySelector('[data-wm]'); if (minus) minus.disabled = n <= 0;
+    }
     $$('[data-w]', root).forEach(function (cd) {
       cd.onclick = function (e) {
         if (e.target.closest('[data-wm]')) return;   // 点减号不算加水
@@ -923,8 +951,10 @@
         // 同一天只发一次：否则 8 杯归零后可以反复刷一朵
         var already = todayWaterEntry(id);
         if (n === 8 && !already) {
+          // 满杯给花：先局部涨到位，给花回调再整页刷新账本
+          updateCup(cd, n);
           A.give(id, 1, WATER_REASON, [], function () { S.save(); paint(); });
-        } else { S.save(); paint(); }
+        } else { S.save(); updateCup(cd, n); }
       };
     });
     /* 撤回一杯：误点两次可以退回；退回后已发的那朵花自动撤销 */
@@ -939,8 +969,9 @@
         // 退回后条件不成立 → 撤销今天发出去的那朵；每天最多一朵，不会误撤
         var got = todayWaterEntry(id);
         if (got) S.voidEntry(got.id);
-        S.save(); paint();
-        if (got) U.toast('已退回一杯，同时撤销了那朵花');
+        S.save();
+        updateCup(b.closest('[data-w]'), n);
+        if (got) { paint(); U.toast('已退回一杯，同时撤销了那朵花'); }
       };
     });
     $$('[data-m]', root).forEach(function (cd) {

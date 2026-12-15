@@ -18,6 +18,27 @@
             '<path d="M14.8 12c3.9 0 6.6 2.6 7.2 7-4.4.6-7.2-1.9-7.8-5.4" ' + S + '/>' +
             '<path d="M12 14.8c0 3.9-2.6 6.6-7 7.2-.6-4.4 1.9-7.2 5.4-7.8" ' + S + '/>' +
             '<path d="M9.2 12C5.3 12 2.6 9.4 2 5c4.4-.6 7.2 1.9 7.8 5.4" ' + S + '/>',
+    /* 小红花：五片各不相同的扭转心形瓣汇聚成一朵花，S形弯曲白缝（视觉致敬公益小红花的国民意象，SVG 手绘重绘，非官方素材），颜色走项目变量 */
+    bloom: (function () {
+      function heart(w, h, dip) {
+        return 'M0 0C' + (-w * .25).toFixed(2) + ' ' + (-h * .18).toFixed(2) + ' ' + (-w).toFixed(2) + ' ' + (-h * .28).toFixed(2) + ' ' + (-w).toFixed(2) + ' ' + (-h * .55).toFixed(2) +
+               'C' + (-w).toFixed(2) + ' ' + (-h * .82).toFixed(2) + ' ' + (-w * .35).toFixed(2) + ' ' + (-h * .92).toFixed(2) + ' 0 ' + (-dip).toFixed(2) +
+               'C' + (w * .35).toFixed(2) + ' ' + (-h * .92).toFixed(2) + ' ' + w.toFixed(2) + ' ' + (-h * .82).toFixed(2) + ' ' + w.toFixed(2) + ' ' + (-h * .55).toFixed(2) +
+               'C' + w.toFixed(2) + ' ' + (-h * .28).toFixed(2) + ' ' + (w * .25).toFixed(2) + ' ' + (-h * .18).toFixed(2) + ' 0 0Z';
+      }
+      /* 五片宽高各异 + 各自扭转角度，形成官方图那种不规则手绘感 */
+      var spec = [
+        [4.3, 9.2, 6.9, 2, 1.00], [4.1, 8.8, 6.6, 74, .97], [4.5, 9.0, 7.0, 143, 1.03],
+        [4.0, 9.3, 6.7, 217, .98], [4.2, 8.9, 6.8, 289, 1.02]
+      ];
+      var petals = '';
+      for (var i = 0; i < spec.length; i++) {
+        var s = spec[i];
+        petals += '<path d="' + heart(s[0], s[1], s[2]) + '" transform="rotate(' + s[3] + ') skewX(12) scale(' + s[4] + ')"/>';
+      }
+      return '<g transform="translate(12 12)" style="fill:var(--bloom-red);stroke:var(--paper);stroke-width:1.3;stroke-linejoin:round">' +
+             petals + '</g>';
+    })(),
     sprout: '<path d="M12 21v-7" ' + S + '/><path d="M12 14c0-3 2.2-5.4 5.4-5.4 0 3-2.4 5.4-5.4 5.4z" ' + S + '/>' +
             '<path d="M12 14c0-3.4-2.4-6-6-6 0 3.4 2.6 6 6 6z" ' + S + '/>',
     star: '<path d="M12 3.4l2.6 5.4 5.9.8-4.3 4.2 1 5.9L12 16.9l-5.2 2.8 1-5.9-4.3-4.2 5.9-.8z" ' + S + '/>',

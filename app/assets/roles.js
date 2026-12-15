@@ -120,7 +120,7 @@
     hideNav(true);
     $('#view').innerHTML =
       '<div class="gate">' +
-      '<div class="gate-logo"><svg class="ic"><use href="#ic-flowerBig"/></svg></div>' +
+      '<div class="gate-logo"><img src="assets/bloom.svg" class="gate-bloom" alt="小红花"></div>' +
       '<h1>拾光 · 班级工作台</h1>' +
       '<div class="small muted">' + esc(S.db.meta.school || '') + ' · ' + esc(S.db.meta.className || '') + '</div>' +
       '<div class="field mt16"><label>教师口令</label>' +

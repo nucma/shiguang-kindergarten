@@ -29,6 +29,8 @@
   --gold: #D9A441;          /* 品牌填充，不变 */
   --gold-text: #8A6415;     /* 金作文字时：5.25:1 */
   --gold-soft: #FBF3E2;
+  /* 小红花（五瓣爱心花）：亮红花瓣 + 深红花心，模仿公益小红花意象 */
+  --bloom-red: #F0454B;       /* 主花瓣：接近公益小红花的亮红 */
   --green: #8FB08F;
   --green-soft: #EDF4ED;
   --blue: #8AA6BE;
@@ -684,6 +686,7 @@ body.role-teacher.page-tree #treeStats .tl .it { padding: 4px 0; }
   box-shadow: var(--elev-3); text-align: center;
 }
 .gate-logo { font-size: 52px; color: var(--red); line-height: 1; }
+.gate-bloom { width: 56px; height: 56px; object-fit: contain; display: block; margin: 0 auto; }
 .gate h1 { font-family: var(--title); font-size: var(--fs-5); line-height: var(--lh-5); margin-top: 12px; }
 .gate-links { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--line2); padding-top: 16px; }
 .gate-links a { display: flex; align-items: center; gap: 8px; justify-content: center; font-size: var(--fs-2); }
@@ -1569,6 +1572,7 @@ body.role-classroom.kids-mode #view { padding-bottom: 96px; }
 .score-num { font-size: var(--fs-3); font-weight: 500; }
 .score-big { font-size: var(--fs-3); color: var(--gold-text); white-space: nowrap; }
 .score-big .ic { width: 16px; height: 16px; margin-right: 4px; vertical-align: -2px; }
+.score-bloom { width: 18px; height: 18px; object-fit: contain; margin-right: 4px; vertical-align: -3px; }
 .score-today { font-size: var(--fs-2); color: var(--ok); }
 .score-row .score-today { color: var(--ok); }
 .score-why {
@@ -1651,3 +1655,894 @@ body.role-classroom .kw-tick { width: 12px; height: 12px; }
     把 .app 整体推下 157px 造成整页滚动条） */
 body > svg[aria-hidden="true"] { position: absolute !important; width: 0 !important; height: 0 !important; overflow: hidden !important; }
 body > svg:not([aria-hidden]) { position:absolute!important;width:0!important;height:0!important;overflow:hidden!important; }
+
+/* =========================================================
+   排版优化层（保留式 · 只调间距/字重/层次，不动配色与结构）
+   参照 DawnUI 的排版纪律：字重拉层级、留白分组、网格对齐
+   ========================================================= */
+/* 1) 页头：标题加重、日期与标题分层更清楚 */
+.wb-head { margin-bottom: 18px; }
+.wb-head h1 { font-weight: 620; letter-spacing: -.01em; }
+.wb-head h1::before { width: 9px; height: 9px; background: var(--red-art); opacity: .85; }
+.wb-date { letter-spacing: .01em; }
+
+/* 2) 今日关注条：格子间距拉开，数字更突出；与下方图例合成"一张小票" */
+.focus-bar {
+  gap: 12px; padding: 8px 14px;
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+  border-bottom: 1px dashed var(--line2);
+}
+.focus-cell { gap: 12px; }
+.focus-cell .ct { font-size: calc(var(--fs-3) + 2px); font-weight: 600; }
+
+/* 3) 小票：关注条(上联)+图例(下联)同装一容器，中间虚线；面板在票外，展开不撑开票 */
+.wb-ticket { border-radius: var(--radius-md); overflow: hidden; margin-bottom: 16px; }
+.wb-ticket .focus-bar { border-radius: 0; border-bottom: 1px dashed var(--line2); }
+.wb-legend {
+  box-sizing: border-box; min-height: 44px; margin: 0; padding: 8px 16px;
+  gap: 32px; background: var(--paper2); border-radius: 0;
+  box-shadow: none; overflow: hidden;
+}
+.wb-lg-group { gap: 12px; }
+
+/* 4) 孩子卡片重排：5 列拉宽 + 加高，信息彻底舒展、文字不截断 */
+.kid-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; }
+.kid-card {
+  height: 164px; padding: 12px 12px;
+  display: flex; flex-direction: column;
+}
+.wb-card-top { height: 38px; gap: 9px; flex: none; }
+.wb-av { width: 36px; height: 36px; }
+.wb-name { font-size: calc(var(--fs-3) + 1px); font-weight: 600; }
+/* 主信息 2×2：行距拉开、独 occupy 一层，不再和图标挤 */
+.wb-infos { grid-template-columns: 1fr 1fr; gap: 9px 8px; margin-top: 12px; flex: 1 1 auto; align-content: start; }
+.wb-info { gap: 4px; padding: 0 4px; }
+.wb-info-tx { font-size: var(--fs-1); letter-spacing: 0; }
+/* 底部图标条：贴底、浅底容器、整行居中 */
+.wb-slots {
+  margin-top: auto; gap: 2px; padding: 5px 4px;
+  background: var(--paper2); border-radius: var(--radius-sm);
+  display: flex; align-items: center; justify-content: space-around; flex: none;
+}
+
+
+/* =========================================================
+   孩子今日状态浮层 · 专属设计（只作用于 .child-modal，不动其他弹窗）
+   保留拾光暖色；名片头 + 两组状态卡 + 语义色徽章
+   ========================================================= */
+.child-modal { max-width: 720px; }
+.child-modal .mh { border-bottom: 0; padding-bottom: 4px; }
+.child-modal .mh h3 { font-weight: 620; font-size: var(--fs-3); }
+.child-modal .mb { padding: 8px 24px 20px; }
+.child-modal .mf { padding: 14px 24px 18px; border-top: 1px solid var(--line2); }
+
+/* 名片头：头像 + 名字 + 日期 + 花印章 */
+.kc-hero {
+  display: flex; align-items: center; gap: 16px;
+  padding: 18px 20px; margin-bottom: 20px;
+  background: linear-gradient(135deg, var(--red-soft), var(--gold-soft));
+  border-radius: var(--radius-lg);
+}
+.kc-avatar .wb-av { width: 64px; height: 64px; font-size: 26px; border: 2.5px solid #fff; box-shadow: 0 2px 8px rgba(44,38,34,.10); }
+.kc-ident { min-width: 0; }
+.kc-ident h2 { margin: 0; font-family: var(--title); font-size: 26px; font-weight: 650; line-height: 1.2; color: var(--ink); letter-spacing: -.01em; }
+.kc-meta { margin-top: 5px; font-size: var(--fs-1); color: var(--ink2); }
+.kc-seal { margin-left: auto; width: 40px; height: 40px; color: var(--red-art); opacity: .85; flex: none; }
+.kc-seal .ic { width: 100%; height: 100%; }
+
+/* 分组标题 */
+.kc-section { margin-bottom: 18px; }
+.kc-sec-t {
+  font-size: var(--fs-1); color: var(--ink3); letter-spacing: .12em;
+  margin: 0 0 10px 2px; display: flex; align-items: center; gap: 8px;
+}
+.kc-sec-t::after { content: ''; flex: 1; height: 1px; background: var(--line2); }
+
+/* 状态卡：2×4 网格，每张卡图标 + 名称 + 状态文字 */
+.kc-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.kc-tile {
+  position: relative; min-height: 92px; padding: 12px 12px 10px;
+  border: .5px solid var(--hairline); border-radius: var(--radius-md);
+  background: var(--paper); text-align: left; cursor: pointer;
+  display: flex; flex-direction: column; gap: 3px;
+  transition: transform var(--dur-press) var(--ease-out), border-color var(--dur-state) ease, box-shadow var(--dur-state) ease;
+}
+.kc-tile:hover { border-color: var(--line); box-shadow: var(--elev-2); transform: translateY(-2px); }
+.kc-tile:active { transform: scale(.97); }
+.kc-ic {
+  width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center;
+  background: var(--paper2); color: var(--ink2); margin-bottom: 3px;
+}
+.kc-ic .ic { font-size: 17px; }
+.kc-ic .wb-face { width: 18px; height: 18px; }
+.kc-name { font-size: var(--fs-2); font-weight: 600; color: var(--ink); }
+.kc-text {
+  font-size: var(--fs-1); color: var(--ink2); line-height: 1.35;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.kc-next { position: absolute; top: 12px; right: 10px; font-size: 13px; color: var(--ink3); opacity: .5; }
+.kc-tile:hover .kc-next { opacity: 1; }
+
+/* 语义色徽章：图标底色跟随状态 */
+.kc-tile.wb-tone-gold    .kc-ic { background: var(--gold-soft); color: var(--gold-text); }
+.kc-tile.wb-tone-success .kc-ic { background: var(--green-soft); color: var(--ok); }
+.kc-tile.wb-tone-danger  .kc-ic { background: var(--red-soft); color: var(--red-d); }
+.kc-tile.wb-tone-warn    .kc-ic { background: var(--gold-soft); color: var(--warn); }
+.kc-tile.wb-tone-info    .kc-ic { background: var(--blue-soft); color: var(--info-text); }
+.kc-tile.is-hollow .kc-ic { background: transparent; color: var(--ink3); box-shadow: inset 0 0 0 1px var(--line2); }
+@media (max-width: 620px) { .kc-grid { grid-template-columns: repeat(2, 1fr); } }
+
+/* =========================================================
+   积分明细页 · 排版优化层（覆盖式，不动配色/功能/数据）
+   ========================================================= */
+
+/* =========================================================
+   纸感容器系统 · 全站 UI 语言覆盖层（覆盖式，不动配色/功能/结构）
+   参照 nucma 成员申请：万物入槽、暖灰槽 + 强对比按钮、左粗体标签
+   ========================================================= */
+:root{
+  --slot:      #F7F3ED;   /* 浅暖灰输入槽（对应 nucma #f9fafb） */
+  --slot-2:    #F1EBE2;   /* 槽 hover */
+  --stroke:    #E8DFD3;   /* 暖描边（对应 #e5e7eb） */
+  --shadow-slot: inset 0 1px 2px rgba(46,40,34,.05);
+  --focus-ring : 0 0 0 3px var(--red-soft);
+}
+
+/* ① 页面头容器：从"裸贴背景"改为纸白卡 */
+.phead {
+  background: var(--paper); border: .5px solid var(--stroke);
+  border-radius: var(--radius-md); box-shadow: var(--elev-1);
+  padding: 14px 18px; margin-bottom: 16px;
+}
+.phead h1 { font-weight: 600; color: var(--ink); }
+
+/* ② 通用块：白卡 + 发丝描边 + 圆角统一 */
+.panel { border-color: var(--stroke); border-radius: var(--radius-md); box-shadow: var(--elev-1); }
+.p-h { background: var(--slot); border-bottom: .5px solid var(--stroke); }
+.p-h h3 { font-weight: 600; }
+
+/* ③ 表单槽：左侧粗体标签 + 浅灰暖槽 + focus 环 */
+.field label { font-weight: 600; color: var(--ink); }
+.inp, .sel, .ta {
+  background: var(--slot); border: .5px solid var(--stroke);
+  border-radius: var(--radius-sm); box-shadow: var(--shadow-slot);
+  transition: background-color var(--dur-state) var(--ease-out),
+              border-color var(--dur-state) var(--ease-out),
+              box-shadow var(--dur-state) var(--ease-out);
+}
+.inp:hover, .sel:hover, .ta:hover { background: var(--slot-2); }
+.inp:focus, .sel:focus, .ta:focus {
+  background: var(--paper); border-color: var(--red); box-shadow: var(--focus-ring); outline: none;
+}
+
+/* ④ 分段控件 / 标签：入槽 */
+.seg { background: var(--slot); border: .5px solid var(--stroke); }
+.seg button.on { background: var(--paper); box-shadow: var(--elev-1); }
+.chip { background: var(--slot); border: .5px solid var(--stroke); border-radius: var(--radius-sm); }
+
+/* ⑤ 工具条：按钮组给个浅槽底 */
+.p-b > .row { padding: 8px 10px; background: var(--slot); border: .5px solid var(--stroke); border-radius: var(--radius-sm); }
+
+/* ⑥ 入场动效：仅容器 mount，尊重减弱动效 */
+.phead, .panel { animation: paper-in 240ms var(--ease-out) both; }
+@keyframes paper-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .phead, .panel { animation: none; } }
+
+/* =========================================================
+   青春活力配色 · 覆盖层（覆盖式，不改结构/功能，品牌红保持）
+   面向幼儿园：更明亮的语义色、更清爽的文字、柔和的彩色背景
+   ========================================================= */
+:root{
+  /* 背景：暖白 → 更明亮的暖白（干净、不刺眼） */
+  --bg:      #FDFBF7;
+  --paper:   #FFFFFF;
+  --paper2:  #F7F9F6;
+
+  /* 文字：深棕墨 → 清爽深灰（保持对比度 ≥4.5:1） */
+  --ink:     #2B3440;   /* 主文字：清爽深蓝灰 */
+  --ink2:    #5A6572;   /* 次文字 */
+  --ink3:    #8792A0;   /* 弱文字：明亮冷灰 */
+
+  /* 语义色：提亮、更鲜活（文字对比度仍达标） */
+  --ok:        #2E9E5B;   /* 绿：到园/完成，鲜活 */
+  --green:     #7BD09A;
+  --green-soft:#E6F7ED;
+  --warn:      #C77A0E;   /* 金棕：提醒，明亮 */
+  --gold:      #FFC53D;   /* 金：更暖更亮 */
+  --gold-text: #A66A00;
+  --gold-soft: #FFF6DF;
+  --blue:      #6FB1E8;
+  --blue-soft: #E8F4FE;
+  --info-text: #1E6FA8;   /* 蓝：待服药 */
+
+  /* 槽/描边：更明亮 */
+  --slot:    #F4F7F4;
+  --slot-2:  #ECF1EC;
+  --stroke:  #E4EBE4;
+  --line:    #E8EEE8;
+  --line2:   #F0F4F0;
+  --hairline: rgba(43,52,64,.07);
+
+  /* 花红系：品牌红保持，只把装饰色提亮一点点 */
+  --red:      #F0454B;   /* 插画/装饰红花：更鲜亮 */
+  --red-soft: #FFF0F0;
+}
+
+/* 导航选中态：加一点活力渐变底色（不改品牌红文字） */
+.nav-item.on { background: linear-gradient(135deg, #FFF0F0, #FFF6E8); }
+
+/* =========================================================
+   今日关注条 · 重做为 4 张统计小卡（覆盖式，不动结构/功能）
+   ========================================================= */
+.focus-bar {
+  height: auto; min-height: 88px; gap: 10px; padding: 10px 12px;
+  background: var(--slot); border-bottom: 1px dashed var(--stroke);
+}
+.focus-cell {
+  flex-direction: column; align-items: flex-start; justify-content: center;
+  gap: 6px; min-height: 68px; padding: 10px 14px;
+  background: var(--paper); border: .5px solid var(--stroke);
+  border-radius: var(--radius-md); box-shadow: var(--elev-1);
+}
+.focus-cell:hover { background: var(--paper); border-color: var(--red); box-shadow: var(--elev-2); }
+.focus-cell .ic { font-size: 18px; }
+/* 标签 + 数字同一行：标签左、数字右 */
+.focus-cell .lb { font-size: var(--fs-1); color: var(--ink2); width: auto; }
+.focus-cell .ct {
+  margin-left: 0; font-size: 26px; font-weight: 650; line-height: 1;
+  color: var(--ink); order: -1;   /* 数字排到图标上方之前的位置 */
+}
+/* 用 grid 精确排布：图标+标签一行、数字一行 */
+.focus-cell {
+  display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto;
+  column-gap: 7px; row-gap: 2px; align-content: center;
+}
+.focus-cell .ic { grid-column: 1; grid-row: 1; align-self: center; }
+.focus-cell .lb { grid-column: 2; grid-row: 1; align-self: center; }
+.focus-cell .ct { grid-column: 1 / 3; grid-row: 2; margin-left: 0; }
+/* 语义色数字 */
+.focus-cell.wb-tone-danger .ct { color: var(--red-d); }
+.focus-cell.wb-tone-info   .ct { color: var(--info-text); }
+.focus-cell.wb-tone-warn   .ct { color: var(--warn); }
+
+/* =========================================================
+   签到"到园"卡：去掉整片淡绿底，改为白卡 + 顶部绿条 + 绿点（覆盖式）
+   ========================================================= */
+.att-card.ok {
+  background: var(--paper);
+  border-color: var(--stroke);
+  box-shadow: var(--elev-1);
+  position: relative;
+  overflow: hidden;
+}
+/* 顶部一条细绿标，保留"到园"绿色语义但不铺满 */
+.att-card.ok::before {
+  content: ''; position: absolute; left: 0; right: 0; top: 0; height: 3px;
+  background: linear-gradient(90deg, #4FC08A, #8FD9B4);
+}
+/* 右上角一个小绿点 */
+.att-card.ok::after {
+  content: ''; position: absolute; right: 10px; top: 10px; width: 7px; height: 7px;
+  border-radius: 50%; background: #3FB67A;
+}
+
+/* 到园卡：绿标/绿点 → 天蓝（覆盖上一段） */
+.att-card.ok::before { background: linear-gradient(90deg, #4AA8E0, #8FD1F2); }
+.att-card.ok::after  { background: #2E96D6; }
+
+/* 槽色去绿：#F4F7F4(带绿) → 中性暖灰（覆盖上几处） */
+:root{
+  --slot:    #F5F2EE;   /* 中性暖灰槽，无绿调 */
+  --slot-2:  #EDE9E3;
+  --stroke:  #E7E1D9;
+  --paper2:  #F8F5F1;
+}
+
+/* 所有槽/框统一白色（覆盖前面所有暖灰/带色调） */
+:root{
+  --slot:    #FFFFFF;   /* 输入框/下拉/槽：纯白 */
+  --slot-2:  #F7F7F7;   /* hover：极浅灰 */
+  --paper2:  #FFFFFF;   /* 次级底也归白 */
+  --stroke:  #E6E6E6;   /* 中性浅描边，仅用于区分白底 */
+  --line:    #EDEDED;
+  --line2:   #F2F2F2;
+}
+/* 白底上 hover 用极浅灰，focus 靠红边+环（已有）区分 */
+.inp:hover, .sel:hover, .ta:hover { background: var(--slot-2); }
+
+/* 关注面板与下方卡片拉开距离，展开时不贴挤卡片 */
+#wb-panel-host:not(:empty) { display: block; padding-top: 12px; padding-bottom: 12px; }
+#wb-panel-host:not(:empty) .focus-panel { margin-top: 0; }
+
+/* =========================================================
+   侧边栏 · 竖版 Underline Tabs（DawnUI 手法，覆盖式）
+   选中态：左侧一条竖条滑动+拉伸贴合，文字变红，不再红底
+   ========================================================= */
+.nav { position: relative; }
+.nav-underline {
+  position: absolute; left: 0; top: 0; width: 3px; height: 30px;
+  border-radius: 0 3px 3px 0; transform: translateY(0);
+  background: linear-gradient(180deg, var(--red), #F0454B);
+  box-shadow: 0 0 8px rgba(240,69,75,.35);
+  pointer-events: none; z-index: 2; opacity: 0;
+}
+/* 选中项：去红底，文字/icon 变红加粗 */
+.nav-item.on {
+  background: linear-gradient(90deg, var(--red-soft), transparent 85%);
+  color: var(--red-text); font-weight: 600;
+}
+.nav-item.on .ic { opacity: 1; }
+
+/* 图例移到顶部标题栏：紧凑横排、弱化显示，省出中间整行 */
+.wb-head { flex-wrap: wrap; row-gap: 8px; }
+.wb-head .wb-legend {
+  height: auto; margin: 0; padding: 0; gap: 16px;
+  background: transparent; border-radius: 0; overflow: visible;
+}
+.wb-head .wb-lg-group { gap: 8px; }
+.wb-head .wb-lg { gap: 4px; }
+.wb-head .wb-lg .ic { font-size: 13px; }
+.wb-head .wb-lg span { font-size: var(--fs-1); color: var(--ink3); }
+/* 票只剩关注条，去掉虚线撕缝、恢复圆角 */
+.wb-ticket .focus-bar { border-bottom: 0; border-radius: var(--radius-md); }
+
+/* 关注区：去掉外层容器，只留 4 张统计小卡本身 */
+.wb-ticket { background: transparent; border: 0; box-shadow: none; overflow: visible; margin-bottom: 16px; }
+.focus-bar {
+  background: transparent; border: 0; box-shadow: none;
+  padding: 0; min-height: 0; gap: 12px;
+}
+.wb-ticket .focus-bar { border: 0; border-radius: 0; }
+
+/* 关注区展开时垂直间距统一：统计卡↔面板↔卡片 都 14px（消除 margin/padding 叠加） */
+.wb-ticket { margin-bottom: 0; }
+.focus-bar { margin-bottom: 14px; }
+#wb-panel-host:not(:empty) { padding: 0 0 14px; }
+#wb-panel-host:not(:empty) .focus-panel { margin-top: 0; margin-bottom: 0; }
+
+/* =========================================================
+   三页美化 · 表格行/菜单项容器化（覆盖式，不动配色/功能/数据）
+   ========================================================= */
+/* ---- 晨检表格：行卡片化、体温徽章（积分明细规则已统一至文件末尾） ---- */
+.tbl thead th { background: var(--slot); color: var(--ink3); font-weight: 600; }
+.tbl tbody tr { border-bottom: 0; }
+.tbl tbody td { border-bottom: .5px solid var(--stroke); padding: 12px; }
+.tbl tbody tr:last-child td { border-bottom: 0; }
+.tbl tbody td b[style*="red"] {
+  display: inline-block; padding: 3px 9px; border-radius: var(--radius-sm);
+  background: var(--red-soft); color: var(--red-d); font-size: 15px;
+}
+
+/* ---- 3) 侧栏菜单：去碎描边、hover 显底、选中竖条保留 ---- */
+.nav-item {
+  border-color: transparent !important; background: transparent !important;
+  border-radius: var(--radius-sm); min-height: 42px;
+}
+.nav-item:hover { background: var(--slot-2) !important; }
+.nav-item.on { background: linear-gradient(90deg, var(--red-soft), transparent 85%) !important; }
+.nav-sec { font-weight: 600; opacity: .85; }
+
+/* =========================================================
+   二级页记录列表 · 通用容器化（服药/缺勤/动态/观察/交接/物品代管）
+   命中内联 border-bottom 的 .row 记录行，改成独立小卡（!important 覆盖内联）
+   ========================================================= */
+.p-b > .row[style*="border-bottom"] {
+  border-bottom: 0 !important;
+  background: var(--paper) !important;
+  border: .5px solid var(--stroke) !important;
+  border-radius: var(--radius-sm) !important;
+  padding: 12px 14px !important;
+  margin-bottom: 8px;
+  min-height: 48px;
+  box-shadow: var(--elev-1);
+  transition: border-color var(--dur-state) ease, box-shadow var(--dur-state) ease;
+}
+.p-b > .row[style*="border-bottom"]:last-child { margin-bottom: 0; }
+.p-b > .row[style*="border-bottom"]:hover { border-color: var(--red) !important; box-shadow: var(--elev-2); }
+
+/* chip 徽章：柔和底色、圆角、去边框感 */
+.chip.ok    { background: var(--green-soft); color: var(--ok); border-color: transparent; font-weight: 500; }
+.chip.warn  { background: var(--gold-soft); color: var(--warn); border-color: transparent; font-weight: 500; }
+
+/* 空状态：给个浅底容器，不再裸贴一行灰字 */
+.p-b > .small.muted:only-child {
+  display: block; padding: 24px 16px; text-align: center;
+  background: var(--slot); border-radius: var(--radius-sm);
+}
+
+/* =========================================================
+   观察速记页 · 两栏记录项容器化（裸 div 命中，覆盖内联样式）
+   ========================================================= */
+.p-b > div[style*="border-bottom"] {
+  border-bottom: 0 !important;
+  background: var(--paper); border: .5px solid var(--stroke) !important;
+  border-radius: var(--radius-sm) !important;
+  padding: 14px !important; margin-bottom: 10px;
+  box-shadow: var(--elev-1);
+  transition: border-color var(--dur-state) ease;
+}
+.p-b > div[style*="border-bottom"]:last-child { margin-bottom: 0; }
+.p-b > div[style*="border-bottom"]:hover { border-color: var(--red) !important; }
+/* 观察正文：加深一点、行距舒服 */
+.p-b > div[style*="border-bottom"] > div[style*="font-size:13px"] {
+  color: var(--ink); font-size: 13.5px; line-height: 1.7;
+  padding-top: 4px; border-top: .5px solid var(--stroke); margin-top: 8px;
+}
+/* 素材条目：标签 + 条数一行，摘要作为浅底小条 */
+.p-b > div[style*="border-bottom"] > div[style*="line-height:1.75"] {
+  background: var(--slot); border-radius: var(--radius-sm);
+  padding: 8px 10px; color: var(--ink2);
+}
+/* 两栏等高、左右均衡 */
+.grid2[style*="1fr 1fr"] > .panel { min-height: 420px; }
+
+/* =========================================================
+   随机选人 · 名字矩阵 + 滚动抽人特效（覆盖式）
+   ========================================================= */
+.pick-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 12px; padding: 4px;
+}
+.pick-cell {
+  min-height: 96px; padding: 12px 8px; box-sizing: border-box;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+  background: var(--paper); border: .5px solid var(--stroke); border-radius: var(--radius-md);
+  box-shadow: var(--elev-1);
+  transition: transform .18s var(--ease-out), border-color .18s, background .18s, box-shadow .18s;
+}
+.pick-av .av, .pick-av .wb-av { width: 40px; height: 40px; font-size: 15px; }
+.pick-nm { font-size: var(--fs-2); font-weight: 500; color: var(--ink); }
+/* 滚动高亮：被扫到的格子 */
+.pick-cell.on {
+  background: var(--gold-soft); border-color: var(--gold);
+  transform: scale(1.08); box-shadow: 0 6px 18px rgba(217,164,65,.3);
+}
+.pick-cell.on .pick-nm { color: var(--gold-text); }
+/* 最终定格：弹性放大 + 红色庆祝 */
+.pick-cell.picked {
+  background: var(--red-soft); border-color: var(--red);
+  transform: scale(1.14); box-shadow: 0 8px 24px rgba(201,124,126,.4);
+  animation: pick-pop .5s var(--pop, cubic-bezier(.34,1.56,.64,1));
+}
+.pick-cell.picked .pick-nm { color: var(--red-d); font-weight: 650; }
+@keyframes pick-pop { 0% { transform: scale(1); } 55% { transform: scale(1.24) rotate(-3deg); } 100% { transform: scale(1.14); } }
+#go:disabled { opacity: .6; cursor: wait; }
+@media (prefers-reduced-motion: reduce) {
+  .pick-cell, .pick-cell.on, .pick-cell.picked { transition: none; animation: none; }
+}
+
+/* =========================================================
+   签到页美化 · 点名按钮一行铺开 + 下拉菜单精致化
+   ========================================================= */
+/* 点名卡底部按钮：等宽一行铺开（到/迟/假），像分段控件 */
+.att-card > .row.tight { display: grid !important; grid-template-columns: repeat(3, 1fr); gap: 4px; width: 100%; }
+.att-card > .row.tight .btn { width: 100%; padding: 0; min-height: 30px; margin-top: 6px; }
+
+/* 晨检下拉：精致化收起态（原生弹出层浏览器限制，仅美化控件本身） */
+.tbl select.sel, .tbl .sel {
+  appearance: none; -webkit-appearance: none;
+  background-color: var(--slot) !important;
+  border: .5px solid var(--stroke) !important;
+  border-radius: var(--radius-sm) !important;
+  padding: 7px 28px 7px 10px !important;
+  min-height: 34px; font-size: var(--fs-1);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238792A0' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 9px center;
+  cursor: pointer;
+}
+.tbl select.sel:hover { background-color: var(--slot-2) !important; }
+.tbl select.sel:focus { border-color: var(--red) !important; outline: none; box-shadow: var(--focus-ring); }
+
+/* 晨检表：名字列不换行（下拉变宽后防止挤断） */
+.tbl td:first-child { white-space: nowrap; min-width: 76px; }
+.tbl th:first-child { white-space: nowrap; }
+
+/* 晨检表避免撑宽挤压左侧点名区：表格固定布局、下拉更紧凑 */
+.tbl { table-layout: fixed; }
+.tbl select.sel { padding: 6px 24px 6px 8px !important; width: 100%; max-width: 92px; }
+.tbl td:first-child { min-width: 62px !important; }
+.grid2[style*="1.1fr"] { grid-template-columns: 1.15fr .85fr !important; }
+
+/* =========================================================
+   值日生页优化 · 岗位卡规整 + 去挂绳红条 + 按钮统一
+   ========================================================= */
+/* 去掉红白挂绳条纹，换成柔和细色条 */
+.duty-card .lanyard {
+  height: 4px;
+  background: linear-gradient(90deg, var(--red-art), var(--gold));
+}
+/* 岗位卡等高、规整 */
+.duty-cards { align-items: stretch; }
+.duty-card {
+  display: flex; flex-direction: column;
+  border-color: var(--stroke) !important; border-radius: var(--radius-md) !important;
+  box-shadow: var(--elev-1);
+}
+.duty-card .body { flex: 1; align-items: center; flex-wrap: wrap; }
+/* 顶部图标与标题 */
+.duty-card .top { padding: 14px; }
+.duty-card .ico { border-radius: 10px; }
+.duty-card.done { background: var(--paper) !important; border-color: var(--stroke) !important; }
+.duty-card.done .ico { background: var(--green-soft); color: var(--ok); }
+/* 已确认 chip 精致 */
+.duty-card .chip.ok { background: var(--green-soft); color: var(--ok); border-color: transparent; }
+/* 底部说明区 */
+.duty-card > .p-b.tight { padding: 10px 14px; margin-top: auto; }
+/* 本周轮值表：表头浅底、更透气 */
+.duty-cards + .grid2 .tbl th, .tbl th { background: var(--slot); }
+
+/* 本周轮值表：名字 chip 不换行、列宽紧凑 */
+.tbl td .chip { white-space: nowrap; }
+
+/* =========================================================
+   值日岗位卡内容行 · 重构为「人信息 + 操作」两层（红框区优化）
+   ========================================================= */
+.duty-card .body {
+  flex-direction: column; align-items: stretch; gap: 10px;
+  padding: 12px 14px;
+}
+/* 上层：头像 + 名字 + 已确认（状态推到最右） */
+.duty-card .body > .row.tight:first-child {
+  display: flex !important; align-items: center; gap: 9px; width: 100%; min-width: 0;
+}
+.duty-card .body > .row.tight:first-child .av { flex: none; width: 32px; height: 32px; font-size: 13px; }
+.duty-card .body > .row.tight:first-child > span[style*="font-size:13px"],
+.duty-card .body > .row.tight:first-child > span:not(.av):not(.chip):not(.spacer) {
+  font-size: 13.5px !important; font-weight: 600; color: var(--ink);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.duty-card .body > .row.tight:first-child .chip { margin-left: auto; flex: none; }
+/* 下层：操作按钮等宽铺开（换人 / 确认 / 撤销） */
+.duty-card .body > .row.tight:last-child {
+  display: grid !important; grid-auto-flow: column; grid-auto-columns: 1fr;
+  gap: 6px; width: 100%;
+}
+.duty-card .body > .row.tight:last-child .btn {
+  width: 100%; margin: 0; min-height: 32px; padding: 0 6px;
+}
+/* 还没安排时的占位也占满 */
+.duty-card .body > .small.muted { width: 100%; }
+
+/* 值日岗位卡：4 张强制一行并排，头像水平对齐 */
+.duty-cards { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
+@media (max-width: 980px) { .duty-cards { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; } }
+
+/* =========================================================
+   服药委托页 · 上下排版卡片 + 状态标色
+   （合并自原"排版优化"与"上下排版"两段；已移除被后者完全覆盖的死规则）
+   ========================================================= */
+/* 两栏更均衡（覆盖内联 1.3fr .7fr 需 !important） */
+.grid2[style*="1.3fr"] { grid-template-columns: 1.15fr .85fr !important; align-items: start; }
+/* 右侧流程卡：浅底 + 步骤感 */
+.grid2[style*="1.3fr"] .panel:last-child .p-b {
+  background: var(--slot); border-radius: var(--radius-sm);
+  color: var(--ink2); line-height: 2 !important;
+}
+/* 明细副文：分行清晰 */
+.p-b > .row[style*="align-items:flex-start"] .small.muted { line-height: 1.8; }
+.p-b > .row[style*="align-items:flex-start"] {
+  display: grid !important;
+  grid-template-columns: 1fr auto;
+  grid-template-rows: auto auto;
+  gap: 8px 12px; align-items: center !important;
+  padding: 14px 16px !important;
+  border-radius: var(--radius-md) !important;
+  border: .5px solid var(--stroke) !important;
+  background: var(--paper) !important;
+  margin-bottom: 10px;
+}
+/* 上排左：孩子（头像+名字横排，不换行） */
+.p-b > .row[style*="align-items:flex-start"] > div:nth-child(1) {
+  grid-column: 1; grid-row: 1; min-width: 0 !important;
+  display: flex !important; align-items: center; gap: 7px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.p-b > .row[style*="align-items:flex-start"] > div:nth-child(1) .av { flex: none; width: 28px; height: 28px; }
+/* 上排右：操作按钮 */
+.p-b > .row[style*="align-items:flex-start"] > div:nth-child(3) {
+  grid-column: 2; grid-row: 1; margin: 0;
+}
+/* 下排：药名 + 明细（跨两列） */
+.p-b > .row[style*="align-items:flex-start"] > div:nth-child(2) {
+  grid-column: 1 / 3; grid-row: 2;
+  display: block !important;
+}
+.p-b > .row[style*="align-items:flex-start"] > div:nth-child(2) > div[style*="font-size:13px"] {
+  font-size: 14px !important; font-weight: 650; color: var(--ink);
+  margin-bottom: 4px;
+}
+/* 状态标色：已喂=绿边绿底、未喂(有"已喂"按钮)=金边暖底 */
+.p-b > .row[style*="align-items:flex-start"]:has(.chip.ok) {
+  background: var(--green-soft) !important; border-color: #BFE0C6 !important;
+}
+.p-b > .row[style*="align-items:flex-start"]:has(.btn.primary[data-md]) {
+  background: var(--gold-soft) !important; border-color: #EBCF8E !important;
+}
+
+/* =========================================================
+   班级工具箱 · 喝水/心情卡优化（覆盖式，不动功能）
+   ========================================================= */
+.att-grid { grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)); gap: 10px; }
+.att-grid .att-card { position: relative; padding: 12px 8px; min-height: 128px; }
+
+/* 撤一杯：右上角小圆钮，未激活(0杯)时隐藏——不再歪斜显示 */
+.wminus {
+  position: absolute; right: 6px; top: 6px;
+  width: 22px; height: 22px; min-height: 0; padding: 0;
+  display: grid; place-items: center; border-radius: 50%;
+  font-size: 14px; line-height: 1;
+}
+.wminus:disabled { opacity: 0; pointer-events: none; }
+
+/* 喝水进度条：8 格等宽、连成一条 */
+.att-grid [data-w] > .row.tight { display: grid !important; grid-template-columns: repeat(8, 1fr); gap: 3px; width: 100%; margin-top: 10px; }
+.att-grid [data-w] > .row.tight > span { width: 100% !important; height: 10px !important; border-radius: 3px !important; }
+.att-grid [data-w] .t { margin-top: 8px; font-weight: 600; color: var(--ink2); }
+
+/* 心情按钮：等宽铺开、选中更明显 */
+.att-grid [data-m] > .row.tight { display: grid !important; grid-template-columns: repeat(3, 1fr); gap: 4px; width: 100%; margin-top: 8px; }
+.att-grid [data-m] > .row.tight .btn { width: 100%; min-height: 28px; padding: 0 2px !important; font-size: 12px; }
+
+/* 心情按钮：4 个一行（开心/平静/低落/想哭） */
+.att-grid [data-m] > .row.tight { grid-template-columns: repeat(4, 1fr) !important; }
+.att-grid [data-m] > .row.tight .btn { font-size: 11px !important; }
+
+/* =========================================================
+   喝水进度格 · 拟态（Neumorphism）：未喝凹陷 / 已喝凸起水滴
+   ========================================================= */
+.att-grid [data-w] > .row.tight { gap: 4px !important; }
+.att-grid [data-w] > .row.tight > span {
+  height: 12px !important; border-radius: 4px !important;
+  transition: all .25s var(--ease-out);
+}
+/* 未喝：凹陷的浅槽 */
+.att-grid [data-w] > .row.tight > span[style*="E9E1D6"] {
+  background: #EFEAE3 !important;
+  box-shadow: inset 1px 1px 2px rgba(120,105,90,.18), inset -1px -1px 2px rgba(255,255,255,.9) !important;
+}
+/* 已喝：凸起的蓝色水滴条 */
+.att-grid [data-w] > .row.tight > span[style*="8AA6BE"] {
+  background: linear-gradient(145deg, #9FC0DC, #7BA4C6) !important;
+  box-shadow: 1px 2px 4px rgba(90,130,165,.45), inset 1px 1px 2px rgba(255,255,255,.55), inset -1px -1px 2px rgba(70,105,140,.25) !important;
+}
+/* 卡片本身也轻微凸起，衬托拟态 */
+.att-grid [data-w] { box-shadow: 3px 3px 8px rgba(120,105,90,.10), -3px -3px 8px rgba(255,255,255,.9) !important; }
+
+/* =========================================================
+   喝水打卡 · 真实水杯（水位从底部上涨，覆盖之前的拟态格）
+   ========================================================= */
+/* 旧进度格隐藏（cardArea 已不再生成，但保险隐藏残留） */
+.att-grid [data-w] > .row.tight { display: none !important; }
+
+.att-grid [data-w] { padding: 14px 8px 12px; min-height: 168px; }
+/* 玻璃杯杯身：上宽下窄的梯形感 + 玻璃描边高光 */
+.cup { display: flex; justify-content: center; margin: 2px 0 10px; }
+.cup-glass {
+  position: relative; width: 46px; height: 60px; overflow: hidden;
+  border: 2px solid rgba(150,175,195,.75); border-top-width: 3px;
+  border-radius: 5px 5px 13px 13px;
+  background: linear-gradient(180deg, rgba(255,255,255,.55), rgba(240,247,252,.25));
+  box-shadow: inset 2px 0 3px rgba(255,255,255,.7), inset -2px 0 3px rgba(150,175,195,.25), 0 3px 8px rgba(120,150,175,.18);
+}
+/* 杯口椭圆 */
+.cup-glass::before {
+  content: ''; position: absolute; top: -3px; left: -2px; right: -2px; height: 7px;
+  border: 2px solid rgba(150,175,195,.8); border-radius: 50%;
+  background: rgba(255,255,255,.5); z-index: 3;
+}
+/* 水：从底部涨，高度 = --lv */
+.cup-water {
+  position: absolute; left: 0; right: 0; bottom: 0; height: var(--lv, 0%);
+  background: linear-gradient(180deg, #8FC2E8 0%, #5AA0D4 100%);
+  transition: height .7s cubic-bezier(.34,1.2,.5,1);
+  box-shadow: inset 0 3px 6px rgba(255,255,255,.35);
+}
+/* 水面波纹 */
+.cup-water .wave {
+  position: absolute; top: -4px; left: -25%; width: 150%; height: 9px;
+  background: #A6D2F0; border-radius: 45%;
+  animation: cup-wave 2.4s ease-in-out infinite;
+}
+@keyframes cup-wave { 0%,100% { transform: translateX(-4%) rotate(0); } 50% { transform: translateX(4%) rotate(2deg); } }
+/* 玻璃竖向高光 */
+.cup-shine {
+  position: absolute; left: 6px; top: 10px; width: 5px; height: 70%;
+  background: linear-gradient(180deg, rgba(255,255,255,.85), rgba(255,255,255,0));
+  border-radius: 4px; z-index: 2; pointer-events: none;
+}
+/* 满杯(8)：水变绿松石色 + 杯身微光 */
+.att-grid [data-w].ok .cup-water { background: linear-gradient(180deg, #7FD8B0, #35B585); }
+.att-grid [data-w].ok .cup-water .wave { background: #9CE6C4; }
+.att-grid [data-w].ok .cup-glass { box-shadow: inset 2px 0 3px rgba(255,255,255,.7), 0 0 0 2px rgba(53,181,133,.25), 0 4px 12px rgba(53,181,133,.3); }
+@media (prefers-reduced-motion: reduce) { .cup-water { transition: none; } .cup-water .wave { animation: none; } }
+
+/* =========================================================
+   孩子名册表格 · 排版/层级优化（覆盖式，不动功能数据）
+   ========================================================= */
+.panel .tbl { width: 100%; border-collapse: separate; border-spacing: 0; }
+/* 表头：浅槽 + 小字号.Label */
+.panel .tbl thead th {
+  background: var(--slot); color: var(--ink3); font-size: var(--fs-1);
+  font-weight: 600; letter-spacing: .04em; padding: 11px 12px;
+  border-bottom: .5px solid var(--stroke); white-space: nowrap;
+}
+/* 行：加高、hover 浅底、柔分隔 */
+.panel .tbl tbody td {
+  padding: 12px; border-bottom: .5px solid var(--line2); vertical-align: middle;
+}
+.panel .tbl tbody tr { transition: background var(--dur-state) ease; }
+.panel .tbl tbody tr:hover { background: var(--slot); }
+.panel .tbl tbody tr:last-child td { border-bottom: 0; }
+/* 孩子列：头像+名字突出，性别弱化 */
+.panel .tbl tbody td:first-child .row.tight { gap: 9px; }
+.panel .tbl tbody td:first-child .row.tight > span:not(.av) { font-weight: 600; font-size: 13.5px; color: var(--ink); }
+/* 数字列：大号加粗、等宽对齐 */
+.panel .tbl td.num { font-size: 16px; font-weight: 650; font-variant-numeric: tabular-nums; color: var(--ink); }
+.panel .tbl td.num:first-of-type { color: var(--red-d); }
+/* 进度条：加粗圆角，数值贴右 */
+.panel .tbl td > div[style*="width:84px"] {
+  width: 92px !important; height: 10px !important; border-radius: 999px !important;
+  background: var(--slot) !important; box-shadow: inset 0 1px 2px rgba(120,105,90,.12);
+}
+.panel .tbl td > div[style*="width:84px"] > i { border-radius: 999px; }
+/* 操作按钮：统一尺寸、hover 显色、给花主色 */
+.panel .tbl td:last-child .row.tight { gap: 6px; justify-content: flex-end; }
+.panel .tbl td:last-child .btn { width: 30px; height: 30px; min-height: 0; padding: 0; display: grid; place-items: center; }
+.panel .tbl td:last-child .btn.ghost:hover { border-color: var(--red); color: var(--red-d); }
+
+/* 孩子列不换行：头像+名字+性别一行，性别弱化 */
+.panel .tbl tbody td:first-child .row.tight { flex-wrap: nowrap !important; }
+.panel .tbl tbody td:first-child .row.tight > span.small.muted { font-size: 11px; color: var(--ink3); font-weight: 400; }
+
+/* =========================================================
+   交接班 · 交接事项卡片化（覆盖通用 row 规则，紧凑不横跨）
+   ========================================================= */
+/* 交接面板内容限宽居中，避免一条记录拉满全宽 */
+.p-b:has([data-ho]), .p-b:has([data-hx]) { max-width: 860px; }
+/* 单条交接记录：改成上下两层卡片 */
+.p-b > .row[style*="border-bottom"][style*="align-items:flex-start"]:has([data-hx]) {
+  display: grid !important;
+  grid-template-columns: 1fr auto; grid-template-rows: auto auto;
+  gap: 10px 12px; align-items: start !important;
+  padding: 16px 18px !important;
+  border-radius: var(--radius-md) !important;
+}
+/* 上排左：交班 chip + 事项文字（文字换行、不撑宽） */
+.p-b > .row[style*="border-bottom"][style*="align-items:flex-start"]:has([data-hx]) > .chip {
+  grid-column: 1; grid-row: 1; justify-self: start;
+}
+.p-b > .row[style*="border-bottom"][style*="align-items:flex-start"]:has([data-hx]) > span[style*="flex:1"] {
+  grid-column: 1 / 3; grid-row: 2;
+  font-size: 14px !important; line-height: 1.8 !important; color: var(--ink);
+  padding-top: 8px; border-top: .5px solid var(--stroke);
+}
+/* 上排右：状态/操作 */
+.p-b > .row[style*="border-bottom"][style*="align-items:flex-start"]:has([data-hx]) > .chip.ok,
+.p-b > .row[style*="border-bottom"][style*="align-items:flex-start"]:has([data-hx]) > button[data-ho],
+.p-b > .row[style*="border-bottom"][style*="align-items:flex-start"]:has([data-hx]) > button[data-hx] {
+  grid-row: 1; grid-column: 2;
+}
+/* 已接状态整卡淡绿 */
+.p-b > .row[style*="border-bottom"]:has([data-hx]):has(.chip.ok) { background: var(--green-soft) !important; border-color: #BFE0C6 !important; }
+
+/* 无障碍：窄屏触控目标提升到 40px（WCAG 2.2 底线 24px，留余量） */
+@media (max-width: 720px) {
+  .panel .tbl td:last-child .btn,
+  .panel .tbl .btn.sm { width: 40px !important; height: 40px !important; min-height: 40px !important; }
+  .panel .tbl td:last-child .row.tight { gap: 8px !important; }
+  .att-card button, .wminus { min-height: 40px !important; }
+}
+
+
+/* =========================================================
+   积分明细 · 双列卡片（信息分组重构：5 元素、两行、紧凑）
+   DOM: av | nm | stats(3数字) | why | actions(撤销+给花)
+   ========================================================= */
+.score-table .score-colhead { display: none !important; }
+#scoreRows { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 900px) { #scoreRows { grid-template-columns: 1fr; } }
+
+/* 卡片：两行。上排头像+名字+操作，下排数字组+最近记录 */
+.score-row:not(.score-colhead) {
+  display: grid !important;
+  position: relative;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  grid-template-rows: auto;
+  grid-template-areas: 'av head actions';
+  align-items: center; gap: 6px 12px;
+  background: var(--paper); border: .5px solid var(--stroke) !important;
+  border-radius: var(--radius-md) !important; padding: 12px 14px; margin: 0;
+  box-shadow: var(--elev-1);
+  transition: box-shadow var(--dur-state) ease, border-color var(--dur-state) ease;
+}
+.score-row:not(.score-colhead):hover { border-color: var(--red) !important; box-shadow: var(--elev-2); }
+.score-row .score-av { grid-area: av; align-self: center; }
+.score-row .score-nm { grid-area: head; justify-self: start; align-self: center; min-width: 0; }
+.score-row .score-stats { grid-area: head; justify-self: end; align-self: center; }
+
+
+.score-row .score-actions { grid-area: actions; }
+
+/* 头像 + 名字 */
+.score-av .kw-face.is-small { width: 44px !important; height: 44px !important; }
+.score-nm { font-size: 15px !important; font-weight: 600 !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* 数字组：横排、间距均匀、颜色语义（红数/金花/绿今日） */
+.score-stats { display: flex !important; align-items: center; gap: 18px; }
+.score-stats .num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.score-num { font-size: 17px !important; font-weight: 650 !important; color: var(--ink) !important; }
+.score-big { font-size: 15px !important; font-weight: 650 !important; color: var(--gold-text) !important; }
+.score-today { font-size: 14px !important; font-weight: 600 !important; color: var(--ok) !important; }
+.score-bloom { width: 14px; height: 14px; vertical-align: -1px; }
+
+/* 最近记录：下排右侧、小字不换行 */
+.score-row .score-why {
+  position: absolute; top: 5px; right: 12px;
+  font-size: 10px !important; color: var(--ink3) !important;
+  white-space: nowrap; max-width: 120px; overflow: hidden; text-overflow: ellipsis;
+}
+
+/* 操作组：撤销 + 给花，右上靠齐 */
+.score-actions { display: flex !important; align-items: center; gap: 6px; justify-self: end; }
+.score-undo { width: 28px; min-height: 28px; border-radius: 50%; }
+.btn.score-give { background: var(--paper) !important; color: var(--ink2) !important; border: .5px solid var(--stroke) !important; min-height: 30px; padding: 0 10px; font-size: 12px; }
+.btn.score-give:hover, .btn.score-give:focus-visible {
+  background: var(--red) !important; color: #fff !important; border-color: var(--red) !important;
+}
+.btn.score-give:active { transform: scale(.95); }
+.score-undo { border-radius: 50%; width: 32px; min-height: 32px; }
+
+
+/* =========================================================
+   晨检与体温 · 空状态结构化 + 口径要点化（不动功能/数据/配色）
+   ========================================================= */
+/* 空状态：图标 + 标题 + 说明，垂直居中 */
+.empty-state {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  text-align: center; padding: 20px 16px; min-height: 150px;
+}
+.empty-state .es-ic {
+  width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--green-soft); color: var(--ok); margin-bottom: 12px;
+}
+.empty-state .es-ic .ic { width: 22px; height: 22px; }
+.empty-state .es-t { font-size: 14px; font-weight: 600; color: var(--ink); margin-bottom: 4px; }
+.empty-state .es-d { font-size: var(--fs-1); color: var(--ink3); line-height: 1.7; max-width: 300px; }
+
+/* 口径：要点列表 */
+.rule-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.rule-list li { display: flex; gap: 10px; align-items: flex-start; font-size: var(--fs-1); color: var(--ink3); line-height: 1.65; }
+.rule-list li b { color: var(--ink2); font-weight: 600; }
+.rule-list .rn {
+  flex: none; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--slot); color: var(--ink2); font-size: 11px; font-weight: 600;
+}
+
+/* =========================================================
+   晨检表格 · 操作按钮一排 + 孩子列头像名字居中对齐
+   ========================================================= */
+/* 操作列：编辑/删除一排显示，不换行 */
+.panel .tbl td:has([data-he]) { white-space: nowrap !important; }
+.panel .tbl td:has([data-he]) .btn { display: inline-flex !important; vertical-align: middle; }
+/* 孩子列：头像+名字横排、垂直居中对齐 */
+.panel .tbl td:first-child { min-width: 96px !important; }
+/* 孩子列：单元格整体 flex 横排包住头像+名字；头像保留自身 grid 居中 */
+.panel .tbl td:first-child { display: flex !important; align-items: center !important; gap: 7px; white-space: nowrap; }
+.panel .tbl td:first-child > .av { display: grid !important; place-items: center !important; }
+
+/* =========================================================
+   晨检表格 · 面板按内容高度 + 处置不换行 + 状态标签统一
+   ========================================================= */
+/* 左面板不再被右侧等高拉伸（消除表格下方大空白） */
+.grid2[style*="1.1fr"] { align-items: start !important; }
+/* 处置列加宽、不换行 */
+.grid2[style*="1.1fr"] .tbl td:nth-child(4) { min-width: 118px; white-space: nowrap; }
+/* 体温统一 chip：正常淡灰、异常红 */
+.grid2[style*="1.1fr"] .tbl td:nth-child(2) b {
+  display: inline-block; padding: 3px 9px; border-radius: var(--radius-sm);
+  font-size: 13px; font-weight: 650; background: var(--slot); color: var(--ink2);
+}
+.grid2[style*="1.1fr"] .tbl td:nth-child(2) b[style*="red"] { background: var(--red-soft); color: var(--red-d); }
+/* 症状统一 chip：正常淡灰、异常暖色 */
+.grid2[style*="1.1fr"] .tbl td:nth-child(3) { white-space: nowrap; }
+.grid2[style*="1.1fr"] .tbl td:nth-child(3).small { font-size: 12px; }
