@@ -2533,21 +2533,52 @@ body > svg:not([aria-hidden]) { position:absolute!important;width:0!important;he
 
 
 /* =========================================================
-   在园动态 · 全班打卡表（每人一行：吃饭/午睡开关 + 可编辑备注）
+   在园动态 · 一人一卡片网格（吃饭/午睡开关 + 点击编辑备注 + 卡片级空状态）
    ========================================================= */
-.dy-status-list { display: flex; flex-direction: column; }
-.dy-status-row {
-  display: grid; align-items: center; gap: 12px;
-  grid-template-columns: minmax(120px, 1.2fr) auto auto minmax(160px, 1.6fr) 40px;
-  padding: 10px 4px; border-bottom: .5px solid var(--line2);
+.dy-status-list {
+  display: grid; gap: 12px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
-.dy-status-row:last-child { border-bottom: 0; }
-.dy-who { display: flex; align-items: center; gap: 8px; min-width: 0; }
+@media (max-width: 1100px) { .dy-status-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 680px)  { .dy-status-list { grid-template-columns: 1fr; } }
+
+/* 每张卡：纵向 three 区 —— 头部 / 双开关 / 备注 */
+.dy-status-row {
+  position: relative;
+  display: grid; align-items: center; gap: 12px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-areas: 'who who' 'meal nap' 'note note';
+  column-gap: 16px; row-gap: 10px; padding: 14px; margin: 0;
+  background: var(--paper); border: 1px solid var(--stroke);
+  border-radius: var(--radius-lg); box-shadow: var(--elev-1);
+  transition: border-color .18s, box-shadow .18s, background .18s;
+}
+.dy-status-row:last-child { border-bottom: 1px solid var(--stroke); }
+.dy-status-row:hover { box-shadow: var(--elev-2); }
+
+/* ---- 卡片级空状态：虚线边框 + 淡底 + 提示，与已记录卡一眼区分 ---- */
+.dy-status-row.pending {
+  border-style: dashed; border-color: var(--stroke);
+  background: var(--slot); box-shadow: none;
+}
+.dy-status-row.pending:hover { border-color: var(--ink3); box-shadow: var(--elev-1); }
+.dy-who { grid-area: who; display: flex; align-items: center; gap: 8px; min-width: 0; padding-bottom: 2px; }
 .dy-name { font-size: 13px; font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.dy-toggle-group { display: inline-flex; align-items: center; gap: 4px; }
-.dy-lb { font-size: 11px; color: var(--ink3); margin-right: 2px; }
+.dy-status-row > .dy-toggle-group:nth-of-type(2) { grid-area: meal; }
+.dy-status-row > .dy-toggle-group:nth-of-type(3) { grid-area: nap; }
+
+/* 待记录签：空状态卡上更明显，带引导 */
+.dy-pending-tag {
+  font-size: 10px; color: var(--ink3); background: var(--paper);
+  border: .5px solid var(--stroke);
+  padding: 3px 8px; border-radius: 999px; white-space: nowrap;
+}
+.dy-pending-tag::after { content: ' · 点开关记录'; }
+
+.dy-toggle-group { display: flex; flex-direction: row; align-items: center; gap: 5px; min-width: 0; flex-wrap: wrap; background: var(--slot); border-radius: var(--radius-sm); padding: 6px 8px; }
+.dy-lb { font-size: 11px; color: var(--ink3); width: 100%; margin-bottom: 1px; }
 .dy-toggle {
-  min-width: 34px; height: 28px; padding: 0 8px;
+  flex: 1; min-width: 32px; height: 30px;
   border: .5px solid var(--stroke); border-radius: var(--radius-sm);
   background: var(--paper); color: var(--ink3); font-size: 12px; font-weight: 500;
   transition: background .16s, color .16s, border-color .16s;
@@ -2555,17 +2586,18 @@ body > svg:not([aria-hidden]) { position:absolute!important;width:0!important;he
 .dy-toggle:hover { border-color: var(--ink3); }
 .dy-toggle.on.yes { background: var(--green-soft); color: var(--ok-d, var(--ok)); border-color: var(--ok); font-weight: 600; }
 .dy-toggle.on.no { background: var(--gold-soft); color: var(--gold-text); border-color: var(--gold); font-weight: 600; }
-/* 备注：默认轻提示按钮，点击才展开输入框（渐进式披露） */
-.dy-note-cell { position: relative; min-width: 0; display: flex; align-items: center; }
+
+/* 备注：点击才展开输入框（渐进式披露） */
+.dy-note-cell { grid-area: note; position: relative; min-width: 0; display: flex; align-items: center; }
 .dy-note-add, .dy-note-view {
-  max-width: 100%; height: 30px; padding: 0 10px; text-align: left;
-  border: .5px dashed transparent; border-radius: var(--radius-sm);
+  width: 100%; height: 30px; padding: 0 10px; text-align: left;
+  border: .5px dashed var(--stroke); border-radius: var(--radius-sm);
   background: transparent; font-size: 12px; font-family: inherit;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .dy-note-add { color: var(--ink3); }
-.dy-note-add:hover { color: var(--ink2); background: var(--slot); border-color: var(--stroke); }
-.dy-note-view { color: var(--ink2); background: var(--slot); border-color: var(--stroke); }
+.dy-note-add:hover { color: var(--ink2); border-color: var(--ink3); }
+.dy-note-view { color: var(--ink2); background: var(--slot); border-style: solid; }
 .dy-note-view:hover { border-color: var(--gold); color: var(--ink); }
 .dy-note {
   display: none; width: 100%; min-width: 0; height: 30px; padding: 0 10px;
@@ -2573,29 +2605,23 @@ body > svg:not([aria-hidden]) { position:absolute!important;width:0!important;he
   background: var(--paper); color: var(--ink); font-size: 12px; font-family: inherit;
 }
 .dy-note:focus { outline: 2px solid var(--gold); outline-offset: -1px; }
-/* 行状态：待记录淡化，已记正常 */
-.dy-status-row.pending .dy-who { opacity: .75; }
-.dy-pending-tag {
-  font-size: 10px; color: var(--ink3); background: var(--slot);
-  padding: 2px 6px; border-radius: 999px; white-space: nowrap;
+.dy-saved {
+  position: absolute; top: 10px; right: 12px;
+  font-size: 10px; color: var(--ok); opacity: 0; transition: opacity .2s;
 }
-/* 空状态条：结构化引导（列表仍全量显示） */
+.dy-saved.show { opacity: 1; }
+
+/* 全班空状态条（0 记录时，卡片列表仍全量显示） */
 .dy-empty {
   display: flex; align-items: flex-start; gap: 12px;
-  background: var(--slot); border-radius: var(--radius-md);
-  padding: 14px 16px; margin-bottom: 8px;
+  background: var(--gold-soft); border-radius: var(--radius-md);
+  padding: 14px 16px; margin-bottom: 12px;
 }
 .dy-empty-ic {
   flex: none; width: 36px; height: 36px; border-radius: 50%;
-  display: grid; place-items: center; background: var(--gold-soft); color: var(--gold-text);
+  display: grid; place-items: center; background: var(--paper); color: var(--gold-text);
 }
 .dy-empty-ic .ic { width: 20px; height: 20px; }
 .dy-empty-t { font-size: 13px; font-weight: 600; color: var(--ink); margin: 1px 0 3px; }
-.dy-empty-d { font-size: var(--fs-1); color: var(--ink3); line-height: 1.6; }
-.dy-saved { font-size: 10px; color: var(--ok); opacity: 0; transition: opacity .2s; text-align: right; }
-.dy-saved.show { opacity: 1; }
-@media (max-width: 900px) {
-  .dy-status-row { grid-template-columns: minmax(100px, 1fr) auto auto; gap: 8px; padding: 10px 0; }
-  .dy-note-cell { grid-column: 1 / 4; }
-  .dy-saved { display: none; }
-}
+.dy-empty-d { font-size: var(--fs-1); color: var(--ink2); line-height: 1.6; }
+
