@@ -447,12 +447,26 @@
 
       '<div class="grid2 mt16">' +
       '<div class="panel"><div class="p-h"><span class="ic"><svg><use href="#ic-sun"/></svg></span><h3>今天在园</h3></div>' +
-      '<div class="p-b">' + (dy.length ? '<div class="tl">' + dy.map(function (r) {
-        var m = { meal: '进餐', nap: '午睡', activity: '活动', water: '喝水', toilet: '如厕' };
-        return '<div class="it"><span class="tm">' + esc((r.at || '').slice(11, 16)) + '</span>' +
-          '<span class="bd"><div class="rs"><b>' + esc(m[r.category] || r.category) + '</b> ' + esc(r.value) + '</div>' +
-          (r.note ? '<div class="small muted">' + esc(r.note) + '</div>' : '') + '</span></div>';
-      }).join('') + '</div>' : '<div class="small muted">今天老师还没有记录</div>') + '</div></div>' +
+      '<div class="p-b">' + (function () {
+        var st = Care.dailyStatusOf(c.id, S.today());
+        var mealTxt = st && st.meal === 'yes' ? '吃好了' : st && st.meal === 'no' ? '没吃完' : '';
+        var napTxt = st && st.nap === 'yes' ? '午睡了' : st && st.nap === 'no' ? '没午睡' : '';
+        var hasNew = !!(mealTxt || napTxt || (st && st.note));
+        var out = '';
+        if (hasNew) {
+          out += '<div class="rs" style="padding:4px 0;font-size:13px">' +
+            (mealTxt ? '<b>吃饭</b> ' + mealTxt + '　' : '') +
+            (napTxt ? '<b>午睡</b> ' + napTxt : '') + '</div>';
+          if (st && st.note) out += '<div class="small muted" style="padding:2px 0 8px">' + esc(st.note) + '</div>';
+        }
+        if (dy.length) out += '<div class="tl">' + dy.map(function (r) {
+          var m = { meal: '进餐', nap: '午睡', activity: '活动', water: '喝水', toilet: '如厕' };
+          return '<div class="it"><span class="tm">' + esc((r.at || '').slice(11, 16)) + '</span>' +
+            '<span class="bd"><div class="rs"><b>' + esc(m[r.category] || r.category) + '</b> ' + esc(r.value) + '</div>' +
+            (r.note ? '<div class="small muted">' + esc(r.note) + '</div>' : '') + '</span></div>';
+        }).join('') + '</div>';
+        return out || '<div class="small muted">今天老师还没有记录</div>';
+      })() + '</div></div>' +
       '<div class="panel"><div class="p-h"><span class="ic"><svg><use href="#ic-pencil"/></svg></span><h3>老师看到了什么</h3></div>' +
       '<div class="p-b">' + (ob.length ? ob.map(function (r) {
         return '<div style="padding:8px 0;border-bottom:1px solid var(--line2)">' +

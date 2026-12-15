@@ -4,7 +4,7 @@
    ========================================================= */
 (function () {
   var S = Store, esc = UI.esc;
-  var COLLS = ['health', 'medicine', 'absence', 'daily', 'observations'];
+  var COLLS = ['health', 'medicine', 'absence', 'daily', 'observations', 'dailystatus'];
 
   function seed(DB) {
     var src = DB.children || [];
@@ -76,6 +76,22 @@
   }
 
   /* ---------------- 专用查询 ---------------- */
+
+  /** 在园动态打卡：按孩子+日期取当日状态（每人每天一条） */
+  function dailyStatusOf(childId, date) {
+    var d = date || S.today();
+    return list('dailystatus', function (r) { return r.childId === childId && r.date === d; })[0] || null;
+  }
+  /** 在园动态打卡：upsert（不存在则建，存在则更新） */
+  function setDailyStatus(childId, date, patch) {
+    var d = date || S.today();
+    var r = dailyStatusOf(childId, d);
+    if (r) { update('dailystatus', r.id, patch); return r; }
+    var o = { childId: childId, date: d, meal: '', nap: '', note: '' };
+    for (var k in patch) o[k] = patch[k];
+    return add('dailystatus', o);
+  }
+
 
   /** 连续 n 个工作日体温都 >= 37.2 才预警，单日高不算 */
   function tempTrend(childId, n, endDate) {
@@ -183,6 +199,7 @@
     tempTrend: tempTrend, tempAlerts: tempAlerts, healthAlerts: healthAlerts,
     pendingMedicine: pendingMedicine, continuousAbsence: continuousAbsence, absenceAlerts: absenceAlerts,
     dailyOf: dailyOf, dailyByDate: dailyByDate,
+    dailyStatusOf: dailyStatusOf, setDailyStatus: setDailyStatus,
     observationsOf: observationsOf, commentMaterial: commentMaterial,
     COLLS: COLLS
   };

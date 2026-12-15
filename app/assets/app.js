@@ -312,6 +312,8 @@
     Care.list('health', function (h) { return h.date === date; }).forEach(function (h) { healthToday[h.childId] = 1; });
     Care.pendingMedicine(date).forEach(function (m) { medMap[m.childId] = m; });
     Care.dailyByDate(date).forEach(function (d) { (dailyMap[d.childId] = dailyMap[d.childId] || []).push(d); });
+    var dsMap = {};
+    Care.list('dailystatus', function (r) { return r.date === date; }).forEach(function (r) { dsMap[r.childId] = r; });
     Care.list('observations').forEach(function (o) { obsMap[o.childId] = (obsMap[o.childId] || 0) + 1; });
 
     var cards = kids.map(function (c) {
@@ -333,8 +335,16 @@
           : { tone: 'empty', icon: 'ic-shield', hollow: 1, text: '今天还没晨检' },
         medicine: medMap[id] ? { tone: 'info', icon: 'ic-timer', text: '有待服药' }
           : { tone: 'dot', dot: 1, text: '今天没有服药委托' },
-        daily: daily.length ? { tone: 'ink', icon: 'ic-sun', text: '今天有在园记录' }
-          : { tone: 'empty', icon: 'ic-sun', hollow: 1, text: '今天还没有在园记录' },
+        daily: (function () {
+          var st = dsMap[id], parts = [];
+          if (st && st.meal === 'yes') parts.push('吃好');
+          else if (st && st.meal === 'no') parts.push('没吃完');
+          if (st && st.nap === 'yes') parts.push('午睡');
+          else if (st && st.nap === 'no') parts.push('没午睡');
+          if (parts.length) return { tone: 'ink', icon: 'ic-sun', text: parts.join(' · ') };
+          if (daily.length) return { tone: 'ink', icon: 'ic-sun', text: '今天有在园记录' };
+          return { tone: 'empty', icon: 'ic-sun', hollow: 1, text: '今天还没有在园记录' };
+        })(),
         observe: obsMap[id] ? { tone: 'ink', icon: 'ic-pencil', text: '有观察记录' }
           : { tone: 'empty', icon: 'ic-pencil', hollow: 1, text: '还没有观察记录' }
       };
