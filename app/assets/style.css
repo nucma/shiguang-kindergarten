@@ -2714,3 +2714,8 @@ body > svg:not([aria-hidden]) { position:absolute!important;width:0!important;he
 .bs-switch .ic { width: 15px; height: 15px; }
 .bs-switch:hover { border-color: var(--red); color: var(--red-d); }
 @media (max-width: 680px) { .bs-levels { grid-template-columns: 1fr; } }
+
+/* 班级工具箱：喝水在上（全宽），计时器+说明在下（并排） */
+.tools-stack { display: block; }
+.tools-stack .grid2 { margin-top: 16px; }
+.tools-water .att-grid { max-width: 560px; }

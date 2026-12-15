@@ -866,8 +866,8 @@
 
     var lowWater = kids.filter(function (c) { return (water[c.id] || 0) < 3; }).length;
 
-    root.innerHTML += '<div class="grid2">' +
-      '<div class="panel"><div class="p-h"><span class="ic"><svg><use href="#ic-water"/></svg></span><h3>喝水打卡</h3>' +
+    root.innerHTML += '<div class="tools-stack">' +
+      '<div class="panel tools-water"><div class="p-h"><span class="ic"><svg><use href="#ic-water"/></svg></span><h3>喝水打卡</h3>' +
       '<div class="right"><span class="small muted">点卡片 +1 杯 · 右上角 − 可退回 · 喝满 8 杯 +1 朵</span></div></div>' +
       '<div class="p-b"><div class="att-grid">' + wcards + '</div>' +
       '<div class="small muted mt12">' + (lowWater ? '少于 3 杯的有 <b>' + lowWater + '</b> 人，' +
