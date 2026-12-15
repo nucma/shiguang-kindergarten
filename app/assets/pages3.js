@@ -280,6 +280,7 @@
         var meal = st.meal || '', nap = st.nap || '', note = st.note || '';
         var marked = !!(meal || nap || note.trim());
         return '<div class="dy-status-row' + (marked ? ' marked' : ' pending') + '" data-cid="' + c.id + '">' +
+          (marked ? '<button type="button" class="dy-reset" title="重置为空状态" aria-label="重置 ' + esc(c.name) + ' 的记录"><svg class="ic"><use href="#ic-refresh"/></svg></button>' : '') +
           '<div class="dy-who">' + av(c, 'sm') + '<span class="dy-name">' + esc(c.name) + '</span>' +
             (marked ? '' : '<span class="dy-pending-tag">待记录</span>') + '</div>' +
           '<div class="dy-toggle-group" role="group" aria-label="' + esc(c.name) + ' 吃饭">' +
@@ -389,6 +390,36 @@
           x.setAttribute('aria-pressed', on ? 'true' : 'false');
         });
         flashSaved(row); refreshCounts(); refreshEmpty();
+      };
+    });
+    /* 重置：把这张卡恢复成空状态（清空吃饭/午睡/备注），局部更新不整页刷新 */
+    $$('.dy-reset', root).forEach(function (b) {
+      b.onclick = function () {
+        var row = b.closest('.dy-status-row'), cid = row.dataset.cid;
+        C.setDailyStatus(cid, date, { meal: '', nap: '', note: '' });
+        // 清掉四个开关的选中态
+        $$('.dy-toggle', row).forEach(function (x) {
+          x.classList.remove('on', 'yes', 'no'); x.setAttribute('aria-pressed', 'false');
+        });
+        // 备注还原成「＋ 备注」
+        var cell = $('.dy-note-cell', row), inp = $('.dy-note', row);
+        if (inp) { inp.value = ''; inp.style.display = 'none'; }
+        var view = $('.dy-note-view', cell); if (view) view.remove();
+        var add = $('.dy-note-add', cell);
+        if (!add && cell && inp) {
+          add = document.createElement('button');
+          add.type = 'button'; add.className = 'dy-note-add'; add.textContent = '＋ 备注';
+          add.onclick = function () { openNote(row); };
+          cell.insertBefore(add, inp);
+        } else if (add) add.style.display = '';
+        // 卡片还原成空状态外观 + 待记录签
+        if (! $('.dy-pending-tag', row) && $('.dy-who', row)) {
+          var tag = document.createElement('span');
+          tag.className = 'dy-pending-tag'; tag.textContent = '待记录';
+          $('.dy-who', row).appendChild(tag);
+        }
+        b.remove(); // 空状态卡不需要重置按钮
+        refreshCounts(); refreshEmpty();
       };
     });
   };

@@ -2605,8 +2605,19 @@ body > svg:not([aria-hidden]) { position:absolute!important;width:0!important;he
   background: var(--paper); color: var(--ink); font-size: 12px; font-family: inherit;
 }
 .dy-note:focus { outline: 2px solid var(--gold); outline-offset: -1px; }
+/* 重置为空状态：卡片右上角小刷新按钮 */
+.dy-reset {
+  position: absolute; top: 8px; right: 8px;
+  width: 26px; height: 26px; padding: 0; display: grid; place-items: center;
+  border: .5px solid var(--stroke); border-radius: 50%;
+  background: var(--paper); color: var(--ink2);
+  transition: color .16s, border-color .16s, background .16s;
+}
+.dy-reset .ic { width: 13px; height: 13px; }
+.dy-reset:hover { color: var(--red-d); border-color: var(--red); background: var(--red-soft); }
+.dy-reset:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
 .dy-saved {
-  position: absolute; top: 10px; right: 12px;
+  position: absolute; top: 11px; right: 38px;
   font-size: 10px; color: var(--ok); opacity: 0; transition: opacity .2s;
 }
 .dy-saved.show { opacity: 1; }
