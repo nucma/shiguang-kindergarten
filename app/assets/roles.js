@@ -166,14 +166,62 @@
   }
 
   /* ================= 教室端 ================= */
+  var BS_LEVEL_KEY = 'sg_bs_level';
+  var LEVELS = [['tuo', '托班'], ['small', '小班'], ['mid', '中班'], ['big', '大班']];
+
+  /* 数据大屏免验证：不再走 deviceGate 授权码闸。
+     首次进入选年级段（记本地），之后用大屏顶部「班级」按钮手动切换。 */
   function classroom() {
     hideNav(true);
-    var d = S.deviceBound();
-    if (!d) { deviceGate(); return; }
-    buildTabs(d);
+    var lv = null;
+    try { lv = localStorage.getItem(BS_LEVEL_KEY); } catch (e) {}
+    var valid = LEVELS.some(function (l) { return l[0] === lv; });
+    if (!valid) { bigscreenLevelGate(); return; }
+    S.setLevel(lv);
+    buildTabs({ name: '教室大屏' });
     A.go(A.route || 'kidwall');
     // 教室端只读幼儿视图：点脸只庆祝播报，给花一律回教师端「积分明细」
-    setTimeout(function () { markReadonly(); }, 30);
+    setTimeout(function () { markReadonly(); injectLevelSwitch(); }, 30);
+  }
+
+  function bigscreenLevelGate() {
+    var cur = S.curLevel();
+    $('#view').innerHTML =
+      '<div class="gate bs-gate">' +
+      '<div class="gate-logo"><svg class="ic"><use href="#ic-screen"/></svg></div>' +
+      '<h1>选择班级</h1>' +
+      '<div class="small muted">数据大屏不需要验证，先选好本班年级段即可进入。</div>' +
+      '<div class="bs-levels">' + LEVELS.map(function (l) {
+        return '<button type="button" class="bs-level' + (cur === l[0] ? ' on' : '') + '" data-lv="' + l[0] + '">' +
+          '<span class="bs-level-ic"><svg class="ic"><use href="#ic-users"/></svg></span>' + l[1] + '</button>';
+      }).join('') + '</div>' +
+      '<div class="gate-note">只需首次选择；以后换班可点大屏右上角的「切换班级」。</div>' +
+      '</div>';
+    $$('.bs-level', $('#view')).forEach(function (b) {
+      b.onclick = function () {
+        var lv = b.dataset.lv;
+        try { localStorage.setItem(BS_LEVEL_KEY, lv); } catch (e) {}
+        S.setLevel(lv);
+        if (A.log) A.log('大屏', '选择班级 ' + lv);
+        classroom();
+      };
+    });
+  }
+
+  /* 大屏顶部注入「切换班级」按钮：手动换班入口 */
+  function injectLevelSwitch() {
+    var top = $('.kw-top'); if (!top || $('.bs-switch', top)) return;
+    var label = S.curLevel ? (LEVELS.filter(function (l) { return l[0] === S.curLevel(); })[0] || ['', '班级'])[1] : '班级';
+    var btn = document.createElement('button');
+    btn.type = 'button'; btn.className = 'bs-switch';
+    btn.innerHTML = '<svg class="ic"><use href="#ic-users"/></svg>' + esc(label);
+    btn.onclick = function () {
+      var lv = null; try { lv = localStorage.getItem(BS_LEVEL_KEY); } catch (e) {}
+      // 复用首次选择页，但标注为「切换班级」
+      bigscreenLevelGate();
+      var h = $('#view h1'); if (h) h.textContent = '切换班级';
+    };
+    top.appendChild(btn);
   }
 
   function markReadonly() {

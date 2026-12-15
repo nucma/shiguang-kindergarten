@@ -2652,3 +2652,65 @@ body > svg:not([aria-hidden]) { position:absolute!important;width:0!important;he
 }
 .dy-status-row.dirty { border-color: var(--gold); }
 .dy-status-row.dirty:not(.pending) { border-style: solid; }
+
+/* =========================================================
+   关于页：应用信息 / 检测更新 / 运行日志
+   ========================================================= */
+.ab-hero { display: flex; align-items: center; gap: 14px; padding-bottom: 14px; }
+.ab-logo {
+  width: 52px; height: 52px; border-radius: 14px; flex: none;
+  display: grid; place-items: center; background: var(--red-soft); color: var(--red-d);
+}
+.ab-logo .ic { width: 30px; height: 30px; }
+.ab-title { font-size: 15px; font-weight: 600; color: var(--ink); }
+.ab-sub { font-size: 12px; color: var(--ink3); margin-top: 3px; letter-spacing: .5px; }
+.ab-info { width: 100%; border-collapse: collapse; font-size: 13px; }
+.ab-info td { padding: 9px 0; border-top: .5px solid var(--line2); }
+.ab-info td:first-child { color: var(--ink3); width: 96px; }
+.ab-info td:last-child { color: var(--ink); }
+.ab-ok { display: flex; align-items: center; gap: 6px; color: var(--ok); font-size: 13px; font-weight: 600; }
+.ab-ok .ic { width: 18px; height: 18px; }
+.ab-new { font-size: 13px; color: var(--ink); line-height: 1.7; }
+.ab-changelog { border-top: .5px solid var(--line2); padding-top: 12px; }
+.ab-cl { margin-bottom: 14px; }
+.ab-cl-h { font-size: 13px; font-weight: 600; color: var(--ink); margin-bottom: 5px; }
+.ab-cl ul { margin: 0; padding-left: 18px; font-size: 12px; color: var(--ink2); line-height: 1.8; }
+.ab-log { max-height: 260px; overflow: auto; border: .5px solid var(--line2); border-radius: var(--radius-sm); }
+.ab-log-row { display: flex; gap: 10px; padding: 6px 10px; border-bottom: .5px solid var(--line2); font-size: 12px; }
+.ab-log-row:last-child { border-bottom: 0; }
+.ab-log-t { color: var(--ink3); flex: none; width: 76px; font-variant-numeric: tabular-nums; }
+.ab-log-a { color: var(--ink2); font-weight: 600; flex: none; min-width: 48px; }
+.ab-log-d { color: var(--ink3); }
+
+/* =========================================================
+   数据大屏：首次班级(年级段)选择 + 顶部切换班级按钮
+   ========================================================= */
+.bs-gate { max-width: 560px; }
+.bs-levels {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 12px;
+  margin: 22px 0 8px;
+}
+.bs-level {
+  display: flex; align-items: center; gap: 10px;
+  padding: 16px 14px; min-height: 64px;
+  border: 1px solid var(--stroke); border-radius: var(--radius-md);
+  background: var(--paper); color: var(--ink); font-size: 15px; font-weight: 600;
+  transition: border-color .16s, background .16s, box-shadow .16s;
+}
+.bs-level:hover { border-color: var(--red); box-shadow: var(--elev-1); }
+.bs-level.on { border-color: var(--red); background: var(--red-soft); }
+.bs-level-ic {
+  width: 36px; height: 36px; border-radius: 50%; flex: none;
+  display: grid; place-items: center; background: var(--slot); color: var(--red-d);
+}
+.bs-level.on .bs-level-ic { background: var(--paper); }
+.bs-level-ic .ic { width: 20px; height: 20px; }
+.bs-switch {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 32px; padding: 0 12px; margin-left: auto;
+  border: .5px solid var(--stroke); border-radius: var(--radius-sm);
+  background: var(--paper); color: var(--ink2); font-size: 12px; font-weight: 600;
+}
+.bs-switch .ic { width: 15px; height: 15px; }
+.bs-switch:hover { border-color: var(--red); color: var(--red-d); }
+@media (max-width: 680px) { .bs-levels { grid-template-columns: 1fr; } }

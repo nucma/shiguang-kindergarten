@@ -1020,4 +1020,86 @@
       });
     }
   };
+
+  /* =========================================================
+     关于 / 版本 / 检测更新 / 运行日志
+     ========================================================= */
+  A.pages.about = function (root) {
+    var VER = A.VERSION || '1.0.0', BUILD = A.BUILD_DATE || '', AUTHOR = A.AUTHOR || '';
+    var VER_KEY = 'sg_app_version';
+    var installed = '1.0.0';
+    try { installed = localStorage.getItem(VER_KEY) || '1.0.0'; } catch (e) {}
+
+    var CHANGELOG = [
+      { v: '1.1.0', d: '2026-12-15', items: ['在园动态改为一人一卡片 + 草稿提交（防点错）', '教室大屏免验证进入，首次选年级段、可手动切换', '移除心情/交接班/物品代管', '各页排版与无障碍优化'] },
+      { v: '1.0.0', d: '2026-12-01', items: ['幼儿视图大脸墙、积分明细、班级工作台首版'] }
+    ];
+    function fmt(t) {
+      var d = new Date(t);
+      function p(n) { return n < 10 ? '0' + n : '' + n; }
+      return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
+    }
+    function logsHTML() {
+      var logs = A.logs ? A.logs() : [];
+      if (!logs.length) return '<div class="small muted">还没有运行日志。</div>';
+      return '<div class="ab-log">' + logs.slice(0, 60).map(function (l) {
+        return '<div class="ab-log-row"><span class="ab-log-t">' + fmt(l.t) + '</span>' +
+          '<span class="ab-log-a">' + esc(l.action) + '</span>' +
+          '<span class="ab-log-d">' + esc(l.detail || '') + '</span></div>';
+      }).join('') + '</div>';
+    }
+
+    root.innerHTML = head('关于', '应用信息 · 版本与运行日志', '') +
+      '<div class="grid2">' +
+      '<div class="panel"><div class="p-h"><span class="ic"><svg><use href="#ic-info"/></svg></span><h3>应用信息</h3></div>' +
+      '<div class="p-b"><div class="ab-hero">' +
+      '<div class="ab-logo"><svg class="ic"><use href="#ic-flowerBig"/></svg></div>' +
+      '<div><div class="ab-title">拾光 · 幼儿园班级工作台</div>' +
+      '<div class="ab-sub">拾起每一次被肯定的光</div></div></div>' +
+      '<table class="ab-info">' +
+      '<tr><td>作者</td><td>' + esc(AUTHOR) + '</td></tr>' +
+      '<tr><td>当前版本</td><td>v' + esc(VER) + '</td></tr>' +
+      '<tr><td>构建日期</td><td>' + esc(BUILD) + '</td></tr>' +
+      '<tr><td>本地安装版本</td><td>v' + esc(installed) + '</td></tr>' +
+      '<tr><td>数据存储</td><td>本机浏览器 localStorage</td></tr>' +
+      '</table></div></div>' +
+
+      '<div class="panel"><div class="p-h"><span class="ic"><svg><use href="#ic-refresh"/></svg></span><h3>检测更新</h3></div>' +
+      '<div class="p-b"><div id="abUpdate">' +
+      '<div class="small muted">对比本机版本与当前应用版本，查看更新内容。</div>' +
+      '</div><button class="btn primary mt12" id="abCheck"><svg class="ic"><use href="#ic-refresh"/></svg>检测更新</button>' +
+      '<div class="ab-changelog mt16">' + CHANGELOG.map(function (c) {
+        return '<div class="ab-cl"><div class="ab-cl-h">v' + esc(c.v) + ' <span class="muted">' + esc(c.d) + '</span></div>' +
+          '<ul>' + c.items.map(function (i) { return '<li>' + esc(i) + '</li>'; }).join('') + '</ul></div>';
+      }).join('') + '</div></div></div></div>' +
+
+      '<div class="panel mt16"><div class="p-h"><span class="ic"><svg><use href="#ic-timer"/></svg></span><h3>运行日志</h3>' +
+      '<div class="right"><button class="btn sm ghost" id="abClearLog">清空日志</button></div></div>' +
+      '<div class="p-b"><div id="abLogs">' + logsHTML() + '</div>' +
+      '<div class="small muted mt8">记录最近 ' + (A.LOG_MAX || 200) + ' 条页面切换与关键操作，仅存本机。</div></div></div>';
+
+    $('#abCheck').onclick = function () {
+      var box = $('#abUpdate');
+      if (installed === VER) {
+        box.innerHTML = '<div class="ab-ok"><svg class="ic"><use href="#ic-check"/></svg> 已是最新版本 v' + esc(VER) + '</div>';
+      } else {
+        box.innerHTML = '<div class="ab-new">发现新版本 v' + esc(VER) + '（本机 v' + esc(installed) + '）<br>' +
+          '<span class="small muted">当前应用已是最新代码，点击可将本机版本标记更新。</span></div>' +
+          '<button class="btn sm mt8" id="abMark">标记为已更新</button>';
+        var mark = $('#abMark');
+        if (mark) mark.onclick = function () {
+          try { localStorage.setItem(VER_KEY, VER); } catch (e) {}
+          A.go('about');
+        };
+      }
+      if (A.log) A.log('检测更新', installed + ' → ' + VER);
+    };
+    $('#abClearLog').onclick = function () {
+      U.confirm('清空运行日志', '清空后不可恢复。', function () {
+        if (A.clearLogs) A.clearLogs();
+        if (A.log) A.log('系统', '运行日志已清空');
+        A.go('about');
+      }, '清空');
+    };
+  };
 })();

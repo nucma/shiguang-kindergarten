@@ -32,16 +32,35 @@
       { r: 'data', n: '班级数据', i: 'chart' },
       { sec: '管理' },
       { r: 'kids', n: '孩子名册', i: 'users' },
-      { r: 'setting', n: '设置', i: 'cog' }
+      { r: 'setting', n: '设置', i: 'cog' },
+      { r: 'about', n: '关于', i: 'info' }
     ]
   };
   window.App = App;
+
+  /* ---- 应用元信息 + 轻量运行日志（本地 localStorage） ---- */
+  App.VERSION = '1.1.0';
+  App.BUILD_DATE = '2026-12-15';
+  App.AUTHOR = '拾光工作室';
+  var LOG_KEY = 'sg_runlog', LOG_MAX = 200;
+  App.logs = function () {
+    try { return JSON.parse(localStorage.getItem(LOG_KEY) || '[]'); } catch (e) { return []; }
+  };
+  App.log = function (action, detail) {
+    try {
+      var arr = App.logs();
+      arr.unshift({ t: Date.now(), action: action, detail: detail || '' });
+      if (arr.length > LOG_MAX) arr = arr.slice(0, LOG_MAX);
+      localStorage.setItem(LOG_KEY, JSON.stringify(arr));
+    } catch (e) { /* 存储不可用时静默，不影响主流程 */ }
+  };
+  App.clearLogs = function () { try { localStorage.removeItem(LOG_KEY); } catch (e) {} };
 
   /* ---------------- 导航 ---------------- */
   function renderNav() {
     var alertN = S.zeroAlert(3).length;
     var html = '<div class="brand"><span class="logo"><svg class="ic"><use href="#ic-flowerBig"/></svg></span>' +
-      '<div><b>' + esc(S.db.meta.className) + '</b><small>班级工作台 · v1.0</small></div></div>';
+      '<div><b>' + esc(S.db.meta.className) + '</b><small>班级工作台 · v' + App.VERSION + '</small></div></div>';
     App.nav.forEach(function (it) {
       if (it.sec) { html += '<div class="nav-sec">' + it.sec + '</div>'; return; }
       html += '<button class="nav-item' + (App.route === it.r ? ' on' : '') + '" data-r="' + it.r + '">' +
@@ -120,6 +139,7 @@
     window.scrollTo(0, 0);
     var m = $('#main'); if (m) m.scrollTop = 0;   // 现在 .main 才是滚动容器
     if (window.SG && window.SG.syncResizer) window.SG.syncResizer();
+    if (r !== 'about' && App.log) App.log('页面', r);
   }
   App.go = go;
 
