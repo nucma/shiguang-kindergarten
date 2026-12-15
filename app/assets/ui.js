@@ -106,7 +106,7 @@
               esc(Store.db.config.grades[g].label) + '</button>';
           }).join('') + '</div>';
       } else if (f.type === 'icon') {
-        var list = o.iconList || ['flower', 'flowerBig', 'star', 'heart', 'sprout', 'sun', 'moon', 'crown', 'badge', 'book', 'bowl', 'flag', 'sticker', 'gift', 'tissue', 'towel', 'table', 'broom', 'pencil', 'water', 'mood', 'timer', 'seat', 'users', 'home'];
+        var list = o.iconList || ['flower', 'flowerBig', 'star', 'heart', 'sprout', 'sun', 'moon', 'crown', 'badge', 'book', 'bowl', 'flag', 'sticker', 'gift', 'tissue', 'towel', 'table', 'broom', 'pencil', 'water', 'timer', 'seat', 'users', 'home'];
         body += '<div class="row tight" id="' + id + '" style="max-height:132px;overflow:auto">' +
           list.map(function (n) {
             return '<button type="button" class="cbtn" data-i="' + n + '" title="' + n + '" style="width:32px;height:32px;border-radius:8px;border:1px solid ' +
@@ -348,7 +348,7 @@
   /* ---------------- 自定义图标（可粘贴 iconfont / Remix 的 SVG 代码） ---------------- */
   var ICON_NAMES = ['flower', 'flowerBig', 'tree', 'sprout', 'plant', 'leaf', 'star', 'heart', 'sun',
     'cloud', 'moon', 'plus', 'calendar', 'broom', 'wheel', 'group', 'gift', 'chart', 'cog', 'home',
-    'users', 'timer', 'water', 'mood', 'seat', 'play', 'tools', 'trophy', 'cake', 'tissue', 'towel',
+    'users', 'timer', 'water', 'seat', 'play', 'tools', 'trophy', 'cake', 'tissue', 'towel',
     'table', 'sweep', 'crown', 'badge', 'book', 'bowl', 'flag', 'sticker', 'pencil', 'check', 'close',
     'edit', 'trash', 'undo', 'search', 'export', 'import', 'camera', 'scan', 'clock', 'warn', 'info',
     'save', 'refresh', 'prev', 'next', 'print', 'sort', 'lock', 'unlock', 'shield', 'eye', 'eyeoff',

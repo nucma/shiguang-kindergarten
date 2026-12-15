@@ -838,9 +838,7 @@
     var date = S.today();
     var ui = S.db.ui || (S.db.ui = {});
     var water = ui.water && ui.water[date] ? ui.water[date] : {};
-    var mood = ui.mood && ui.mood[date] ? ui.mood[date] : {};
     var kids = S.activeChildren(A.grade);
-    var MOODS = [['happy', '开心', '#D9A441'], ['calm', '平静', '#8AA6BE'], ['sad', '低落', '#B08BB5'], ['cry', '想哭', '#C97C7E']];
 
     function paint() { A.go('tools'); }
 
@@ -866,18 +864,6 @@
         '<div class="t">' + n + '/8 杯</div></div>';
     }).join('');
 
-    var mcards = kids.map(function (c) {
-      var m = mood[c.id];
-      return '<div class="att-card" data-m="' + c.id + '">' + av(c, 'sm') +
-        '<div class="n">' + esc(c.name) + '</div>' +
-        '<div class="row tight" style="justify-content:center;margin-top:4px">' +
-        MOODS.map(function (mm) {
-          return '<button class="btn sm ghost" data-v="' + mm[0] + '" style="min-width:0;padding:0 8px;color:' +
-            (m === mm[0] ? mm[2] : 'var(--ink3)') + ';border-color:' + (m === mm[0] ? mm[2] : 'transparent') + '">' +
-            mm[1] + '</button>';
-        }).join('') + '</div></div>';
-    }).join('');
-
     var lowWater = kids.filter(function (c) { return (water[c.id] || 0) < 3; }).length;
 
     root.innerHTML += '<div class="grid2">' +
@@ -888,10 +874,7 @@
         kids.filter(function (c) { return (water[c.id] || 0) < 3; }).slice(0, 4).map(function (c) { return esc(c.name); }).join('、') + '。'
         : '全班都喝够了。') + '</div></div></div>' +
 
-      '<div class="panel"><div class="p-h"><span class="ic"><svg><use href="#ic-mood"/></svg></span><h3>今天心情</h3>' +
-      '<div class="right"><span class="small muted">只记录，不进红花</span></div></div>' +
-      '<div class="p-b"><div class="att-grid">' + mcards + '</div></div></div>' +
-      '</div>' +
+
 
       '<div class="grid2 mt16">' +
       '<div class="panel"><div class="p-h"><span class="ic"><svg><use href="#ic-timer"/></svg></span><h3>计时器</h3></div>' +
@@ -918,16 +901,15 @@
       '<div class="panel"><div class="p-h"><span class="ic"><svg><use href="#ic-info"/></svg></span><h3>为什么只有喝水给花</h3></div>' +
       '<div class="p-b small" style="line-height:1.85">' +
       '喝水是能靠自己完成的事，也最容易被忽略，所以给了 1 朵。<br>' +
-      '心情、计时、座位都<b>不产生红花</b>：心情是老师观察用的，不该让孩子为了得花去演"开心"；' +
+      '计时、座位都<b>不产生红花</b>：' +
       '排队快、收拾快属于常规，如果什么都给花，红花就贬值了——孩子很快会发现"老师给花不值钱"。<br>' +
       '<span class="muted">这条原则在设置里可以改，但建议别改。</span></div></div>' +
       '</div>';
 
     bseg(root, null, function (g) { A.grade = g; paint(); });
     $('#tReset').onclick = function () {
-      U.confirm('清空今日', '清空今天所有喝水与心情记录？', function () {
+      U.confirm('清空今日', '清空今天的喝水记录？', function () {
         if (S.db.ui.water) delete S.db.ui.water[date];
-        if (S.db.ui.mood) delete S.db.ui.mood[date];
         S.save(); paint();
       }, '清空');
     };
@@ -974,16 +956,7 @@
         if (got) { paint(); U.toast('已退回一杯，同时撤销了那朵花'); }
       };
     });
-    $$('[data-m]', root).forEach(function (cd) {
-      var id = cd.dataset.m;
-      $$('[data-v]', cd).forEach(function (b) {
-        b.onclick = function (e) {
-          e.stopPropagation();
-          ui.mood = ui.mood || {}; ui.mood[date] = ui.mood[date] || {};
-          ui.mood[date][id] = b.dataset.v; S.save(); paint();
-        };
-      });
-    });
+
 
     var tmr = null, left = 300, total = 300;
     function paintClock() {

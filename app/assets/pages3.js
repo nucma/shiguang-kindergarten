@@ -1,5 +1,5 @@
 /* =========================================================
-   pages3.js · 保育与安全记录（晨检 / 服药 / 缺勤 / 在园动态 / 观察 / 交接 / 代管）
+   pages3.js · 保育与安全记录（晨检 / 服药 / 缺勤 / 在园动态 / 观察）
    共同原则：只记录事实，不给花、不改账本。
    ========================================================= */
 (function () {
@@ -8,7 +8,7 @@
 
   var CAT = {
     meal: { n: '进餐', i: 'bowl' }, nap: { n: '午睡', i: 'moon' },
-    mood: { n: '情绪', i: 'mood' }, activity: { n: '活动', i: 'sun' },
+    activity: { n: '活动', i: 'sun' },
     water: { n: '喝水', i: 'water' }, toilet: { n: '如厕', i: 'home' }
   };
   var ABS = { sick: '病假', personal: '事假', unknown: '未说明' };
@@ -376,114 +376,18 @@
   };
 
   /* =========================================================
-     交接班
-     ========================================================= */
-  A.pages.handover = function (root) {
-    var date = A.state.cdate || S.today();
-    var recs = C.handoversOf(date);
-    root.innerHTML = head('交接班', '早班交给午班 · 事项写清楚，谁接谁签字',
-      dayBar(date) + '<button class="btn primary" id="hoAdd"><svg class="ic"><use href="#ic-plus"/></svg>写一条</button>') +
-      '<div class="panel"><div class="p-h"><span class="ic"><svg><use href="#ic-edit"/></svg></span><h3>' + U.cnDate(date) + ' 交接事项</h3></div>' +
-      '<div class="p-b">' + (recs.length ? recs.map(function (r) {
-        return '<div class="row" style="padding:12px 0;border-bottom:1px solid var(--line2);align-items:flex-start">' +
-          '<span class="chip">' + esc(r.from) + ' → ' + esc(r.to) + '</span>' +
-          '<span style="font-size:13px;flex:1;line-height:1.7">' + esc(r.text) + '</span>' +
-          (r.done ? '<span class="chip ok">已接</span>' : '<button class="btn sm" data-ho="' + r.id + '">标记已接</button>') +
-          '<button class="btn sm ghost" data-hx="' + r.id + '"><svg class="ic"><use href="#ic-trash"/></svg></button></div>';
-      }).join('') : '<div class="small muted">这一天没有交接事项</div>') + '</div></div>';
-
-    bindDay('handover');
-    $('#hoAdd').onclick = function () {
-      U.form({
-        title: '写交接事项', icon: 'edit',
-        fields: [
-          { k: 'date', label: '日期', type: 'date', def: date },
-          { k: 'from', label: '交班人', def: '早班' },
-          { k: 'to', label: '接班人', def: '午班' },
-          { k: 'text', label: '事项', type: 'textarea', req: true, full: true, ph: '例：陈奕礼午后需复测体温；王小明服药在午饭后。' }
-        ],
-        onSubmit: function (o) { o.done = false; C.add('handovers', o); A.go('handover'); }
-      });
-    };
-    $$('[data-ho]', root).forEach(function (b) {
-      b.onclick = function () { C.update('handovers', b.dataset.ho, { done: true }); A.go('handover'); };
-    });
-    $$('[data-hx]', root).forEach(function (b) {
-      b.onclick = function () { C.remove('handovers', b.dataset.hx); A.go('handover'); };
-    });
-  };
-
-  /* =========================================================
-     危险物品代管
-     ========================================================= */
-  A.pages.danger = function (root) {
-    var date = A.state.cdate || S.today();
-    var recs = C.dangerOf(date);
-    var pending = C.dangerPending();
-    root.innerHTML = head('物品代管', '发现 → 代管 → 离园归还签字 · 不给花',
-      dayBar(date) + '<button class="btn primary" id="dgAdd"><svg class="ic"><use href="#ic-plus"/></svg>登记物品</button>') +
-      '<div class="grid2" style="grid-template-columns:1.2fr .8fr">' +
-      '<div class="panel"><div class="p-h"><span class="ic"><svg><use href="#ic-shield"/></svg></span><h3>' + U.cnDate(date) + ' 代管记录</h3></div>' +
-      '<div class="p-b">' + (recs.length ? recs.map(function (r) {
-        return '<div class="row" style="padding:8px 0;border-bottom:1px solid var(--line2)">' + kidSel(r.childId) +
-          '<span style="font-size:13px;flex:1">' + esc(r.item) + '</span>' +
-          (r.returnedAt ? '<span class="chip ok">' + esc(r.returnedTo || '已归还') + ' ' + esc(r.returnedAt) + '</span>'
-            : '<button class="btn sm" data-dg="' + r.id + '">归还</button>') +
-          '<button class="btn sm ghost" data-dx="' + r.id + '"><svg class="ic"><use href="#ic-trash"/></svg></button></div>';
-      }).join('') : '<div class="small muted">这一天没有代管物品</div>') + '</div></div>' +
-      '<div class="panel"><div class="p-h"><span class="ic"><svg><use href="#ic-warn"/></svg></span><h3>还没归还</h3></div>' +
-      '<div class="p-b">' + (pending.length ? pending.map(function (r) {
-        return '<div class="row" style="padding:4px 0;border-bottom:1px solid var(--line2)">' + kidSel(r.childId) +
-          '<span class="small muted">' + esc(r.item) + '</span><span class="spacer"></span>' +
-          '<span class="small muted">' + U.cnDate(r.date) + '</span></div>';
-      }).join('') : '<div class="small muted">都还清了</div>') + '</div></div></div>';
-
-    bindDay('danger');
-    $('#dgAdd').onclick = function () {
-      U.form({
-        title: '登记代管物品', icon: 'shield',
-        fields: [
-          { k: 'childId', label: '孩子', type: 'select', req: true, options: S.activeChildren().map(function (c) { return { v: c.id, l: c.name }; }) },
-          { k: 'date', label: '日期', type: 'date', def: date },
-          { k: 'item', label: '物品', req: true, ph: '例：小珠子两颗' },
-          { k: 'foundBy', label: '发现人', def: '李老师' },
-          { k: 'keptBy', label: '代管人', def: '李老师' }
-        ],
-        onSubmit: function (o) { o.returnedAt = ''; o.returnedTo = ''; C.add('danger', o); A.go('danger'); }
-      });
-    };
-    $$('[data-dg]', root).forEach(function (b) {
-      b.onclick = function () {
-        U.form({
-          title: '归还物品', icon: 'check',
-          fields: [
-            { k: 'returnedTo', label: '归还给', type: 'select', def: '家长', options: ['家长', '孩子', '保健室'] },
-            { k: 'returnedAt', label: '时间', type: 'time', def: S.nowTime() }
-          ],
-          onSubmit: function (o) { C.update('danger', b.dataset.dg, o); U.toast('已登记归还', 'ok'); A.go('danger'); }
-        });
-      };
-    });
-    $$('[data-dx]', root).forEach(function (b) {
-      b.onclick = function () { C.remove('danger', b.dataset.dx); A.go('danger'); };
-    });
-  };
-
-  /* =========================================================
      今日看板（教室端只读）
      ========================================================= */
   A.pages.careBoard = function (root) {
     var t = S.today();
     var hot = C.healthAlerts(t), med = C.pendingMedicine(t), ab = C.absenceAlerts(t),
-      dy = C.dailyByDate(t), ho = C.handoversOf(t), dg = C.dangerPending();
+      dy = C.dailyByDate(t);
     root.innerHTML = head('今日保育看板', U.cnDate(t) + ' ' + U.weekday(t) + ' · 只读，录入请到教师端', '') +
       '<div class="grid3">' +
       board('晨检异常', hot, function (r) { return kidSel(r.childId) + ' ' + esc(r.temp || '') + '° ' + esc((r.symptom || []).join('、')); }, 'warn') +
       board('待喂药', med, function (r) { return kidSel(r.childId) + ' ' + esc(r.name) + ' ' + esc(r.time); }, '') +
       board('需要跟进', ab, function (r) { return r.child ? esc(r.child.name) + ' 连续 ' + r.days + ' 天未到' : esc(r.symptom) + ' ' + r.n + ' 例'; }, 'warn') +
       board('在园动态', dy.slice(-8), function (r) { return kidSel(r.childId) + ' ' + esc((CAT[r.category] || {}).n || '') + ' ' + esc(r.value); }, '') +
-      board('交接事项', ho, function (r) { return esc(r.from) + '→' + esc(r.to) + ' ' + esc(r.text); }, '') +
-      board('未归还物品', dg, function (r) { return kidSel(r.childId) + ' ' + esc(r.item); }, '') +
       '</div>';
 
     function board(title, arr, fmt, cls) {

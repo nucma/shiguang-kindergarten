@@ -1502,18 +1502,6 @@ body.role-classroom.kids-mode #view { padding-bottom: 96px; }
 .kw-card.is-leave .kw-face .kw-ico { filter: grayscale(1); }
 .kw-ico { width: 18px; height: 18px; display: block; }
 .kw-face .kw-ico { width: 32px; height: 32px; }
-.kw-mood {
-  position: absolute; right: -4px; bottom: -4px; width: 26px; height: 26px;
-  border-radius: 50%; background: var(--paper);
-  box-shadow: 0 0 0 3px var(--paper); display: grid; place-items: center;
-}
-.kw-mood svg { width: 26px; height: 26px; display: block; }
-.kw-mood.m-happy { color: var(--ink); background: var(--green-soft); }
-.kw-mood.m-calm { color: var(--ink); }
-.kw-mood.m-sad { color: var(--warn); background: var(--gold-soft); }
-.kw-mood.m-cry { color: var(--red-d); background: var(--red-soft); }
-.kw-mood.m-none { color: var(--ink3); }
-.kw-mood.pop svg { animation: kw-pop var(--dur-enter) var(--ease-out); }
 @keyframes kw-pop { 0% { transform: scale(1); } 50% { transform: scale(1.12); } 100% { transform: scale(1); } }
 .kw-name {
   margin-top: 4px; font-size: var(--fs-2); line-height: 20px; font-weight: 500;
@@ -1620,8 +1608,6 @@ body.role-classroom .kw-card { height: 100%; }
 body.role-classroom .kw-face-wrap,
 body.role-classroom .kw-face { width: 90px; height: 90px; }
 body.role-classroom .kw-face .kw-ico { width: 48px; height: 48px; }
-body.role-classroom .kw-mood { width: 34px; height: 34px; right: -6px; bottom: -6px; }
-body.role-classroom .kw-mood svg { width: 34px; height: 34px; }
 body.role-classroom .kw-name { font-size: var(--fs-3); line-height: 22px; margin-top: 2px; }
 body.role-classroom .kw-badges { gap: 16px; margin-top: 2px; }
 body.role-classroom .kw-badge { width: 32px; height: 32px; }
@@ -1642,12 +1628,10 @@ body.role-classroom .kw-tick { width: 12px; height: 12px; }
   body.role-classroom .kw-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .kw-mood.pop svg { animation: none; }
   .kw-card, .kw-switch button { transition: background-color 120ms linear, color 120ms linear; }
 }
 @media (prefers-contrast: more) {
   .kw-card { border-color: var(--ink2); }
-  .kw-mood svg { stroke-width: 2.4px; }
 }
 
 /* 图标 sprite 容器：强制零尺寸，绝不能占布局高度
@@ -2546,3 +2530,4 @@ body > svg:not([aria-hidden]) { position:absolute!important;width:0!important;he
 /* 症状统一 chip：正常淡灰、异常暖色 */
 .grid2[style*="1.1fr"] .tbl td:nth-child(3) { white-space: nowrap; }
 .grid2[style*="1.1fr"] .tbl td:nth-child(3).small { font-size: 12px; }
+

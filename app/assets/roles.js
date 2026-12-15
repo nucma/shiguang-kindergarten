@@ -448,7 +448,7 @@
       '<div class="grid2 mt16">' +
       '<div class="panel"><div class="p-h"><span class="ic"><svg><use href="#ic-sun"/></svg></span><h3>今天在园</h3></div>' +
       '<div class="p-b">' + (dy.length ? '<div class="tl">' + dy.map(function (r) {
-        var m = { meal: '进餐', nap: '午睡', mood: '情绪', activity: '活动', water: '喝水', toilet: '如厕' };
+        var m = { meal: '进餐', nap: '午睡', activity: '活动', water: '喝水', toilet: '如厕' };
         return '<div class="it"><span class="tm">' + esc((r.at || '').slice(11, 16)) + '</span>' +
           '<span class="bd"><div class="rs"><b>' + esc(m[r.category] || r.category) + '</b> ' + esc(r.value) + '</div>' +
           (r.note ? '<div class="small muted">' + esc(r.note) + '</div>' : '') + '</span></div>';
