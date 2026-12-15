@@ -259,17 +259,29 @@
     var statusOf = function (cid) { return C.dailyStatusOf(cid, date) || {}; };
     var mealYes = kids.filter(function (c) { return statusOf(c.id).meal === 'yes'; }).length;
     var napYes = kids.filter(function (c) { return statusOf(c.id).nap === 'yes'; }).length;
+    var recorded = kids.filter(function (c) {
+      var s = statusOf(c.id); return s.meal || s.nap || (s.note || '').trim();
+    }).length;
+
+    /* 空状态：全班一条都没记时给结构化引导（列表仍全量显示，因每人都必须在） */
+    var emptyBar = recorded === 0
+      ? '<div class="dy-empty"><span class="dy-empty-ic"><svg class="ic"><use href="#ic-sun"/></svg></span>' +
+        '<div><div class="dy-empty-t">今天还没有记录</div>' +
+        '<div class="dy-empty-d">在下面给每个孩子选吃饭 / 午睡，或点「＋ 备注」写点什么。记录后家长端同步可见。</div></div></div>'
+      : '';
 
     root.innerHTML = head('在园动态', '全班每人一盏 · 吃饭 / 午睡 / 备注 · 家长端同步看到',
       dayBar(date)) +
       '<div class="panel"><div class="p-h"><span class="ic"><svg><use href="#ic-sun"/></svg></span><h3>' + U.cnDate(date) + ' 在园状态</h3>' +
-      '<div class="right"><span class="small muted">' + kids.length + ' 人 · 吃饭 ' + mealYes + ' · 午睡 ' + napYes + '</span></div></div>' +
-      '<div class="p-b"><div class="dy-status-list">' +
+      '<div class="right"><span class="small muted" id="dyCount">' + kids.length + ' 人 · 已记 ' + recorded + ' · 吃饭 ' + mealYes + ' · 午睡 ' + napYes + '</span></div></div>' +
+      '<div class="p-b">' + emptyBar + '<div class="dy-status-list">' +
       kids.map(function (c) {
         var st = statusOf(c.id);
-        var meal = st.meal || '', nap = st.nap || '';
-        return '<div class="dy-status-row" data-cid="' + c.id + '">' +
-          '<div class="dy-who">' + av(c, 'sm') + '<span class="dy-name">' + esc(c.name) + '</span></div>' +
+        var meal = st.meal || '', nap = st.nap || '', note = st.note || '';
+        var marked = !!(meal || nap || note.trim());
+        return '<div class="dy-status-row' + (marked ? ' marked' : ' pending') + '" data-cid="' + c.id + '">' +
+          '<div class="dy-who">' + av(c, 'sm') + '<span class="dy-name">' + esc(c.name) + '</span>' +
+            (marked ? '' : '<span class="dy-pending-tag">待记录</span>') + '</div>' +
           '<div class="dy-toggle-group" role="group" aria-label="' + esc(c.name) + ' 吃饭">' +
             '<span class="dy-lb">吃饭</span>' +
             '<button type="button" class="dy-toggle' + (meal === 'yes' ? ' on yes' : '') + '" data-k="meal" data-v="yes" aria-pressed="' + (meal === 'yes') + '">是</button>' +
@@ -280,13 +292,53 @@
             '<button type="button" class="dy-toggle' + (nap === 'yes' ? ' on yes' : '') + '" data-k="nap" data-v="yes" aria-pressed="' + (nap === 'yes') + '">是</button>' +
             '<button type="button" class="dy-toggle' + (nap === 'no' ? ' on no' : '') + '" data-k="nap" data-v="no" aria-pressed="' + (nap === 'no') + '">否</button>' +
           '</div>' +
-          '<input class="dy-note" type="text" data-note="' + c.id + '" value="' + esc(st.note || '') +
-            '" placeholder="备注…" aria-label="' + esc(c.name) + ' 备注" maxlength="200">' +
+          '<div class="dy-note-cell">' +
+            (note.trim()
+              ? '<button type="button" class="dy-note-view" title="点击编辑">' + esc(note) + '</button>' +
+                '<input class="dy-note" type="text" data-note="' + c.id + '" value="' + esc(note) + '" aria-label="' + esc(c.name) + ' 备注" maxlength="200">'
+              : '<button type="button" class="dy-note-add">＋ 备注</button>' +
+                '<input class="dy-note" type="text" data-note="' + c.id + '" value="" aria-label="' + esc(c.name) + ' 备注" maxlength="200">') +
+          '</div>' +
           '<span class="dy-saved" aria-hidden="true">已存</span>' +
         '</div>';
       }).join('') + '</div></div></div>';
 
     bindDay('daily');
+
+    /* 备注：点击「＋备注 / 已有备注」才展开输入框并聚焦；失焦保存后收起 */
+    function openNote(row) {
+      var inp = $('.dy-note', row), view = $('.dy-note-view', row), add = $('.dy-note-add', row);
+      if (view && inp) inp.value = view.textContent;   // 回填已存备注，避免二次编辑丢失
+      if (view) view.style.display = 'none';
+      if (add) add.style.display = 'none';
+      if (inp) { inp.style.display = 'block'; inp.focus(); }
+    }
+    function closeNote(row) {
+      var inp = $('.dy-note', row), cell = $('.dy-note-cell', row);
+      var v = inp ? inp.value.trim() : '';
+      if (inp) inp.style.display = 'none';
+      if (cell) {
+        var old = $('.dy-note-view', cell); if (old) old.remove();
+        var oldAdd = $('.dy-note-add', cell); if (oldAdd) oldAdd.remove();
+        var el = document.createElement('button');
+        el.type = 'button';
+        if (v) { el.className = 'dy-note-view'; el.textContent = inp.value; el.title = '点击编辑'; }
+        else { el.className = 'dy-note-add'; el.textContent = '＋ 备注'; }
+        el.onclick = function () { openNote(row); };
+        cell.insertBefore(el, inp);
+      }
+    }
+    $$('.dy-note-add, .dy-note-view', root).forEach(function (b) {
+      b.onclick = function () { openNote(b.closest('.dy-status-row')); };
+    });
+    $$('.dy-note', root).forEach(function (inp) {
+      inp.onblur = function () {
+        var row = inp.closest('.dy-status-row'), cid = row.dataset.cid, v = inp.value;
+        if (v !== (statusOf(cid).note || '')) C.setDailyStatus(cid, date, { note: v });
+        closeNote(row); refreshCounts(); refreshEmpty(); flashSaved(row);
+      };
+      inp.onkeydown = function (e) { if (e.key === 'Enter') inp.blur(); if (e.key === 'Escape') { inp.value = statusOf(inp.dataset.note).note || ''; inp.blur(); } };
+    });
 
     /* 切换吃饭/午睡：局部更新按钮态与统计，不重建整页 */
     function flashSaved(row) {
@@ -295,19 +347,40 @@
       s._t = setTimeout(function () { s.classList.remove('show'); }, 900);
     }
     function refreshCounts() {
-      var m = 0, n = 0;
+      var m = 0, n = 0, rec = 0;
       $$('.dy-status-row', root).forEach(function (row) {
-        if ($('[data-k="meal"].on.yes', row)) m++;
-        if ($('[data-k="nap"].on.yes', row)) n++;
+        var meal = !!$('[data-k="meal"].on', row);
+        var nap = !!$('[data-k="nap"].on', row);
+        var note = (($('.dy-note', row) || {}).value || '').trim();
+        if (meal && $('[data-k="meal"].on.yes', row)) m++;
+        if (nap && $('[data-k="nap"].on.yes', row)) n++;
+        if (meal || nap || note) rec++;
+        row.classList.toggle('marked', !!(meal || nap || note));
+        row.classList.toggle('pending', !(meal || nap || note));
+        var tag = $('.dy-pending-tag', row);
+        if (meal || nap || note) { if (tag) tag.remove(); }
+        else if (!tag) {
+          var who = $('.dy-who', row), t = document.createElement('span');
+          t.className = 'dy-pending-tag'; t.textContent = '待记录'; who.appendChild(t);
+        }
       });
-      var hint = $('.p-h .right .small', root);
-      if (hint) hint.textContent = kids.length + ' 人 · 吃饭 ' + m + ' · 午睡 ' + n;
+      var hint = $('#dyCount', root);
+      if (hint) hint.textContent = kids.length + ' 人 · 已记 ' + rec + ' · 吃饭 ' + m + ' · 午睡 ' + n;
+    }
+    function refreshEmpty() {
+      var bar = $('.dy-empty', root), rec = $$('.dy-status-row.marked', root).length;
+      if (!bar && rec === 0) {
+        var html = '<div class="dy-empty"><span class="dy-empty-ic"><svg class="ic"><use href="#ic-sun"/></svg></span>' +
+          '<div><div class="dy-empty-t">今天还没有记录</div>' +
+          '<div class="dy-empty-d">在下面给每个孩子选吃饭 / 午睡，或点「＋ 备注」写点什么。记录后家长端同步可见。</div></div></div>';
+        $('.dy-status-list', root).insertAdjacentHTML('beforebegin', html);
+      } else if (bar && rec > 0) bar.remove();
     }
     $$('.dy-toggle', root).forEach(function (b) {
       b.onclick = function () {
         var row = b.closest('.dy-status-row'), cid = row.dataset.cid;
         var k = b.dataset.k, v = b.dataset.v;
-        var patch = {}; patch[k] = v; C.setDailyStatus(cid, date, patch);
+        C.setDailyStatus(cid, date, (function () { var p = {}; p[k] = v; return p; })());
         $$('[data-k="' + k + '"]', row).forEach(function (x) {
           var on = x === b;
           x.classList.toggle('on', on);
@@ -315,14 +388,7 @@
           x.classList.toggle('no', on && v === 'no');
           x.setAttribute('aria-pressed', on ? 'true' : 'false');
         });
-        flashSaved(row); refreshCounts();
-      };
-    });
-    /* 备注：失焦即存，不整页刷新 */
-    $$('.dy-note', root).forEach(function (inp) {
-      inp.onchange = function () {
-        C.setDailyStatus(inp.dataset.note, date, { note: inp.value });
-        flashSaved(inp.closest('.dy-status-row'));
+        flashSaved(row); refreshCounts(); refreshEmpty();
       };
     });
   };

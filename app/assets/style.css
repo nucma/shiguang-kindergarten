@@ -2555,17 +2555,47 @@ body > svg:not([aria-hidden]) { position:absolute!important;width:0!important;he
 .dy-toggle:hover { border-color: var(--ink3); }
 .dy-toggle.on.yes { background: var(--green-soft); color: var(--ok-d, var(--ok)); border-color: var(--ok); font-weight: 600; }
 .dy-toggle.on.no { background: var(--gold-soft); color: var(--gold-text); border-color: var(--gold); font-weight: 600; }
+/* 备注：默认轻提示按钮，点击才展开输入框（渐进式披露） */
+.dy-note-cell { position: relative; min-width: 0; display: flex; align-items: center; }
+.dy-note-add, .dy-note-view {
+  max-width: 100%; height: 30px; padding: 0 10px; text-align: left;
+  border: .5px dashed transparent; border-radius: var(--radius-sm);
+  background: transparent; font-size: 12px; font-family: inherit;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.dy-note-add { color: var(--ink3); }
+.dy-note-add:hover { color: var(--ink2); background: var(--slot); border-color: var(--stroke); }
+.dy-note-view { color: var(--ink2); background: var(--slot); border-color: var(--stroke); }
+.dy-note-view:hover { border-color: var(--gold); color: var(--ink); }
 .dy-note {
-  width: 100%; min-width: 0; height: 30px; padding: 0 10px;
-  border: .5px solid var(--stroke); border-radius: var(--radius-sm);
+  display: none; width: 100%; min-width: 0; height: 30px; padding: 0 10px;
+  border: .5px solid var(--gold); border-radius: var(--radius-sm);
   background: var(--paper); color: var(--ink); font-size: 12px; font-family: inherit;
 }
-.dy-note::placeholder { color: var(--ink3); }
 .dy-note:focus { outline: 2px solid var(--gold); outline-offset: -1px; }
+/* 行状态：待记录淡化，已记正常 */
+.dy-status-row.pending .dy-who { opacity: .75; }
+.dy-pending-tag {
+  font-size: 10px; color: var(--ink3); background: var(--slot);
+  padding: 2px 6px; border-radius: 999px; white-space: nowrap;
+}
+/* 空状态条：结构化引导（列表仍全量显示） */
+.dy-empty {
+  display: flex; align-items: flex-start; gap: 12px;
+  background: var(--slot); border-radius: var(--radius-md);
+  padding: 14px 16px; margin-bottom: 8px;
+}
+.dy-empty-ic {
+  flex: none; width: 36px; height: 36px; border-radius: 50%;
+  display: grid; place-items: center; background: var(--gold-soft); color: var(--gold-text);
+}
+.dy-empty-ic .ic { width: 20px; height: 20px; }
+.dy-empty-t { font-size: 13px; font-weight: 600; color: var(--ink); margin: 1px 0 3px; }
+.dy-empty-d { font-size: var(--fs-1); color: var(--ink3); line-height: 1.6; }
 .dy-saved { font-size: 10px; color: var(--ok); opacity: 0; transition: opacity .2s; text-align: right; }
 .dy-saved.show { opacity: 1; }
 @media (max-width: 900px) {
   .dy-status-row { grid-template-columns: minmax(100px, 1fr) auto auto; gap: 8px; padding: 10px 0; }
-  .dy-note { grid-column: 1 / 4; }
+  .dy-note-cell { grid-column: 1 / 4; }
   .dy-saved { display: none; }
 }
