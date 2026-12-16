@@ -39,12 +39,12 @@
     var T = function (v) { return 'translate(' + dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px) scale(' + v + ')'; };
     anim(wrap, [
       { transform: T(1.3) + ' rotate(-28deg)', opacity: 0, offset: 0 },
-      { transform: T(8.4) + ' rotate(5deg)', opacity: 1, offset: .16 },   // 快速弹出、略过头
-      { transform: T(6.6) + ' rotate(0deg)', opacity: 1, offset: .28 },   // 回弹
-      { transform: T(S) + ' rotate(0deg)', opacity: 1, offset: .38 },     // 中心定住
-      { transform: 'translate(0,0) scale(1)', opacity: 1, offset: 1 }     // 平滑飞到徽章
-    ], { duration: 1050, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'forwards' });
-    anim(wrap, [{ opacity: 1 }, { opacity: 0 }], { duration: 120, delay: 1050, fill: 'forwards' });
+      { transform: T(8.4) + ' rotate(5deg)', opacity: 1, offset: .18 },
+      { transform: T(6.6) + ' rotate(0deg)', opacity: 1, offset: .30 },
+      { transform: T(S) + ' rotate(0deg)', opacity: 1, offset: .40 },
+      { transform: 'translate(0,0) scale(1)', opacity: 1, offset: 1 }
+    ], { duration: 2000, easing: 'linear', fill: 'forwards' });
+    anim(wrap, [{ opacity: 1 }, { opacity: 0 }], { duration: 180, delay: 2000, fill: 'forwards' });
     setTimeout(function () {
       // 落地这一帧直接对齐徽章当前真实位置，修正与交叉淡入同时发生，看不到位移
       target.classList.remove('wc-flower-flying');
@@ -56,8 +56,8 @@
       wrap.style.opacity = '1';
       anim(wrap, [{ opacity: 1 }, { opacity: 0 }], { duration: 120, fill: 'forwards' });
       anim(target, [{ opacity: 0 }, { opacity: 1 }], { duration: 120, fill: 'forwards' });
-    }, 1050);
-    setTimeout(function () { if (wrap.parentNode) wrap.remove(); }, 1550);
+    }, 2000);
+    setTimeout(function () { if (wrap.parentNode) wrap.remove(); }, 2350);
     return true;
   }
 
