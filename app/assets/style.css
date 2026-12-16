@@ -3188,7 +3188,7 @@ body > svg:not([aria-hidden]) { position:absolute!important;width:0!important;he
 .att-toolbar { margin: 20px 2px 10px; gap: 14px; padding-top: 4px; }
 .att-roster { gap: 10px; }
 .att-main { min-height: 64px; padding: 10px 14px; gap: 12px; }
-.att-detail { background: var(--paper); padding: 16px 18px 18px; border-top: 1px dashed var(--line); }
+.att-detail-inner { background: var(--paper); padding: 16px 18px 18px; border-top: 1px dashed var(--line); border-radius: 0 0 var(--radius-md) var(--radius-md); }
 .att-health { gap: 16px; }
 .att-detail .att-field > label { margin-bottom: 6px; line-height: 1.4; }
 .att-actions { margin-top: 14px; gap: 12px; border-top: 1px dashed var(--line); padding-top: 14px; }
@@ -3198,14 +3198,15 @@ body > svg:not([aria-hidden]) { position:absolute!important;width:0!important;he
    仅展开/收起过渡；不改 display:none/block、JS 逻辑、颜色与 token。
    ========================================================= */
 .att-detail {
-  display: grid !important; grid-template-rows: 0fr; overflow: hidden;
+  display: grid !important; grid-template-rows: minmax(0, 0fr); overflow: hidden;
+  padding: 0 !important; border-top: 0 !important; background: transparent !important;
   opacity: 0; transform: translateY(-4px);
   transition: grid-template-rows 180ms var(--ease-out),
               opacity 180ms var(--ease-out),
               transform 180ms var(--ease-out);
 }
 .att-row.open .att-detail {
-  grid-template-rows: 1fr; opacity: 1; transform: none;
+  grid-template-rows: minmax(0, 1fr); opacity: 1; transform: none;
   transition-duration: 240ms; transition-delay: 40ms;
 }
 .att-detail-inner { min-height: 0; overflow: hidden; }
