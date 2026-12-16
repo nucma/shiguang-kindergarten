@@ -2948,3 +2948,87 @@ body > svg:not([aria-hidden]) { position:absolute!important;width:0!important;he
 .tools-stack { display: block; }
 .tools-stack .grid2 { margin-top: 16px; }
 .tools-water .att-grid { max-width: none; }
+
+/* =========================================================
+   喝水打卡 · 独立水杯卡（cup-v0 视觉落地）
+   独立 .water-card / .wc-*，不复用签到卡的 .att-card.ok 天蓝顶条和蓝点
+   ========================================================= */
+:root {
+  --water-hi: #CDE8F7; --water-mid: #8FC2E8; --water-deep: #5AA0D4;
+  --water-full-hi: #CDEEDB; --water-full-mid: #7BD09A; --water-full-deep: #2E9E5B;
+  --cup-line: #96AFC2;
+}
+.water-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(224px, 1fr)); gap: 14px; }
+.water-card {
+  position: relative; min-width: 0;
+  background: var(--paper); border: .5px solid var(--hairline);
+  border-radius: var(--radius-md); padding: 14px 16px;
+  box-shadow: var(--elev-1); cursor: pointer; user-select: none;
+  transition: box-shadow var(--dur-state) var(--ease-out), transform var(--dur-state) var(--ease-out);
+}
+.water-card:hover { box-shadow: var(--elev-2); transform: translateY(-1px); }
+.water-card:focus-visible, .wc-undo:focus-visible { outline: 2px solid var(--ok); outline-offset: 2px; }
+.wc-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 30px; }
+.wc-who {
+  display: inline-flex; align-items: center; gap: 8px; min-width: 0;
+  padding: 3px 12px 3px 3px; border-radius: 999px;
+  background: var(--paper2); border: .5px solid var(--hairline);
+}
+.wc-who .av { width: 30px; height: 30px; font-size: var(--fs-2); }
+.wc-name { font-size: var(--fs-3); font-weight: 600; color: var(--ink); line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 撤销钮：右上角 ≥24×24，不被任何伪元素顶条遮挡 */
+.wc-undo {
+  position: relative; z-index: 2; flex: none;
+  width: 28px; height: 28px; min-width: 24px; min-height: 24px; padding: 0;
+  display: grid; place-items: center; border: .5px solid var(--hairline);
+  background: var(--paper2); color: var(--ink2); border-radius: var(--radius-sm);
+}
+.wc-undo svg { width: 15px; height: 15px; display: block; }
+.wc-undo:hover:not(:disabled) { color: var(--red-d); border-color: var(--red); background: var(--red-soft); }
+.wc-undo:disabled { opacity: .3; cursor: default; }
+.wc-cup { display: flex; justify-content: center; padding: 8px 0 4px; }
+.wc-svg { width: 112px; height: 150px; overflow: visible; display: block; }
+.wc-wall, .wc-rim { fill: none; stroke: var(--cup-line); stroke-width: 1.6px; stroke-linejoin: round; stroke-linecap: round; }
+.wc-grad stop:nth-child(1) { stop-color: var(--water-hi); }
+.wc-grad stop:nth-child(2) { stop-color: var(--water-mid); }
+.wc-grad stop:nth-child(3) { stop-color: var(--water-deep); }
+.water-card.full .wc-grad stop:nth-child(1) { stop-color: var(--water-full-hi); }
+.water-card.full .wc-grad stop:nth-child(2) { stop-color: var(--water-full-mid); }
+.water-card.full .wc-grad stop:nth-child(3) { stop-color: var(--water-full-deep); }
+/* 水位上涨 420ms 无回弹；0 杯只隐藏透明度，保证 0→1 有动画 */
+.wc-water { transition: transform 420ms var(--ease-out), opacity 240ms var(--ease-out); }
+.wc-surface { fill: #fff; opacity: .42; }
+.water-card.full .wc-surface { opacity: .3; }
+.wc-wave { fill: #fff; opacity: .18; }
+.wc-water.ripple .wc-wave { animation: wc-wave-sway .62s ease-in-out 1; }
+@keyframes wc-wave-sway {
+  0% { transform: translateX(-2.5px) scale(1, .9); }
+  35% { transform: translateX(2.5px) scale(1, 1.12); }
+  70% { transform: translateX(-1.5px) scale(1, .96); }
+  100% { transform: translateX(0) scale(1, 1); }
+}
+.wc-foot {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  border-top: .5px solid var(--hairline); padding-top: 10px; margin-top: 4px; min-height: 34px;
+}
+.wc-count { font-size: var(--fs-2); color: var(--ink2); font-variant-numeric: tabular-nums; }
+.wc-pre { color: var(--ink3); font-size: var(--fs-1); margin-right: 6px; }
+.wc-num { font-size: var(--fs-4); font-weight: 600; color: var(--ink); margin-right: 1px; }
+/* 达标不只靠颜色：文字 + 对勾 SVG */
+.wc-badge {
+  display: none; align-items: center; gap: 4px;
+  color: var(--water-full-deep); font-size: var(--fs-1); font-weight: 600;
+  border: .5px solid var(--water-full-deep); background: var(--green-soft);
+  border-radius: 999px; padding: 2px 8px;
+}
+.water-card.full .wc-badge { display: inline-flex; }
+.wc-badge svg { width: 13px; height: 13px; display: block; }
+@media (max-width: 680px) {
+  .water-grid { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; }
+  .water-card { padding: 12px; }
+  .wc-svg { width: 96px; height: 128px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wc-water, .water-card { transition: none !important; }
+  .wc-water.ripple .wc-wave { animation: none !important; }
+}

@@ -925,9 +925,54 @@
 
   A.fullCountdown = function (sec, label) { fullscreenCountdown(sec, label, { beep: beep, chime: chime }); };
 
-  var toolsTmr = null;               // 工具箱计时器：切页/换年级时清掉旧 interval，避免重复走时
+  var toolsTmr = null;               // 工具箱计时器：全程唯一，页面重建（给花/撤销后 A.go('tools')）不清零
+  /* 计时器状态提升到模块级：paint() 重建 DOM 时只按这里重绘，不重置 left/total */
+  var toolsClock = { left: 300, total: 300, running: false, done: false, label: '', min: 0 };
+  var WATER_MAX = 8;
+  var WATER_REASON = '今天喝够了 8 杯水';
+
+  /** 水位对应的 translateY：0 杯在杯底外（opacity 0），满杯再抬 4px 与杯口对齐 */
+  function waterTy(n) {
+    var h = Math.max(0, Math.min(WATER_MAX, n)) / WATER_MAX;
+    return (1 - h) * 52 - (n >= WATER_MAX ? 4 : 0);
+  }
+  /** 当前水位处的杯内半宽，仅用于椭圆水面宽度；真正裁切由 clipPath 兜底 */
+  function waterHalf(n) {
+    var y = 58 - (Math.max(0, Math.min(WATER_MAX, n)) / WATER_MAX) * 52;
+    if (y <= 48) return Math.max(0, 22 - (y - 6) / 21);
+    return Math.max(0, 20 * Math.sqrt(Math.max(0, (58 - y) / 10)));
+  }
+  /** 喝水卡：独立结构和类名，不套签到卡的 .att-card / .ok 天蓝顶条 */
+  function waterCard(c, n) {
+    var key = String(c.id).replace(/[^\w-]/g, '');
+    var rx = (waterHalf(n) + 0.4).toFixed(2);
+    return '<div class="water-card' + (n >= WATER_MAX ? ' full' : '') + '" data-w="' + esc(c.id) +
+      '" role="button" tabindex="0" aria-label="' + esc(c.name) + '，' + n + '/' + WATER_MAX + ' 杯' +
+      (n >= WATER_MAX ? '，已达标' : '') + '，点击记一杯水，按回车或空格也可以">' +
+      '<div class="wc-head">' +
+      '<span class="wc-who">' + av(c, 'sm') + '<span class="wc-name">' + esc(c.name) + '</span></span>' +
+      '<button class="wc-undo" type="button" data-wm="' + esc(c.id) + '" aria-label="撤销一杯水" title="撤销一杯">' +
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+      '<path d="M9 8 L5 12 L9 16"/><path d="M5 12 H14 a5 5 0 0 1 5 5"/></svg></button>' +
+      '</div>' +
+      '<div class="wc-cup"><svg class="wc-svg" viewBox="0 0 46 62" aria-hidden="true">' +
+      '<defs><clipPath id="wclip-' + key + '"><path d="M1 6 L3 48 Q3 58 23 58 Q43 58 43 48 L45 6 A22 4 0 0 0 1 6 Z"/></clipPath>' +
+      '<linearGradient class="wc-grad" id="wgrad-' + key + '" x1="0" y1="0" x2="0" y2="1">' +
+      '<stop offset="0%"/><stop offset="45%"/><stop offset="100%"/></linearGradient></defs>' +
+      '<g clip-path="url(#wclip-' + key + ')"><g class="wc-water" style="transform:translateY(' + waterTy(n).toFixed(2) +
+      'px);opacity:' + (n === 0 ? '0' : '1') + '">' +
+      '<rect x="0" y="6" width="46" height="64" fill="url(#wgrad-' + key + ')"/>' +
+      '<ellipse class="wc-wave" cx="19" cy="7" rx="' + rx + '" ry="2.6"/>' +
+      '<ellipse class="wc-surface" cx="23" cy="6" rx="' + rx + '" ry="2.5"/></g></g>' +
+      '<path class="wc-wall" d="M1 6 L3 48 Q3 58 23 58 Q43 58 43 48 L45 6"/>' +
+      '<ellipse class="wc-rim" cx="23" cy="5" rx="22" ry="4"/></svg></div>' +
+      '<div class="wc-foot"><span class="wc-count"><span class="wc-pre">今日喝水</span><strong class="wc-num">' + n +
+      '</strong>/8 杯</span><span class="wc-badge">' +
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12 L10 18 L20 6"/></svg>' +
+      '达标</span></div></div>';
+  }
+
   A.pages.tools = function (root) {
-    if (toolsTmr) { clearInterval(toolsTmr); toolsTmr = null; }
     var date = S.today();
     var ui = S.db.ui || (S.db.ui = {});
     var water = ui.water && ui.water[date] ? ui.water[date] : {};
@@ -938,35 +983,20 @@
     root.innerHTML = head('班级工具箱', '喝水给花，其余只观察不奖励 · ' + U.cnDate(date),
       gseg(A.grade) + '<button class="btn ghost" id="tReset"><svg class="ic"><use href="#ic-refresh"/></svg>清空今日</button>');
 
-    var WATER_REASON = '今天喝够了 8 杯水';
     /** 该孩子今天是否已因喝满水得过花（用于防重复发放 / 退回时撤销） */
     function todayWaterEntry(id) {
       return S.ledgerOf(id).filter(function (l) {
-        return !l.voided && l.reason === WATER_REASON && (l.at || '').slice(0, 10) === date;
+        return !l.void && !l.voided && l.reason === WATER_REASON && (l.at || '').slice(0, 10) === date;
       })[0] || null;
     }
-    var wcards = kids.map(function (c) {
-      var n = water[c.id] || 0;
-      var lv = Math.round(n / 8 * 100);
-      return '<div class="att-card' + (n >= 8 ? ' ok' : '') + (n === 0 ? ' empty' : '') + '" data-w="' + c.id + '" style="--lv:' + lv + '%">' +
-        '<button class="wminus" data-wm="' + c.id + '" title="撤一杯" ' + (n > 0 ? '' : 'disabled') + '>−</button>' +
-        '<div class="cup" aria-label="' + n + '/8 杯">' +
-        '<div class="cup-glass"><div class="cup-water"><span class="wave"></span></div><span class="cup-shine"></span>' +
-        '<svg class="cup-line" viewBox="0 0 46 60" preserveAspectRatio="none" aria-hidden="true">' +
-        '<path d="M1 6 L3 48 Q3 58 23 58 Q43 58 43 48 L45 6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>' +
-        '<ellipse cx="23" cy="5" rx="22" ry="4" fill="rgba(255,255,255,.75)" stroke="currentColor" stroke-width="1.6"/>' +
-        '</svg></div>' +
-        '</div>' +
-        '<div class="n">' + esc(c.name) + '</div>' +
-        '<div class="t">' + n + '/8 杯</div></div>';
-    }).join('');
+    var wcards = kids.map(function (c) { return waterCard(c, water[c.id] || 0); }).join('');
 
     var lowWater = kids.filter(function (c) { return (water[c.id] || 0) < 3; }).length;
 
     root.innerHTML += '<div class="tools-stack">' +
       '<div class="panel tools-water"><div class="p-h"><span class="ic"><svg><use href="#ic-water"/></svg></span><h3>喝水打卡</h3>' +
-      '<div class="right"><span class="small muted">点卡片 +1 杯 · 右上角 − 可退回 · 喝满 8 杯 +1 朵</span></div></div>' +
-      '<div class="p-b"><div class="att-grid">' + wcards + '</div>' +
+      '<div class="right"><span class="small muted">点卡片 +1 杯 · 右上角撤销钮可退回 · 喝满 8 杯 +1 朵</span></div></div>' +
+      '<div class="p-b"><div class="water-grid">' + wcards + '</div>' +
       '<div class="small muted mt12">' + (lowWater ? '少于 3 杯的有 <b>' + lowWater + '</b> 人，' +
         kids.filter(function (c) { return (water[c.id] || 0) < 3; }).slice(0, 4).map(function (c) { return esc(c.name); }).join('、') + '。'
         : '全班都喝够了。') + '</div></div></div>' +
@@ -1008,40 +1038,69 @@
 
     bseg(root, null, function (g) { A.grade = g; paint(); });
     $('#tReset').onclick = function () {
-      U.confirm('清空今日', '清空今天的喝水记录？', function () {
+      U.confirm('清空今日', '清空今天的喝水记录？同时撤销今天因喝满水发出的花', function () {
+        /* 先撤花：否则水记录清了、红花还留在账上 */
+        (S.db.ledger || []).filter(function (l) {
+          return !l.void && !l.voided && l.reason === WATER_REASON && (l.at || '').slice(0, 10) === date;
+        }).forEach(function (l) { S.voidEntry(l.id); });
         if (S.db.ui.water) delete S.db.ui.water[date];
         S.save(); paint();
       }, '清空');
     };
 
-    /* 局部更新单个水杯：不重建整页，水位从当前值平滑上涨（消除闪烁） */
-    function updateCup(cd, n) {
-      cd.style.setProperty('--lv', Math.round(n / 8 * 100) + '%');
-      var t = cd.querySelector('.t'); if (t) t.textContent = n + '/8 杯';
-      var cup = cd.querySelector('.cup'); if (cup) cup.setAttribute('aria-label', n + '/8 杯');
-      cd.classList.toggle('ok', n >= 8);
-      cd.classList.toggle('empty', n === 0);
-      var minus = cd.querySelector('[data-wm]'); if (minus) minus.disabled = n <= 0;
+    /* 局部更新单个水杯：不重建整页，水位按 420ms 缓动涨到位；clipPath 保证不越界 */
+    function updateCup(cd, n, instant) {
+      n = Math.max(0, Math.min(WATER_MAX, n));
+      var w = cd.querySelector('.wc-water');
+      var rx = (waterHalf(n) + 0.4).toFixed(2);
+      if (instant && w) w.style.transition = 'none';
+      if (w) {
+        w.style.transform = 'translateY(' + waterTy(n).toFixed(2) + 'px)';
+        w.style.opacity = n === 0 ? '0' : '1';
+      }
+      var surf = cd.querySelector('.wc-surface'); if (surf) surf.setAttribute('rx', rx);
+      var wave = cd.querySelector('.wc-wave'); if (wave) wave.setAttribute('rx', rx);
+      cd.classList.toggle('full', n >= WATER_MAX);
+      var num = cd.querySelector('.wc-num'); if (num) num.textContent = String(n);
+      var name = cd.querySelector('.wc-name');
+      cd.setAttribute('aria-label', (name ? name.textContent : '') + '，' + n + '/' + WATER_MAX + ' 杯' +
+        (n >= WATER_MAX ? '，已达标' : '') + '，点击记一杯水，按回车或空格也可以');
+      var undo = cd.querySelector('.wc-undo'); if (undo) undo.disabled = n <= 0;
+      if (instant && w) { void w.getBoundingClientRect(); w.style.transition = ''; }
     }
-    $$('[data-w]', root).forEach(function (cd) {
+    function ripple(cd) {
+      var w = cd.querySelector('.wc-water'); if (!w) return;
+      w.classList.remove('ripple'); void w.getBoundingClientRect(); w.classList.add('ripple');
+      clearTimeout(cd._waveTimer);
+      cd._waveTimer = setTimeout(function () { w.classList.remove('ripple'); }, 700);
+    }
+    function addOne(cd) {
+      var id = cd.dataset.w;
+      ui.water = ui.water || {}; ui.water[date] = ui.water[date] || {};
+      var n = (ui.water[date][id] || 0) + 1;
+      if (n > WATER_MAX) n = 0;
+      ui.water[date][id] = n;
+      // 同一天只发一次：否则 8 杯归零后可以反复刷一朵
+      var already = todayWaterEntry(id);
+      if (n === WATER_MAX && !already) {
+        updateCup(cd, n); ripple(cd);
+        A.give(id, 1, WATER_REASON, [], function () { S.save(); paint(); });
+      } else { S.save(); updateCup(cd, n); ripple(cd); }
+    }
+    $$('.water-grid [data-w]', root).forEach(function (cd) {
       cd.onclick = function (e) {
-        if (e.target.closest('[data-wm]')) return;   // 点减号不算加水
-        var id = cd.dataset.w;
-        ui.water = ui.water || {}; ui.water[date] = ui.water[date] || {};
-        var n = (ui.water[date][id] || 0) + 1;
-        if (n > 8) n = 0;
-        ui.water[date][id] = n;
-        // 同一天只发一次：否则 8 杯归零后可以反复刷一朵
-        var already = todayWaterEntry(id);
-        if (n === 8 && !already) {
-          // 满杯给花：先局部涨到位，给花回调再整页刷新账本
-          updateCup(cd, n);
-          A.give(id, 1, WATER_REASON, [], function () { S.save(); paint(); });
-        } else { S.save(); updateCup(cd, n); }
+        if (e.target.closest('.wc-undo')) return;   // 撤销钮不冒泡到卡片
+        addOne(cd);
+      };
+      cd.onkeydown = function (e) {
+        if (e.target !== cd) return;                // 撤销钮上的按键不触发加杯
+        if (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar') {
+          e.preventDefault(); addOne(cd);
+        }
       };
     });
     /* 撤回一杯：误点两次可以退回；退回后已发的那朵花自动撤销 */
-    $$('[data-wm]', root).forEach(function (b) {
+    $$('.water-grid .wc-undo', root).forEach(function (b) {
       b.onclick = function (e) {
         e.stopPropagation();
         var id = b.dataset.wm;
@@ -1053,53 +1112,66 @@
         var got = todayWaterEntry(id);
         if (got) S.voidEntry(got.id);
         S.save();
-        updateCup(b.closest('[data-w]'), n);
+        var cd = b.closest('[data-w]');
+        updateCup(cd, n); ripple(cd);
         if (got) { paint(); U.toast('已退回一杯，同时撤销了那朵花'); }
       };
+      b.onkeydown = function (e) { e.stopPropagation(); };
     });
 
 
-    var tmr = null, left = 300, total = 300;
-    var tcard = $('#tCard', root), tstate = $('#tState', root);
-    function setState(txt) { if (tstate) tstate.textContent = txt; }
-    function paintClock() {
-      var el = $('#tnum', root);
-      if (el) el.textContent = S.pad(Math.floor(Math.max(0, left) / 60)) + ':' + S.pad(Math.max(0, left) % 60);
-      UI.setClock($('#tClock', root), left, total);
-      var bar = $('#tTrack', root);
+    /* 计时器：状态在模块级 toolsClock；A.go('tools') 重建 DOM 后只按状态重绘，不重置 */
+    function paintClock(scope) {
+      scope = scope || document;
+      var left = Math.max(0, toolsClock.left), total = toolsClock.total;
+      var el = scope.querySelector('#tnum');
+      if (el) el.textContent = S.pad(Math.floor(left / 60)) + ':' + S.pad(left % 60);
+      UI.setClock(scope.querySelector('#tClock'), left, total);
+      var bar = scope.querySelector('#tTrack');
       if (bar) bar.style.width = (total > 0 ? Math.max(0, Math.min(1, left / total)) * 100 : 0) + '%';
-      if (tcard) tcard.classList.toggle('warn', left <= 30 && left > 0);
+      var card = scope.querySelector('#tCard');
+      if (card) card.classList.toggle('warn', left <= 30 && left > 0);
     }
-    paintClock();
+    function paintState(scope) {
+      scope = scope || document;
+      var state = scope.querySelector('#tState'), card = scope.querySelector('#tCard');
+      if (card) card.classList.toggle('running', !!toolsClock.running);
+      if (state) state.textContent = toolsClock.done ? '时间到'
+        : toolsClock.running ? '计时中 · ' + toolsClock.label
+          : (toolsClock.left > 0 && toolsClock.left < toolsClock.total ? '已暂停' : '选个时长开始');
+      $$('#tCard [data-t]', scope).forEach(function (x) {
+        x.classList.toggle('on', +x.dataset.t === toolsClock.min && toolsClock.running);
+      });
+    }
+    function tick() {
+      toolsClock.left--;
+      if (toolsClock.left <= 0) {
+        clearInterval(toolsTmr); toolsTmr = null;
+        toolsClock.left = 0; toolsClock.running = false; toolsClock.done = true;
+      }
+      paintClock(); paintState();          // document 级选择器：不绑定旧 root
+      if (toolsClock.done) { beep(); U.toast('时间到'); }
+    }
+    paintClock(root); paintState(root);
     $$('#tCard [data-t]', root).forEach(function (b) {
       b.onclick = function () {
-        total = +b.dataset.t * 60; left = total;
-        clearInterval(tmr); clearInterval(toolsTmr); toolsTmr = null;
-        $$('#tCard [data-t]', root).forEach(function (x) { x.classList.toggle('on', x === b); });
-        if (tcard) tcard.classList.add('running');
-        setState('计时中 · ' + b.textContent.trim());
-        paintClock();
-        toolsTmr = tmr = setInterval(function () {
-          left--;
-          paintClock();
-          if (left <= 0) {
-            clearInterval(tmr); toolsTmr = null;
-            if (tcard) tcard.classList.remove('running');
-            setState('时间到');
-            beep(); U.toast('时间到');
-          }
-        }, 1000);
+        toolsClock.total = +b.dataset.t * 60; toolsClock.left = toolsClock.total;
+        toolsClock.running = true; toolsClock.done = false;
+        toolsClock.label = b.textContent.trim(); toolsClock.min = +b.dataset.t;
+        clearInterval(toolsTmr);
+        toolsTmr = setInterval(tick, 1000);
+        paintClock(root); paintState(root);
       };
     });
     var st = $('#tStop', root); if (st) st.onclick = function () {
-      clearInterval(tmr); toolsTmr = null;
-      if (tcard) tcard.classList.remove('running');
-      setState(left > 0 && left < total ? '已暂停' : '已停止');
+      clearInterval(toolsTmr); toolsTmr = null;
+      toolsClock.running = false;
+      paintState(root);
     };
 
     /* 全屏倒计时：上面选好时长后点这里投影到白板 */
     if ($('#tFull', root)) $('#tFull').onclick = function () {
-      fullscreenCountdown(left, '时间到', { beep: beep, chime: chime });
+      fullscreenCountdown(toolsClock.left, '时间到', { beep: beep, chime: chime });
     };
     $$('#tCard [data-ft]', root).forEach(function (b) {
       b.onclick = function () {
