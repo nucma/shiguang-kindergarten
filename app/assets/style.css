@@ -2535,25 +2535,21 @@ body > svg:not([aria-hidden]) { position:absolute!important;width:0!important;he
 
 .att-grid [data-w] { padding: 14px 8px 12px; min-height: 168px; }
 /* 玻璃杯杯身：上宽下窄的梯形感 + 玻璃描边高光 */
-/* 玻璃杯：椭圆杯口在容器内绘制（不再被 overflow 裁成怪弧），空杯不露水渍 */
-.cup { position: relative; display: flex; justify-content: center; margin: 6px 0 10px; }
-.cup::before {
-  content: ''; position: absolute; top: 0; left: calc(50% - 25px); width: 50px; height: 10px;
-  border: 2px solid rgba(150,175,195,.85); border-radius: 50%;
-  background: rgba(255,255,255,.92); z-index: 4; pointer-events: none;
-}
+/* 玻璃杯：结构线用一张精确线稿 SVG（1.6px 描边），深度用阴影；水位仍由 CSS 控制 */
+.cup { display: flex; justify-content: center; margin: 6px 0 10px; }
 .cup-glass {
-  position: relative; width: 46px; height: 60px; margin-top: 3px; overflow: hidden;
-  border: 2px solid rgba(150,175,195,.75); border-top: 0;
-  border-radius: 3px 3px 13px 13px;
+  position: relative; width: 46px; height: 60px; overflow: hidden;
+  border: 0; border-radius: 0 0 12px 12px;
   background: linear-gradient(180deg, rgba(255,255,255,.55), rgba(240,247,252,.25));
-  box-shadow: inset 2px 0 3px rgba(255,255,255,.7), inset -2px 0 3px rgba(150,175,195,.25), 0 3px 8px rgba(120,150,175,.18);
+  box-shadow: inset 2px 0 3px rgba(255,255,255,.7), inset -2px 0 3px rgba(150,175,195,.18);
 }
+.cup-line { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 4;
+  color: rgba(150,175,195,.9); pointer-events: none; }
 .cup-water {
-  position: absolute; left: 0; right: 0; bottom: 0; height: var(--lv, 0%);
+  position: absolute; left: 2px; right: 2px; bottom: 2px; height: var(--lv, 0%); max-height: calc(100% - 10px);
+  border-radius: 0 0 10px 10px;
   background: linear-gradient(180deg, #8FC2E8 0%, #5AA0D4 100%);
   transition: height .7s cubic-bezier(.34,1.2,.5,1);
-  box-shadow: inset 0 3px 6px rgba(255,255,255,.35);
 }
 .att-card.empty .cup-water { display: none; }
 .cup-water .wave {
@@ -2569,7 +2565,8 @@ body > svg:not([aria-hidden]) { position:absolute!important;width:0!important;he
 }
 .att-grid [data-w].ok .cup-water { background: linear-gradient(180deg, #7FD8B0, #35B585); }
 .att-grid [data-w].ok .cup-water .wave { background: #9CE6C4; }
-.att-grid [data-w].ok .cup-glass { box-shadow: inset 2px 0 3px rgba(255,255,255,.7), 0 0 0 2px rgba(53,181,133,.25), 0 4px 12px rgba(53,181,133,.3); }
+.att-grid [data-w].ok .cup-glass { box-shadow: inset 2px 0 3px rgba(255,255,255,.7), 0 4px 12px rgba(53,181,133,.25); }
+.att-grid [data-w].ok .cup-line { color: rgba(53,181,133,.55); }
 @media (prefers-reduced-motion: reduce) { .cup-water { transition: none; } .cup-water .wave { animation: none; } }
 
 /* =========================================================

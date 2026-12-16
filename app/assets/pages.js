@@ -951,7 +951,11 @@
       return '<div class="att-card' + (n >= 8 ? ' ok' : '') + (n === 0 ? ' empty' : '') + '" data-w="' + c.id + '" style="--lv:' + lv + '%">' +
         '<button class="wminus" data-wm="' + c.id + '" title="撤一杯" ' + (n > 0 ? '' : 'disabled') + '>−</button>' +
         '<div class="cup" aria-label="' + n + '/8 杯">' +
-        '<div class="cup-glass"><div class="cup-water"><span class="wave"></span></div><span class="cup-shine"></span></div>' +
+        '<div class="cup-glass"><div class="cup-water"><span class="wave"></span></div><span class="cup-shine"></span>' +
+        '<svg class="cup-line" viewBox="0 0 46 60" preserveAspectRatio="none" aria-hidden="true">' +
+        '<path d="M1 6 L3 48 Q3 58 23 58 Q43 58 43 48 L45 6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>' +
+        '<ellipse cx="23" cy="5" rx="22" ry="4" fill="rgba(255,255,255,.75)" stroke="currentColor" stroke-width="1.6"/>' +
+        '</svg></div>' +
         '</div>' +
         '<div class="n">' + esc(c.name) + '</div>' +
         '<div class="t">' + n + '/8 杯</div></div>';
