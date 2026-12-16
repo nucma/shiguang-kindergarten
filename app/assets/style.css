@@ -2046,6 +2046,8 @@ body > svg:not([aria-hidden]) { position:absolute!important;width:0!important;he
 .phead, .panel { animation: paper-in 240ms var(--ease-out) backwards; }
 @keyframes paper-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .phead, .panel { animation: none; } }
+/* 同页原地重绘（pages2.js gift.paint）：只换内容不重播入场动效，避免看起来像整页刷新 */
+.phead.no-anim, .panel.no-anim { animation: none; }
 
 /* =========================================================
    青春活力配色 · 已并入顶部 :root 唯一真相源

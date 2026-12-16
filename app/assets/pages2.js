@@ -17,7 +17,15 @@
     var kids = S.activeChildren(A.grade);
     var cur = A.state.giftKid && S.child(A.state.giftKid) ? A.state.giftKid : (kids[0] && kids[0].id);
     var c = cur ? S.child(cur) : null;
-    function paint() { A.go('gift'); }
+    /* 同页数据变化（切换孩子 / 加礼品 / 兑换 / 已兑现 / 撤销）只做"原地"重绘：
+       保留滚动位置，并给新渲染的 .phead/.panel 标 no-anim 不重播入场动效，
+       否则点「撤销」确认后整页跳回顶部 + 淡入，看起来像界面被刷新了一遍 */
+    function paint() {
+      var m = $('#main'), st = m ? m.scrollTop : 0;
+      A.go('gift');
+      if (m) m.scrollTop = st;
+      $$('.phead, .panel', root).forEach(function (el) { el.classList.add('no-anim'); });
+    }
 
     root.innerHTML = head('兑换台', '礼品按大红花定价，各班合成比不同，实际难度自动不同',
       gseg(A.grade) +
