@@ -58,20 +58,18 @@
       // 喝水卡：大花绽放后平滑飞到胶囊旁的小花标识，再让标识弹一下
       var r = target.getBoundingClientRect();
       var tx = r.left + r.width / 2 - cx, ty = r.top + r.height / 2 - cy;
+      // 连续缩放到与胶囊标识同样的视觉尺寸（112px -> 16px），不做中途消失再出现
       anim(flower, [
         { transform: 'translate(' + sx.toFixed(1) + 'px,' + sy.toFixed(1) + 'px) scale(1.06)', opacity: 1 },
-        { transform: 'translate(' + tx.toFixed(1) + 'px,' + ty.toFixed(1) + 'px) scale(.34)', opacity: 1 }
-      ], { duration: 560, delay: 500, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'forwards' });
-      anim(flower, [{ opacity: 1 }, { opacity: 0 }], { duration: 160, delay: 1070, fill: 'forwards' });
+        { transform: 'translate(' + tx.toFixed(1) + 'px,' + ty.toFixed(1) + 'px) scale(.143)', opacity: 1 }
+      ], { duration: 720, delay: 480, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'forwards' });
+      // 到达后 120ms 交叉过渡：大花淡出、标识淡入，看起来是同一朵花落地
+      anim(flower, [{ opacity: 1 }, { opacity: 0 }], { duration: 120, delay: 1200, fill: 'forwards' });
       var pending = target.classList.contains('wc-flower-flying');
       if (pending) {
-        setTimeout(function () { target.classList.remove('wc-flower-flying'); }, 1060);
+        setTimeout(function () { target.classList.remove('wc-flower-flying'); }, 1200);
       }
-      anim(target, [
-        { transform: 'scale(1)' },
-        { transform: 'scale(1.4)', offset: .4 },
-        { transform: 'scale(1)' }
-      ], { duration: 420, delay: pending ? 1060 : 1020, easing: SPRING });
+      anim(target, [{ opacity: 0 }, { opacity: 1 }], { duration: 120, delay: 1200, fill: 'forwards' });
     } else {
       // 其它页面：停留后向上淡出，行为不变
       anim(flower, [
@@ -94,7 +92,7 @@
         ], { duration: 720, delay: 120, easing: 'cubic-bezier(.2,.7,.3,1)' });
       })(i);
     }
-    setTimeout(function () { if (stage.children.length) stage.innerHTML = ''; }, target ? 1340 : 1100);
+    setTimeout(function () { if (stage.children.length) stage.innerHTML = ''; }, target ? 1460 : 1100);
   }
   function clearBloom() {
     var stage = document.getElementById('__flower_stage');
