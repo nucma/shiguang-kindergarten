@@ -948,7 +948,7 @@
     var wcards = kids.map(function (c) {
       var n = water[c.id] || 0;
       var lv = Math.round(n / 8 * 100);
-      return '<div class="att-card' + (n >= 8 ? ' ok' : '') + '" data-w="' + c.id + '" style="--lv:' + lv + '%">' +
+      return '<div class="att-card' + (n >= 8 ? ' ok' : '') + (n === 0 ? ' empty' : '') + '" data-w="' + c.id + '" style="--lv:' + lv + '%">' +
         '<button class="wminus" data-wm="' + c.id + '" title="撤一杯" ' + (n > 0 ? '' : 'disabled') + '>−</button>' +
         '<div class="cup" aria-label="' + n + '/8 杯">' +
         '<div class="cup-glass"><div class="cup-water"><span class="wave"></span></div><span class="cup-shine"></span></div>' +
@@ -1016,6 +1016,7 @@
       var t = cd.querySelector('.t'); if (t) t.textContent = n + '/8 杯';
       var cup = cd.querySelector('.cup'); if (cup) cup.setAttribute('aria-label', n + '/8 杯');
       cd.classList.toggle('ok', n >= 8);
+      cd.classList.toggle('empty', n === 0);
       var minus = cd.querySelector('[data-wm]'); if (minus) minus.disabled = n <= 0;
     }
     $$('[data-w]', root).forEach(function (cd) {
