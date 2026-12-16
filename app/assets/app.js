@@ -215,26 +215,28 @@
     } else {
       // 普通给花：先重绘出标识，再让居中花朵飞向喝水卡胶囊旁的标识（其它页面仍居中绽放）
       after && after(res);
-      var flyTarget = null, flyFrom = App.waterFlyFrom || null;
+      var flyId = null, flyFrom = App.waterFlyFrom || null;
+      if (flyFrom && ids.length === 1 && String(flyFrom.id) === String(ids[0])) flyId = String(ids[0]);
       App.waterFlyFrom = null;
-      if ((delta || 1) > 0 && ids.length === 1) {
-        var wcs = document.querySelectorAll('.water-card[data-w]');
-        for (var wi = 0; wi < wcs.length; wi++) {
-          if (wcs[wi].getAttribute('data-w') === String(ids[0])) {
-            flyTarget = wcs[wi].querySelector('.wc-flower'); break;
-          }
+      function findBadge(id) {
+        var list = document.querySelectorAll('.water-card[data-w]');
+        for (var i = 0; i < list.length; i++) {
+          if (list[i].getAttribute('data-w') === String(id)) return list[i].querySelector('.wc-flower');
         }
+        return null;
       }
       if ((delta || 1) > 0 && window.DawnMotion && window.DawnMotion.bloom) {
-        if (flyTarget) {
+        if (flyId) {
           requestAnimationFrame(function () {
-            requestAnimationFrame(function () { window.DawnMotion.bloom(flyTarget, flyFrom); });
+            requestAnimationFrame(function () { window.DawnMotion.bloom(flyId, flyFrom); });
           });
+          // 兜底：无论动画是否可用，隐藏类都不会残留
+          setTimeout(function () { var b = findBadge(flyId); if (b) b.classList.remove('wc-flower-flying'); }, 1900);
         } else {
           window.DawnMotion.bloom(null, flyFrom);
         }
-      } else if (flyTarget) {
-        flyTarget.classList.remove('wc-flower-flying');   // 减少动态效果：直接显示，不播飞行
+      } else if (flyId) {
+        var b0 = findBadge(flyId); if (b0) b0.classList.remove('wc-flower-flying');
       }
       if (ids.length === 1) U.toast(first.name + ' +' + (delta || 1) + ' 朵小红花', 'ok');
       else U.toast(ids.length + ' 位小朋友各 +' + (delta || 1) + ' 朵', 'ok');
