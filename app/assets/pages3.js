@@ -52,7 +52,7 @@
         '<thead><tr><th>孩子</th><th>体温</th><th>症状</th><th>处置</th><th></th></tr></thead><tbody>' +
         recs.map(function (r) {
           var hot = (parseFloat(r.temp) || 0) >= 37.2;
-          return '<tr><td>' + kidSel(r.childId) + '</td>' +
+          return '<tr><td><span class="kidc">' + kidSel(r.childId) + '</span></td>' +
             '<td><span class="temp' + (hot ? ' hot' : '') + '">' + esc(r.temp || '—') + '</span></td>' +
             '<td class="sym">' + esc((r.symptom || []).join('、') || '正常') + '</td>' +
             '<td class="disp">' + esc(r.disposition || '—') + '</td>' +

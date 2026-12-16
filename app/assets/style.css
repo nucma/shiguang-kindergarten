@@ -3278,22 +3278,37 @@ body > svg:not([aria-hidden]) { position:absolute!important;width:0!important;he
   color: var(--ink3); font-variant-numeric: tabular-nums;
 }
 .hlth .p-b { padding: 8px; }
-.hlth .rec-card .p-b { padding: 0 4px 16px; }
+.hlth .rec-card .p-b { padding: 0 4px 8px; }
 
 /* 记录表：表头与数据逐列居中（孩子列头像+名字整体居中，操作列右对齐） */
-.hlth .rec-card .tbl { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.hlth .rec-card .tbl { width: 100%; border-collapse: separate; border-spacing: 0 8px; table-layout: fixed; }
 .hlth .rec-card .tbl th {
   height: 36px; padding: 10px 12px; text-align: center;
   font-size: 12px; line-height: 1.4; font-weight: 600; color: var(--ink3);
   background: var(--slot); letter-spacing: .02em;
-  border-bottom: .5px solid var(--line2);
+  border: 0;
 }
+/* 每条记录（每个孩子）各套一个虚线圆角框，和空状态卡片同一套虚线 */
 .hlth .rec-card .tbl td {
   padding: 12px; vertical-align: middle; text-align: center;
-  font-size: 14px; line-height: 1.4; border-bottom: .5px solid var(--line2);
+  font-size: 14px; line-height: 1.4;
+  background: var(--paper);
+  border: 0; border-top: 1px dashed var(--line); border-bottom: 1px dashed var(--line);
 }
-.hlth .rec-card .tbl tbody tr:last-child td { border-bottom: 0; }
-.hlth .rec-card .tbl td:first-child { justify-content: center; font-weight: 600; color: var(--ink); }
+/* 首列：覆盖全站 .panel .tbl td:first-child 的 display:flex —— flex 单元格不再撑满行高，
+   窄屏换行时虚线框左下角会断；改回 table-cell 由 .kidc 负责居中排列 */
+.hlth .rec-card .tbl td:first-child {
+  display: table-cell !important;
+  vertical-align: middle !important;
+  border-left: 1px dashed var(--line);
+  border-radius: var(--radius-sm) 0 0 var(--radius-sm);
+  font-weight: 600; color: var(--ink);
+}
+.hlth .rec-card .tbl td:last-child {
+  border-right: 1px dashed var(--line);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+}
+.hlth .rec-card .kidc { display: inline-flex; align-items: center; gap: 7px; vertical-align: middle; }
 .hlth .rec-card .temp { font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ink); }
 .hlth .rec-card .temp.hot { color: var(--red-text); }
 .hlth .rec-card .tbl td.sym { color: var(--ink2); white-space: nowrap; }
