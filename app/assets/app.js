@@ -226,7 +226,13 @@
         }
       }
       if ((delta || 1) > 0 && window.DawnMotion && window.DawnMotion.bloom) {
-        window.DawnMotion.bloom(flyTarget, flyFrom);
+        if (flyTarget) {
+          requestAnimationFrame(function () {
+            requestAnimationFrame(function () { window.DawnMotion.bloom(flyTarget, flyFrom); });
+          });
+        } else {
+          window.DawnMotion.bloom(null, flyFrom);
+        }
       } else if (flyTarget) {
         flyTarget.classList.remove('wc-flower-flying');   // 减少动态效果：直接显示，不播飞行
       }
