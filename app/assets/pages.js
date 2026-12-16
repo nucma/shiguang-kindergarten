@@ -968,26 +968,29 @@
 
 
       '<div class="grid2 mt16">' +
-      '<div class="panel"><div class="p-h"><span class="ic"><svg><use href="#ic-timer"/></svg></span><h3>计时器</h3></div>' +
+      '<div class="panel"><div class="p-h"><span class="ic"><svg><use href="#ic-timer"/></svg></span><h3>计时器</h3>' +
+      '<div class="right"><span class="small muted">选时长开始 · 可一键投影</span></div></div>' +
       '<div class="p-b">' +
-      '<div class="tclock-wrap">' +
+      '<div class="tcard" id="tCard">' +
+      '<div class="tcard-main">' +
       '<div class="tclock-face" id="tClock">' + UI.clockFace(72) + '</div>' +
-      '<div id="tnum" style="font-family:var(--title);font-size:52px;line-height:1.1">05:00</div>' +
+      '<div class="tnum-wrap"><div class="tnum" id="tnum">05:00</div><div class="tstate" id="tState">选个时长开始</div></div>' +
       '</div>' +
       '<div class="ttrack"><div class="ttrack-fill" id="tTrack"></div></div>' +
-      '<div class="row mt12" style="justify-content:center;flex-wrap:wrap">' +
+      '<div class="t-group t-dur"><span class="t-label">时长</span><div class="t-btns">' +
       [[1, '1 分钟'], [3, '3 分钟'], [5, '5 分钟'], [10, '10 分钟'], [15, '15 分钟']].map(function (t) {
         return '<button class="btn sm" data-t="' + t[0] + '">' + t[1] + '</button>';
-      }).join('') + '<button class="btn sm ghost" id="tStop">停</button>' +
-      '<button class="btn sm primary" id="tFull"><svg class="ic"><use href="#ic-pc"/></svg>全屏倒计时</button></div>' +
-      '<div class="row mt12" style="justify-content:center;flex-wrap:wrap">' +
+      }).join('') + '</div></div>' +
+      '<div class="t-group t-scene"><span class="t-label">常用</span><div class="t-btns">' +
       [[2, '洗手'], [5, '收玩具'], [10, '户外活动'], [15, '午睡安抚'], [30, '自由活动']].map(function (t) {
         return '<button class="btn sm ghost" data-ft="' + t[0] + '">' + t[1] + ' ' + t[0] + '′</button>';
-      }).join('') + '</div>' +
-      '<div class="small muted mt12" style="text-align:center;line-height:1.8">' +
-      '洗手、收拾玩具、排队都用它。倒计时结束会响铃。<br>' +
-      '<b>全屏倒计时</b>投影到白板上给孩子看：巨大数字 + 进度圆环，最后 10 秒会闪，' +
-      '空格暂停 / Esc 退出 / 可临时加减 30 秒。</div></div></div>' +
+      }).join('') + '</div></div>' +
+      '<div class="t-actions">' +
+      '<button class="btn sm ghost" id="tStop">停</button>' +
+      '<button class="btn sm primary" id="tFull"><svg class="ic"><use href="#ic-pc"/></svg>全屏倒计时</button>' +
+      '</div>' +
+      '<div class="t-tip">洗手、收玩具、排队都用它，结束会响铃。<b>全屏模式</b>给孩子看：大数字 + 小动物沿跑道跑，终点撒彩带；空格暂停 / Esc 退出 / 可临时加减 30 秒。</div>' +
+      '</div></div></div>' +
 
       '<div class="panel"><div class="p-h"><span class="ic"><svg><use href="#ic-info"/></svg></span><h3>为什么只有喝水给花</h3></div>' +
       '<div class="p-b small" style="line-height:1.85">' +
@@ -1050,33 +1053,48 @@
 
 
     var tmr = null, left = 300, total = 300;
+    var tcard = $('#tCard', root), tstate = $('#tState', root);
+    function setState(txt) { if (tstate) tstate.textContent = txt; }
     function paintClock() {
       var el = $('#tnum', root);
       if (el) el.textContent = S.pad(Math.floor(Math.max(0, left) / 60)) + ':' + S.pad(Math.max(0, left) % 60);
       UI.setClock($('#tClock', root), left, total);
       var bar = $('#tTrack', root);
       if (bar) bar.style.width = (total > 0 ? Math.max(0, Math.min(1, left / total)) * 100 : 0) + '%';
+      if (tcard) tcard.classList.toggle('warn', left <= 30 && left > 0);
     }
     paintClock();
-    $$('[data-t]', root).forEach(function (b) {
+    $$('#tCard [data-t]', root).forEach(function (b) {
       b.onclick = function () {
         total = +b.dataset.t * 60; left = total;
         clearInterval(tmr);
+        $$('#tCard [data-t]', root).forEach(function (x) { x.classList.toggle('on', x === b); });
+        if (tcard) tcard.classList.add('running');
+        setState('计时中 · ' + b.textContent.trim());
         paintClock();
         tmr = setInterval(function () {
           left--;
           paintClock();
-          if (left <= 0) { clearInterval(tmr); beep(); U.toast('时间到'); }
+          if (left <= 0) {
+            clearInterval(tmr);
+            if (tcard) tcard.classList.remove('running');
+            setState('时间到');
+            beep(); U.toast('时间到');
+          }
         }, 1000);
       };
     });
-    var st = $('#tStop', root); if (st) st.onclick = function () { clearInterval(tmr); };
+    var st = $('#tStop', root); if (st) st.onclick = function () {
+      clearInterval(tmr);
+      if (tcard) tcard.classList.remove('running');
+      setState(left > 0 && left < total ? '已暂停' : '已停止');
+    };
 
     /* 全屏倒计时：上面选好时长后点这里投影到白板 */
     if ($('#tFull', root)) $('#tFull').onclick = function () {
       fullscreenCountdown(left, '时间到', { beep: beep, chime: chime });
     };
-    $$('[data-ft]', root).forEach(function (b) {
+    $$('#tCard [data-ft]', root).forEach(function (b) {
       b.onclick = function () {
         fullscreenCountdown(+b.dataset.ft * 60, b.textContent.replace(/\s*\d+′$/, '').trim(),
           { beep: beep, chime: chime });
