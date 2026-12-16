@@ -14,7 +14,7 @@
   };
 
   /* ---------- 1. 给花：屏幕正中央弹出品牌花朵 logo，绽放 + 光环 + 粒子 ---------- */
-  function bloom() {
+  function bloom(target) {
     if (REDUCED) return;
     var cx = window.innerWidth / 2, cy = window.innerHeight / 2; // 视觉正中
 
@@ -53,11 +53,27 @@
       { transform: 'scale(1) rotate(0)', opacity: 1, offset: .78 },
       { transform: 'scale(1.1)', opacity: 1 }
     ], { duration: 620, easing: 'cubic-bezier(.3,1.5,.5,1)', fill: 'forwards' });
-    // 停留后向上淡出
-    anim(flower, [
-      { transform: 'translateY(0) scale(1.1)', opacity: 1 },
-      { transform: 'translateY(-46px) scale(.9)', opacity: 0 }
-    ], { duration: 460, delay: 780, easing: 'ease-in', fill: 'forwards' });
+    if (target && target.getBoundingClientRect) {
+      // 喝水卡：大花绽放后平滑飞到胶囊旁的小花标识，再让标识弹一下
+      var r = target.getBoundingClientRect();
+      var tx = r.left + r.width / 2 - cx, ty = r.top + r.height / 2 - cy;
+      anim(flower, [
+        { transform: 'translate(0,0) scale(1.1)', opacity: 1 },
+        { transform: 'translate(' + tx.toFixed(1) + 'px,' + ty.toFixed(1) + 'px) scale(.34)', opacity: 1 }
+      ], { duration: 540, delay: 760, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'forwards' });
+      anim(flower, [{ opacity: 1 }, { opacity: 0 }], { duration: 180, delay: 1300, fill: 'forwards' });
+      anim(target, [
+        { transform: 'scale(1)' },
+        { transform: 'scale(1.4)', offset: .4 },
+        { transform: 'scale(1)' }
+      ], { duration: 420, delay: 1260, easing: SPRING });
+    } else {
+      // 其它页面：停留后向上淡出，行为不变
+      anim(flower, [
+        { transform: 'translateY(0) scale(1.1)', opacity: 1 },
+        { transform: 'translateY(-46px) scale(.9)', opacity: 0 }
+      ], { duration: 460, delay: 780, easing: 'ease-in', fill: 'forwards' });
+    }
 
     // 金色粒子（从中心迸发）
     for (var i = 0; i < 12; i++) {
@@ -73,7 +89,7 @@
         ], { duration: 720, delay: 120, easing: 'cubic-bezier(.2,.7,.3,1)' });
       })(i);
     }
-    setTimeout(function () { if (stage.children.length) stage.innerHTML = ''; }, 1300);
+    setTimeout(function () { if (stage.children.length) stage.innerHTML = ''; }, target ? 1560 : 1300);
   }
   function clearBloom() {
     var stage = document.getElementById('__flower_stage');

@@ -213,11 +213,20 @@
       var m = merged[0];
       U.mergeFx(m.c, m.n, function () { after && after(res); });
     } else {
-      // 普通给花：居中 logo 动效（合成时由 mergeFx 全屏特效独占，避免两个特效叠一起卡顿）
-      if ((delta || 1) > 0 && window.DawnMotion && window.DawnMotion.bloom) window.DawnMotion.bloom();
+      // 普通给花：先重绘出标识，再让居中花朵飞向喝水卡胶囊旁的标识（其它页面仍居中绽放）
+      after && after(res);
+      var flyTarget = null;
+      if ((delta || 1) > 0 && ids.length === 1) {
+        var wcs = document.querySelectorAll('.water-card[data-w]');
+        for (var wi = 0; wi < wcs.length; wi++) {
+          if (wcs[wi].getAttribute('data-w') === String(ids[0])) {
+            flyTarget = wcs[wi].querySelector('.wc-flower'); break;
+          }
+        }
+      }
+      if ((delta || 1) > 0 && window.DawnMotion && window.DawnMotion.bloom) window.DawnMotion.bloom(flyTarget);
       if (ids.length === 1) U.toast(first.name + ' +' + (delta || 1) + ' 朵小红花', 'ok');
       else U.toast(ids.length + ' 位小朋友各 +' + (delta || 1) + ' 朵', 'ok');
-      after && after(res);
     }
     return res;
   }
