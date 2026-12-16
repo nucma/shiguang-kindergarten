@@ -942,6 +942,12 @@
     if (y <= 48) return Math.max(0, 22 - (y - 6) / 21);
     return Math.max(0, 20 * Math.sqrt(Math.max(0, (58 - y) / 10)));
   }
+  /** 胶囊旁的小花标识；flying=飞行动画期间的隐藏态 */
+  function wcFlowerHTML(flying) {
+    return '<span class="wc-flower' + (flying ? ' wc-flower-flying' : '') +
+      '" title="今天已因喝水获得小红花" aria-label="今天已因喝水获得小红花">' +
+      '<svg class="ic" aria-hidden="true"><use href="#ic-bloom"/></svg></span>';
+  }
   /** 喝水卡：独立结构和类名，不套签到卡的 .att-card / .ok 天蓝顶条 */
   function waterCard(c, n, gotFlower) {
     var key = String(c.id).replace(/[^\w-]/g, '');
@@ -952,10 +958,7 @@
       '，点击记一杯水，按回车或空格也可以">' +
       '<div class="wc-head"><span class="wc-head-left">' +
       '<span class="wc-who">' + av(c, 'sm') + '<span class="wc-name">' + esc(c.name) + '</span></span>' +
-      (gotFlower ? '<span class="wc-flower' +
-        (A.waterFlyFrom && String(A.waterFlyFrom.id) === String(c.id) ? ' wc-flower-flying' : '') +
-        '" title="今天已因喝水获得小红花" aria-label="今天已因喝水获得小红花">' +
-        '<svg class="ic" aria-hidden="true"><use href="#ic-bloom"/></svg></span>' : '') +
+      (gotFlower ? wcFlowerHTML(!!(A.waterFlyFrom && String(A.waterFlyFrom.id) === String(c.id))) : '') +
       '</span>' +
       '<button class="wc-undo" type="button" data-wm="' + esc(c.id) + '" aria-label="撤销一杯水" title="撤销一杯">' +
       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
@@ -1072,9 +1075,17 @@
       var num = cd.querySelector('.wc-num'); if (num) num.textContent = String(n);
       var name = cd.querySelector('.wc-name');
       cd.setAttribute('aria-label', (name ? name.textContent : '') + '，' + n + '/' + WATER_MAX + ' 杯' +
-        (n >= WATER_MAX ? '，已达标' : '') + '，点击记一杯水，按回车或空格也可以');
+        (n >= WATER_MAX ? '，已达标' : '') + (cd.querySelector('.wc-flower') ? '，今天已因喝水获得小红花' : '') +
+        '，点击记一杯水，按回车或空格也可以');
       var undo = cd.querySelector('.wc-undo'); if (undo) undo.disabled = n <= 0;
       if (instant && w) { void w.getBoundingClientRect(); w.style.transition = ''; }
+    }
+    /** 只在当前卡片上增删小花标识，不重建页面 */
+    function refreshFlower(cd, has, flying) {
+      var head = cd && cd.querySelector('.wc-head-left'); if (!head) return;
+      var old = cd.querySelector('.wc-flower');
+      if (has && !old) head.insertAdjacentHTML('beforeend', wcFlowerHTML(!!flying));
+      if (!has && old) old.remove();
     }
     function ripple(cd) {
       var w = cd.querySelector('.wc-water'); if (!w) return;
@@ -1094,7 +1105,9 @@
         var cupRect = cd.querySelector('.wc-cup').getBoundingClientRect();
         A.waterFlyFrom = { id: id, x: cupRect.left + cupRect.width / 2, y: cupRect.top + cupRect.height / 2 };
         updateCup(cd, n); ripple(cd);
-        A.give(id, 1, WATER_REASON, [], function () { S.save(); paint(); });
+        A.give(id, 1, WATER_REASON, [], function () {
+          S.save(); refreshFlower(cd, true, true); updateCup(cd, n);
+        });
       } else { S.save(); updateCup(cd, n); ripple(cd); }
     }
     $$('.water-grid [data-w]', root).forEach(function (cd) {
@@ -1124,7 +1137,8 @@
         S.save();
         var cd = b.closest('[data-w]');
         updateCup(cd, n); ripple(cd);
-        if (got) { paint(); U.toast('已退回一杯，同时撤销了那朵花'); }
+        refreshFlower(cd, false); updateCup(cd, n);
+        if (got) U.toast('已退回一杯，同时撤销了那朵花');
       };
       b.onkeydown = function (e) { e.stopPropagation(); };
     });
