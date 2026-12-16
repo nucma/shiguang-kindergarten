@@ -3221,3 +3221,140 @@ body > svg:not([aria-hidden]) { position:absolute!important;width:0!important;he
 /* 展开动画完成后放开裁切，让 .pselect-list 浮层不被详情容器截断；折叠/动画中仍保持 hidden */
 .att-row.detail-ready .att-detail,
 .att-row.detail-ready .att-detail-inner { overflow: visible !important; }
+
+/* =========================================================
+   晨检与体温 · UI 优化覆盖层（覆盖式，整块删除即可完全回滚）
+   作用范围：仅 #view 内含 .hlth 的晨检页；不动其它页、主题色 token、路由、数据。
+   ========================================================= */
+/* 页头：去纸白卡框，与日期条 / 红色按钮同中线 */
+#view:has(.hlth) .phead {
+  background: transparent; border: 0; box-shadow: none;
+  padding: 12px 0 18px; margin-bottom: 8px;
+  gap: 16px; align-items: center;
+}
+#view:has(.hlth) .phead .right { gap: 12px; }
+#view:has(.hlth) .phead .right > .small.muted {
+  font-size: 13px; color: var(--ink2); font-variant-numeric: tabular-nums;
+}
+#view:has(.hlth) .phead #pPrev,
+#view:has(.hlth) .phead #pNext {
+  width: 32px; min-width: 32px; height: 32px; min-height: 32px; padding: 0;
+  border: 0; background: transparent; color: var(--ink3);
+  border-radius: var(--radius-sm);
+  transition: background-color var(--dur-state) var(--ease-out), color var(--dur-state) var(--ease-out);
+}
+#view:has(.hlth) .phead #pPrev:hover,
+#view:has(.hlth) .phead #pNext:hover { background: var(--paper2); color: var(--ink); }
+#view:has(.hlth) .phead #pToday {
+  height: 32px; min-height: 32px; padding: 0 10px; border: 0; background: transparent;
+  color: var(--ink2); font-size: 12px; border-radius: var(--radius-sm);
+  transition: background-color var(--dur-state) var(--ease-out);
+}
+#view:has(.hlth) .phead #pToday:hover { background: var(--paper2); }
+#view:has(.hlth) .phead .btn.primary {
+  height: 36px; min-height: 36px; padding: 0 14px; font-size: 13px;
+  border: 0; border-radius: var(--radius-md); box-shadow: var(--elev-1);
+}
+
+/* 布局：记录卡独占整行 + 下方两卡等宽 */
+.hlth .stack { display: flex; flex-direction: column; gap: 16px; }
+.hlth .grid2 { grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }
+@media (max-width: 900px) { .hlth .grid2 { grid-template-columns: 1fr; } }
+@media (min-width: 901px) and (max-width: 1080px) { .hlth .grid2 { grid-template-columns: 1fr 1fr; } }
+
+/* 卡片：去描边，只留轻阴影；标题栏透明无分隔线 */
+.hlth .panel {
+  background: var(--paper); border: 0; border-radius: var(--radius-md);
+  box-shadow: var(--elev-1); overflow: hidden; min-width: 0;
+}
+.hlth .p-h {
+  min-height: 34px; padding: 12px 18px 6px;
+  background: transparent; border: 0; border-radius: 0;
+}
+.hlth .p-h h3 { font-size: 14px; line-height: 1.4; font-weight: 600; color: var(--ink); }
+.hlth .p-h .ic { font-size: 15px; color: var(--ink3); }
+.hlth .p-h .count {
+  margin-left: auto; font-size: 12px; line-height: 1.4;
+  color: var(--ink3); font-variant-numeric: tabular-nums;
+}
+.hlth .p-b { padding: 8px; }
+.hlth .rec-card .p-b { padding: 0 4px 16px; }
+
+/* 记录表：表头与数据逐列居中（孩子列头像+名字整体居中，操作列右对齐） */
+.hlth .rec-card .tbl { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.hlth .rec-card .tbl th {
+  height: 36px; padding: 10px 12px; text-align: center;
+  font-size: 12px; line-height: 1.4; font-weight: 600; color: var(--ink3);
+  background: var(--slot); letter-spacing: .02em;
+  border-bottom: .5px solid var(--line2);
+}
+.hlth .rec-card .tbl td {
+  padding: 12px; vertical-align: middle; text-align: center;
+  font-size: 14px; line-height: 1.4; border-bottom: .5px solid var(--line2);
+}
+.hlth .rec-card .tbl tbody tr:last-child td { border-bottom: 0; }
+.hlth .rec-card .tbl td:first-child { justify-content: center; font-weight: 600; color: var(--ink); }
+.hlth .rec-card .temp { font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ink); }
+.hlth .rec-card .temp.hot { color: var(--red-text); }
+.hlth .rec-card .tbl td.sym { color: var(--ink2); white-space: nowrap; }
+.hlth .rec-card .tbl td.disp { color: var(--ink3); white-space: nowrap; }
+.hlth .rec-card .tbl td.ops { text-align: right; white-space: nowrap; }
+.hlth .rec-card .icon-btn {
+  width: 28px; height: 28px; min-height: 0; padding: 0; display: inline-grid; place-items: center;
+  border: 0; background: var(--paper2); border-radius: var(--radius-sm); color: var(--ink3);
+  transition: background-color var(--dur-state) var(--ease-out), color var(--dur-state) var(--ease-out);
+}
+.hlth .rec-card .icon-btn + .icon-btn { margin-left: 4px; }
+.hlth .rec-card .icon-btn:hover { background: var(--red-soft); color: var(--red-text); }
+.hlth .rec-card .icon-btn .ic { font-size: 14px; }
+.hlth .rec-empty {
+  min-height: 48px; display: flex; align-items: center;
+  font-size: 12px; line-height: 1.5; color: var(--ink3);
+}
+
+/* 连续偏高空状态：白底 + 虚线；图标用主题红（不再用墨绿/浅绿） */
+.hlth .empty-h {
+  display: flex; align-items: flex-start; gap: 12px;
+  padding: 12px 14px; min-height: 64px;
+  background: var(--paper); border: 1px dashed var(--line);
+  border-radius: var(--radius-sm);
+}
+.hlth .empty-h .es-ic {
+  width: 32px; height: 32px; flex: none; border-radius: var(--radius-pill);
+  display: grid; place-items: center; background: var(--red-soft); color: var(--red-text);
+}
+.hlth .empty-h .es-ic .ic { font-size: 18px; }
+.hlth .empty-h .es-body { min-width: 0; }
+.hlth .empty-h .es-t { font-size: 13px; line-height: 1.4; font-weight: 600; color: var(--ink); }
+.hlth .empty-h .es-d { font-size: 12px; line-height: 1.5; color: var(--ink3); margin-top: 2px; }
+
+/* 怎么记：去分隔线，序号改主题红圆点 */
+.hlth .rule-card .p-b { padding: 8px 16px; }
+.hlth .rule-list { list-style: none; margin: 0; padding: 0; display: block; }
+.hlth .rule-list li {
+  display: flex; align-items: flex-start; gap: 8px; padding: 8px 0;
+  font-size: 12px; line-height: 1.5; color: var(--ink3); border-bottom: 0;
+}
+.hlth .rule-list .rn {
+  flex: none; width: 16px; height: 16px; border-radius: var(--radius-pill);
+  background: var(--red-soft); border: 0; color: var(--red-text);
+  font-size: 11px; line-height: 1; display: grid; place-items: center; margin-top: 1px;
+}
+.hlth .rule-list b { color: var(--ink); font-weight: 600; }
+
+/* 窄屏：触控目标 40px、表格按内容排布、处置列允许折行、收紧内边距 */
+@media (max-width: 720px) {
+  .hlth .rec-card .icon-btn { width: 40px; height: 40px; }
+  .hlth .rec-card .icon-btn + .icon-btn { margin-left: 2px; }
+  .hlth .rec-card .p-b { padding: 0 0 12px; }
+  .hlth .rec-card .tbl { table-layout: auto; }
+  .hlth .rec-card .tbl th, .hlth .rec-card .tbl td { padding: 10px 6px; }
+  .hlth .rec-card .tbl td.disp { white-space: normal; line-height: 1.35; }
+  #view:has(.hlth) .phead { padding: 14px 0 12px; gap: 8px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hlth .rec-card .icon-btn,
+  #view:has(.hlth) .phead #pPrev,
+  #view:has(.hlth) .phead #pNext,
+  #view:has(.hlth) .phead #pToday { transition: none; }
+}

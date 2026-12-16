@@ -41,39 +41,46 @@
     var alerts = C.tempAlerts();
     var recs = C.list('health', function (h) { return h.date === date; });
 
-    root.innerHTML = head('晨检与体温', '体温记数值 · 异常走保健室流程，不给花',
+    root.innerHTML = head('晨检与体温', '体温写实测数字。异常先照顾孩子，再走保健室流程，不扣花。',
       dayBar(date) + '<button class="btn primary" id="hAdd"><svg class="ic"><use href="#ic-plus"/></svg>记录晨检</button>') +
-      '<div class="grid2" style="grid-template-columns:1.1fr .9fr">' +
-      '<div class="panel"><div class="p-h"><span class="ic"><svg><use href="#ic-heart"/></svg></span><h3>' + U.cnDate(date) + ' 晨检记录</h3>' +
-      '<div class="right"><span class="small muted">' + recs.length + ' 条</span></div></div>' +
-      '<div class="p-b">' + (recs.length ? '<table class="tbl"><thead><tr><th>孩子</th><th>体温</th><th>症状</th><th>处置</th><th></th></tr></thead><tbody>' +
-      recs.map(function (r) {
-        var hot = (parseFloat(r.temp) || 0) >= 37.2;
-        return '<tr><td>' + kidSel(r.childId) + '</td>' +
-          '<td><b style="color:' + (hot ? 'var(--red-d)' : 'inherit') + '">' + esc(r.temp || '—') + '</b></td>' +
-          '<td class="small">' + esc((r.symptom || []).join('、') || '正常') + '</td>' +
-          '<td class="small muted">' + esc(r.disposition || '—') + '</td>' +
-          '<td style="text-align:right;white-space:nowrap"><button class="btn sm ghost" data-he="' + r.id + '"><svg class="ic"><use href="#ic-edit"/></svg></button> ' +
-          '<button class="btn sm ghost" data-hd="' + r.id + '"><svg class="ic"><use href="#ic-trash"/></svg></button></td></tr>';
-      }).join('') + '</tbody></table>' : '<div class="small muted">这一天还没有晨检记录</div>') + '</div></div>' +
+      '<div class="hlth"><div class="stack">' +
+      /* 记录卡：独占整行，表头与数据逐列居中 */
+      '<section class="panel rec-card"><div class="p-h"><span class="ic"><svg><use href="#ic-heart"/></svg></span><h3>' + U.cnDate(date) + ' 晨检记录</h3>' +
+      '<span class="count">' + recs.length + ' 条</span></div>' +
+      '<div class="p-b">' + (recs.length ?
+        '<table class="tbl"><colgroup><col style="width:26%"><col style="width:16%"><col style="width:18%"><col style="width:24%"><col style="width:16%"></colgroup>' +
+        '<thead><tr><th>孩子</th><th>体温</th><th>症状</th><th>处置</th><th></th></tr></thead><tbody>' +
+        recs.map(function (r) {
+          var hot = (parseFloat(r.temp) || 0) >= 37.2;
+          return '<tr><td>' + kidSel(r.childId) + '</td>' +
+            '<td><span class="temp' + (hot ? ' hot' : '') + '">' + esc(r.temp || '—') + '</span></td>' +
+            '<td class="sym">' + esc((r.symptom || []).join('、') || '正常') + '</td>' +
+            '<td class="disp">' + esc(r.disposition || '—') + '</td>' +
+            '<td class="ops"><button class="icon-btn" data-he="' + r.id + '" aria-label="修改晨检记录"><svg class="ic"><use href="#ic-edit"/></svg></button>' +
+            '<button class="icon-btn" data-hd="' + r.id + '" aria-label="删除晨检记录"><svg class="ic"><use href="#ic-trash"/></svg></button></td></tr>';
+        }).join('') + '</tbody></table>'
+        : '<div class="rec-empty">这一天还没有晨检记录</div>') + '</div></section>' +
 
-      '<div><div class="panel"><div class="p-h"><span class="ic"><svg><use href="#ic-warn"/></svg></span><h3>连续三天体温偏高</h3></div>' +
+      /* 下方两卡：连续偏高 + 怎么记，各 1fr */
+      '<div class="grid2">' +
+      '<section class="panel alert-card"><div class="p-h"><span class="ic"><svg><use href="#ic-warn"/></svg></span><h3>连续三天体温偏高</h3></div>' +
       '<div class="p-b">' + (alerts.length ? alerts.map(function (a) {
         return '<div class="row" style="padding:8px 0;border-bottom:1px solid var(--line2)">' + av(a.child, 'sm') +
           '<div style="flex:1"><div style="font-size:13px">' + esc(a.child.name) + '</div>' +
           '<div class="small muted">' + a.days.map(function (x) { return U.cnDate(x.date) + ' ' + x.temp + '°'; }).join(' · ') + '</div></div>' +
           '<button class="btn sm" data-hv="' + a.child.id + '">看记录</button></div>';
-      }).join('') : '<div class="empty-state">' +
+      }).join('') : '<div class="empty-h">' +
         '<span class="es-ic"><svg class="ic"><use href="#ic-shield"/></svg></span>' +
-        '<div class="es-t">暂无连续偏高</div>' +
-        '<div class="es-d">单天偏高不计入。同一孩子连续三个工作日体温 ≥ 37.2°，才会出现在这里。</div>' +
-        '</div>') + '</div></div>' +
-      '<div class="panel mt16"><div class="p-h"><span class="ic"><svg><use href="#ic-info"/></svg></span><h3>口径</h3></div>' +
+        '<div class="es-body"><div class="es-t">这几天没有连续偏高的孩子</div>' +
+        '<div class="es-d">偶尔一次 37.2° 不提醒。同一个孩子连着三个工作日都偏高，才需要盯一下。</div></div>' +
+        '</div>') + '</div></section>' +
+      '<section class="panel rule-card"><div class="p-h"><span class="ic"><svg><use href="#ic-info"/></svg></span><h3>怎么记</h3></div>' +
       '<div class="p-b"><ol class="rule-list">' +
-      '<li><span class="rn">1</span><div><b>一摸二看三问四查</b><br>体温记实测数值，不勾「正常」。</div></li>' +
-      '<li><span class="rn">2</span><div><b>为什么记数值</b><br>同一孩子连续三天 37.2，勾选看不出来，数值看得出来。</div></li>' +
-      '<li><span class="rn">3</span><div><b>异常要留时间</b><br>通知家长几点、家长接回几点。保教记录，<b>不进红花账本</b>。</div></li>' +
-      '</ol></div></div></div></div>';
+      '<li><span class="rn">1</span><div><b>摸、看、问、查：</b>体温写数字，别只勾「正常」。</div></li>' +
+      '<li><span class="rn">2</span><div><b>为什么写数字：</b>连着三天 37.2，数字比勾勾看得清楚。</div></li>' +
+      '<li><span class="rn">3</span><div><b>异常记时间：</b>几点通知、几点接走，写下来。这是保教记录，<b>不进红花账本</b>。</div></li>' +
+      '</ol></div></section>' +
+      '</div></div></div>';
 
     bindDay('health');
     $('#hAdd').onclick = function () { healthForm(date); };
