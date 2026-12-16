@@ -850,7 +850,7 @@ body.role-parent .main { padding: 20px 16px 40px; }
 .fsd.done .fsd-num { color: var(--red-d); animation: fsdCheerText .6s var(--spring, cubic-bezier(.34,1.4,.5,1)); }
 @keyframes fsdCheerText { 0% { transform: scale(.55); opacity: 0; } 60% { transform: scale(1.08); } 100% { transform: scale(1); opacity: 1; } }
 /* 跑道 */
-.fsd-lane { position: relative; z-index: 2; width: min(88vw, 1180px); margin-top: calc(var(--zoo-h) + 2.4vh); }
+.fsd-lane { position: relative; z-index: 2; width: min(80vw, 1180px); margin-top: calc(var(--zoo-h) + 2.4vh); }
 .fsd-track {
   --trk: clamp(24px, 3.2vh, 40px);
   position: relative; height: var(--trk); border-radius: 999px;

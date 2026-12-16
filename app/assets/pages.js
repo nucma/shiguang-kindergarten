@@ -794,7 +794,7 @@
       numEl.classList.toggle('flash', left <= 10 && left > 0);
       box.classList.toggle('warn', warn);
       var p = Math.max(0, Math.min(1, 1 - left / total));
-      var pos = 5 + p * 90;                       // 进度 → 跑道上的百分比位置（留出起终点余量）
+      var pos = 5 + p * 95;                       // 进度 → 跑道上的百分比位置：起点 5%，到 00:00 正好抵达终点旗
       runEl.style.left = pos + '%';
       barEl.style.width = pos + '%';
     }
