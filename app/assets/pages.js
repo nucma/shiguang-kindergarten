@@ -1089,6 +1089,8 @@
       // 同一天只发一次：否则 8 杯归零后可以反复刷一朵
       var already = todayWaterEntry(id);
       if (n === WATER_MAX && !already) {
+        var cupRect = cd.querySelector('.wc-cup').getBoundingClientRect();
+        A.waterFlyFrom = { x: cupRect.left + cupRect.width / 2, y: cupRect.top + cupRect.height / 2 };
         updateCup(cd, n); ripple(cd);
         A.give(id, 1, WATER_REASON, [], function () { S.save(); paint(); });
       } else { S.save(); updateCup(cd, n); ripple(cd); }

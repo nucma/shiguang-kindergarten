@@ -14,7 +14,7 @@
   };
 
   /* ---------- 1. 给花：屏幕正中央弹出品牌花朵 logo，绽放 + 光环 + 粒子 ---------- */
-  function bloom(target) {
+  function bloom(target, from) {
     if (REDUCED) return;
     var cx = window.innerWidth / 2, cy = window.innerHeight / 2; // 视觉正中
 
@@ -42,37 +42,38 @@
     // 中央 logo 花：只在花心镂空处垫白点（不是整朵花的白底）
     var flower = document.createElement('div');
     flower.style.cssText = 'position:relative;width:112px;height:112px;display:grid;place-items:center';
-    flower.innerHTML = '<img src="assets/bloom.svg" alt="" width="112" height="112" ' +
-      'style="display:block;filter:drop-shadow(0 8px 18px rgba(201,124,126,.45))">' +
-      '<i style="position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px;' +
-      'border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(150,60,65,.25)"></i>';
+    // 与胶囊旁标识同款：直接用 ic-bloom 图标，不再用带白心的品牌图
+    flower.innerHTML = '<svg class="ic" viewBox="0 0 100 100" aria-hidden="true" ' +
+      'style="width:112px;height:112px;filter:drop-shadow(0 8px 18px rgba(201,124,126,.35))">' +
+      '<use href="#ic-bloom"/></svg>';
     stage.appendChild(flower);
+    var sx = from ? (from.x - cx) : 0, sy = from ? (from.y - cy) : 0;   // 从刚点满的杯子出发
     anim(flower, [
-      { transform: 'scale(.2) rotate(-40deg)', opacity: 0 },
-      { transform: 'scale(1.18) rotate(8deg)', opacity: 1, offset: .55 },
-      { transform: 'scale(1) rotate(0)', opacity: 1, offset: .78 },
-      { transform: 'scale(1.1)', opacity: 1 }
-    ], { duration: 620, easing: 'cubic-bezier(.3,1.5,.5,1)', fill: 'forwards' });
+      { transform: 'translate(' + sx.toFixed(1) + 'px,' + sy.toFixed(1) + 'px) scale(.2) rotate(-30deg)', opacity: 0 },
+      { transform: 'translate(' + sx.toFixed(1) + 'px,' + sy.toFixed(1) + 'px) scale(1.08) rotate(4deg)', opacity: 1, offset: .55 },
+      { transform: 'translate(' + sx.toFixed(1) + 'px,' + sy.toFixed(1) + 'px) scale(1) rotate(0)', opacity: 1, offset: .78 },
+      { transform: 'translate(' + sx.toFixed(1) + 'px,' + sy.toFixed(1) + 'px) scale(1.06)', opacity: 1 }
+    ], { duration: 520, easing: 'cubic-bezier(.3,1.4,.5,1)', fill: 'forwards' });
     if (target && target.getBoundingClientRect) {
       // 喝水卡：大花绽放后平滑飞到胶囊旁的小花标识，再让标识弹一下
       var r = target.getBoundingClientRect();
       var tx = r.left + r.width / 2 - cx, ty = r.top + r.height / 2 - cy;
       anim(flower, [
-        { transform: 'translate(0,0) scale(1.1)', opacity: 1 },
+        { transform: 'translate(' + sx.toFixed(1) + 'px,' + sy.toFixed(1) + 'px) scale(1.06)', opacity: 1 },
         { transform: 'translate(' + tx.toFixed(1) + 'px,' + ty.toFixed(1) + 'px) scale(.34)', opacity: 1 }
-      ], { duration: 540, delay: 760, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'forwards' });
-      anim(flower, [{ opacity: 1 }, { opacity: 0 }], { duration: 180, delay: 1300, fill: 'forwards' });
+      ], { duration: 560, delay: 500, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'forwards' });
+      anim(flower, [{ opacity: 1 }, { opacity: 0 }], { duration: 160, delay: 1050, fill: 'forwards' });
       anim(target, [
         { transform: 'scale(1)' },
         { transform: 'scale(1.4)', offset: .4 },
         { transform: 'scale(1)' }
-      ], { duration: 420, delay: 1260, easing: SPRING });
+      ], { duration: 420, delay: 1020, easing: SPRING });
     } else {
       // 其它页面：停留后向上淡出，行为不变
       anim(flower, [
-        { transform: 'translateY(0) scale(1.1)', opacity: 1 },
-        { transform: 'translateY(-46px) scale(.9)', opacity: 0 }
-      ], { duration: 460, delay: 780, easing: 'ease-in', fill: 'forwards' });
+        { transform: 'translate(' + sx.toFixed(1) + 'px,' + sy.toFixed(1) + 'px) scale(1.06)', opacity: 1 },
+        { transform: 'translate(' + sx.toFixed(1) + 'px,' + (sy - 46).toFixed(1) + 'px) scale(.9)', opacity: 0 }
+      ], { duration: 460, delay: 500, easing: 'ease-in', fill: 'forwards' });
     }
 
     // 金色粒子（从中心迸发）
@@ -89,7 +90,7 @@
         ], { duration: 720, delay: 120, easing: 'cubic-bezier(.2,.7,.3,1)' });
       })(i);
     }
-    setTimeout(function () { if (stage.children.length) stage.innerHTML = ''; }, target ? 1560 : 1300);
+    setTimeout(function () { if (stage.children.length) stage.innerHTML = ''; }, target ? 1320 : 1100);
   }
   function clearBloom() {
     var stage = document.getElementById('__flower_stage');

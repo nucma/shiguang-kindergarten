@@ -215,7 +215,8 @@
     } else {
       // 普通给花：先重绘出标识，再让居中花朵飞向喝水卡胶囊旁的标识（其它页面仍居中绽放）
       after && after(res);
-      var flyTarget = null;
+      var flyTarget = null, flyFrom = App.waterFlyFrom || null;
+      App.waterFlyFrom = null;
       if ((delta || 1) > 0 && ids.length === 1) {
         var wcs = document.querySelectorAll('.water-card[data-w]');
         for (var wi = 0; wi < wcs.length; wi++) {
@@ -224,7 +225,7 @@
           }
         }
       }
-      if ((delta || 1) > 0 && window.DawnMotion && window.DawnMotion.bloom) window.DawnMotion.bloom(flyTarget);
+      if ((delta || 1) > 0 && window.DawnMotion && window.DawnMotion.bloom) window.DawnMotion.bloom(flyTarget, flyFrom);
       if (ids.length === 1) U.toast(first.name + ' +' + (delta || 1) + ' 朵小红花', 'ok');
       else U.toast(ids.length + ' 位小朋友各 +' + (delta || 1) + ' 朵', 'ok');
     }
