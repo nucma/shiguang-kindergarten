@@ -3281,15 +3281,16 @@ body > svg:not([aria-hidden]) { position:absolute!important;width:0!important;he
 .hlth .rec-card .p-b { padding: 0 4px 8px; }
 
 /* 记录列表双列：宽屏（≥1200）左右两列各约 600，窄屏一列居中 620，
-   第二列隐藏表头、按原顺序接成同一张表；只有 1 条时居中 620 */
+   第二列隐藏表头、按原顺序接成同一张表；只有 1 条时靠左 620（与卡片标题左对齐，不悬浮在中间） */
 .hlth .rec-card .rd-cols {
   display: grid; grid-template-columns: minmax(0, 620px); justify-content: center;
 }
+.hlth .rec-card .rd-cols.is-one { justify-content: start; }
 .hlth .rec-card .rd-cols > .tbl + .tbl { margin-top: -8px; }
 @media (min-width: 1200px) {
   .hlth .rec-card .rd-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 16px; }
   .hlth .rec-card .rd-cols > .tbl + .tbl { margin-top: 0; }
-  .hlth .rec-card .rd-cols.is-one { grid-template-columns: minmax(0, 620px); justify-content: center; }
+  .hlth .rec-card .rd-cols.is-one { grid-template-columns: minmax(0, 620px); justify-content: start; }
 }
 @media (max-width: 1199px) {
   .hlth .rec-card .rd-cols > .tbl + .tbl thead { display: none; }
@@ -3323,6 +3324,9 @@ body > svg:not([aria-hidden]) { position:absolute!important;width:0!important;he
   border-right: 1px dashed var(--line);
   border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
 }
+/* 每行都是独立虚线框：覆盖全站 .panel .tbl tbody tr:last-child td{border-bottom:0}，
+   否则每张表最后一行（双列时两列都只有一行）底边虚线会消失 */
+.hlth .rec-card .tbl tbody tr:last-child td { border-bottom: 1px dashed var(--line); }
 .hlth .rec-card .kidc { display: inline-flex; align-items: center; gap: 7px; vertical-align: middle; }
 .hlth .rec-card .temp { font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ink); }
 .hlth .rec-card .temp.hot { color: var(--red-text); }
