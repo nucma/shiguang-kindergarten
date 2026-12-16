@@ -31,12 +31,31 @@
       var s = r && r.status;
       return s === 'ok' || s === 'late' || s === 'leave' ? s : 'none';
     }
+    function sub2Of(r, st) {
+      return st === 'none' ? '待签到 · 晨检待填'
+        : (r.method === 'face' ? '摄像头签到' : '手动签到') + (r.at ? ' · ' + r.at : '');
+    }
+    function setChipText(chip, text) {
+      var ns = chip.childNodes;
+      for (var i = 0; i < ns.length; i++) {
+        if (ns[i].nodeType === 3) { ns[i].nodeValue = text; return; }
+      }
+      chip.appendChild(document.createTextNode(text));
+    }
     function tempBad(v) {
       if (!v) return false;
       var n = Number(v);
       return !isFinite(n) || n < 35 || n > 42;
     }
 
+    function subOf(c) {
+      var inClass = c.ok + c.late;
+      return U.cnDate(date) + ' ' + U.weekday(date) + ' · 在园 ' + inClass + ' 人 · 迟到 ' + c.late +
+        ' · 请假 ' + c.leave + ' · 未到 ' + c.none;
+    }
+    function toolbarOf(n) {
+      return '未到自动置顶 · 展开行可填晨检 · 摄像头签到 ' + n + ' 人';
+    }
     var counts = { none: 0, ok: 0, late: 0, leave: 0 };
     var faceN = 0;
     kids.forEach(function (c) {
@@ -45,8 +64,7 @@
       if (r && r.method === 'face') faceN++;
     });
     var inClass = counts.ok + counts.late;
-    var sub = U.cnDate(date) + ' ' + U.weekday(date) + ' · 在园 ' + inClass + ' 人 · 迟到 ' + counts.late +
-      ' · 请假 ' + counts.leave + ' · 未到 ' + counts.none;
+    var sub = subOf(counts);
 
     var h = head('每日签到', sub,
       '<button class="btn ghost icon" id="dPrev" aria-label="前一天"><svg class="ic"><use href="#ic-sort"/></svg></button>' +
@@ -71,8 +89,7 @@
       var r = recs[c.id];
       var st = statusOf(r);
       var name = esc(c.name);
-      var sub2 = st === 'none' ? '待签到 · 晨检待填'
-        : (r.method === 'face' ? '摄像头签到' : '手动签到') + (r.at ? ' · ' + r.at : '');
+      var sub2 = sub2Of(r, st);
       var alerts = [];
       if (r) {
         if (tempBad(r.temp)) alerts.push('体温 ' + r.temp + '℃');
@@ -125,7 +142,7 @@
       '<div class="att-stat s-leave"><b>' + counts.leave + '</b><span>请假</span></div>' +
       '</div>' +
       '<div class="att-toolbar"><h2>点名名册</h2>' +
-      '<span>未到自动置顶 · 展开行可填晨检 · 摄像头签到 ' + faceN + ' 人</span></div>' +
+      '<span>' + toolbarOf(faceN) + '</span></div>' +
       '<div class="att-roster">' + sorted.map(rowHTML).join('') + '</div>' +
       '<details class="att-rules"><summary>签到与奖励规则</summary><div class="att-rules-body">' +
       '<b>规则</b>：' + acfg.earlyBefore + ' 前到园 +' + acfg.earlyPoints +
@@ -186,6 +203,73 @@
       chip.hidden = !alerts.length;
       row.querySelector('.att-flag').hidden = !tempBad(v.temp);
     }
+    // 状态按钮点击后的局部更新：只改变化的部分，不重建行、不动展开态
+    function applyStatus(row, r) {
+      var st = statusOf(r);
+      var chip = row.querySelector('.att-status');
+      chip.className = 'att-status s-' + st;
+      setChipText(chip, STLABEL[st]);
+      $$('[data-st]', row).forEach(function (b) {
+        b.classList.toggle('on', b.dataset.st === st);
+      });
+      row.querySelector('.att-stamp').textContent = (r && r.at) ? r.at : '—';
+      row.querySelector('.att-name small').textContent = sub2Of(r, st);
+      var wrap = row.querySelector('.att-avatar');
+      var face = wrap.querySelector('.att-face');
+      if (r && r.method === 'face') {
+        if (!face) {
+          face = document.createElement('span');
+          face.className = 'att-face';
+          face.title = '摄像头签到';
+          face.innerHTML = '<svg class="ic"><use href="#ic-scan"/></svg>';
+          wrap.appendChild(face);
+        }
+      } else if (face) {
+        face.parentNode.removeChild(face);
+      }
+      // 与 paint() 重建后的表单值保持一致，refreshRow 才能反映新的晨检数据
+      row.querySelector('[data-f="temp"]').value = (r && r.temp) || '';
+      $$('.pselect', row).forEach(function (box) {
+        var field = box.dataset.field;
+        var val = (r && r[field]) || 'ok';
+        var opt = box.querySelector('[role="option"][data-value="' + val + '"]') ||
+          box.querySelector('[role="option"][data-value="ok"]');
+        if (opt) chooseOption(box, opt);
+      });
+      refreshRow(row);
+    }
+    function recalcStats() {
+      counts = { none: 0, ok: 0, late: 0, leave: 0 };
+      faceN = 0;
+      kids.forEach(function (c) {
+        var r = recs[c.id];
+        counts[statusOf(r)]++;
+        if (r && r.method === 'face') faceN++;
+      });
+      inClass = counts.ok + counts.late;
+      sub = subOf(counts);
+      root.querySelector('.att-stat.s-none b').textContent = counts.none;
+      root.querySelector('.att-stat.s-ok b').textContent = inClass;
+      root.querySelector('.att-stat.s-late b').textContent = counts.late;
+      root.querySelector('.att-stat.s-leave b').textContent = counts.leave;
+      root.querySelector('.phead .sub').textContent = sub;
+      root.querySelector('.att-toolbar span').textContent = toolbarOf(faceN);
+    }
+    function reorderRoster() {
+      var roster = root.querySelector('.att-roster');
+      var byCid = {};
+      $$('.att-row', roster).forEach(function (row) { byCid[row.dataset.cid] = row; });
+      var want = kids.slice().sort(function (a, b) {
+        return ORDER[statusOf(recs[a.id])] - ORDER[statusOf(recs[b.id])] || a.name.localeCompare(b.name, 'zh');
+      });
+      var anchor = null;
+      for (var i = want.length - 1; i >= 0; i--) {
+        var row = byCid[want[i].id];
+        if (!row) continue;
+        roster.insertBefore(row, anchor);
+        anchor = row;
+      }
+    }
     function closeSelects(scope) {
       $$('.pselect.open', scope).forEach(function (box) {
         box.classList.remove('open');
@@ -229,7 +313,10 @@
               temp: (S.attOne(cid, date) || {}).temp || '', throat: 'ok', hand: 'ok'
             });
           }
-          paint();
+          recs[cid] = S.attOne(cid, date);
+          applyStatus(row, recs[cid]);
+          recalcStats();
+          reorderRoster();
         };
       });
       A.press(row.querySelector('.att-main'), null, function () { A.openKid(cid, paint); });
