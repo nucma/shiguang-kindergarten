@@ -2040,8 +2040,10 @@ body > svg:not([aria-hidden]) { position:absolute!important;width:0!important;he
 /* ⑤ 工具条：按钮组给个浅槽底 */
 .p-b > .row { padding: 8px 10px; background: var(--slot); border: .5px solid var(--stroke); border-radius: var(--radius-sm); }
 
-/* ⑥ 入场动效：仅容器 mount，尊重减弱动效 */
-.phead, .panel { animation: paper-in 240ms var(--ease-out) both; }
+/* ⑥ 入场动效：仅容器 mount，尊重减弱动效
+   注意用 backwards 而不是 both：both 会让动画结束后仍保留 transform 的矩阵终态，
+   使 .phead/.panel 变成 fixed 包含块并自成一个层叠上下文，把页头里的下拉列表压在卡片下面 */
+.phead, .panel { animation: paper-in 240ms var(--ease-out) backwards; }
 @keyframes paper-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .phead, .panel { animation: none; } }
 
@@ -3407,7 +3409,7 @@ body > svg:not([aria-hidden]) { position:absolute!important;width:0!important;he
 }
 .csel.open .csel-chev { transform: rotate(180deg); }
 .csel-list {
-  display: none; position: fixed; z-index: 30;
+  display: none; position: fixed; z-index: 120;
   margin: 0; padding: 4px; list-style: none;
   max-height: 224px; overflow-y: auto; -webkit-overflow-scrolling: touch;
   background: var(--paper); border: .5px solid var(--stroke);

@@ -30,15 +30,18 @@
 
   /* ---------------- 模态 ---------------- */
   var modalStack = [];
-  function closeModal() {
-    var m = modalStack.pop();
-    if (m) {
-      var box = $('.modal', m);
-      if (box && !box.classList.contains('closing')) {
-        box.classList.add('closing');                 // 退场与入场同路径（契约 §4.4）
-        setTimeout(function () { m.remove(); }, 200);
-      } else if (!box) { m.remove(); }
-    }
+  /* closeModal(mask)：只关指定的那个弹窗（开二级弹窗时不能被外层误关）；
+     不传参时关最上面一个（兼容既有 UI.close() 调用）。 */
+  function closeModal(which) {
+    var i = which ? modalStack.indexOf(which) : modalStack.length - 1;
+    if (i < 0) return;
+    var m = modalStack.splice(i, 1)[0];
+    m._closed = true;
+    var box = $('.modal', m);
+    if (box && !box.classList.contains('closing')) {
+      box.classList.add('closing');                   // 退场与入场同路径（契约 §4.4）
+      setTimeout(function () { m.remove(); }, 200);
+    } else if (!box) { m.remove(); }
     if (!modalStack.length) document.body.style.overflow = '';
   }
   function openModal(o) {
@@ -54,12 +57,13 @@
     (o.buttons || []).forEach(function (b) {
       var btn = h('<button class="btn ' + (b.cls || '') + '">' + esc(b.label) + '</button>');
       btn.onclick = function () {
-        if (!b.onClick || b.onClick(mask) !== false) { if (b.keep !== true) closeModal(); }
+        if (mask._closed) return;                      // 关闭中不再响应，防连点重复提交
+        if (!b.onClick || b.onClick(mask) !== false) { if (b.keep !== true) closeModal(mask); }
       };
       foot.appendChild(btn);
     });
-    mask.addEventListener('mousedown', function (e) { if (e.target === mask) closeModal(); });
-    $('[data-x]', mask).onclick = closeModal;
+    mask.addEventListener('mousedown', function (e) { if (e.target === mask) closeModal(mask); });
+    $('[data-x]', mask).onclick = function () { closeModal(mask); };
     $('#modalRoot').appendChild(mask);
     enhanceSelects(mask);
     modalStack.push(mask);
@@ -222,7 +226,9 @@
           cv.font = (cs.fontWeight || '400') + ' ' + (cs.fontSize || '14px') + ' ' + (cs.fontFamily || 'sans-serif');
           var maxW = 0;
           opts.forEach(function (o) { maxW = Math.max(maxW, cv.measureText(o.l).width); });
-          w = Math.max(w, Math.ceil(maxW) + 24 + 14 + 8 + 2);
+          /* 触发器要 文字+24(padding)+8(gap)+14(chev)+1(边)，列表要 文字+20(li padding)+8(gap)+14(勾)+8(ul padding)+1(边)，
+             取大者（列表）再留 7px 余量（canvas 量字比实际排版略窄），避免最长选项被省略号吃掉 */
+          w = Math.max(w, Math.ceil(maxW) + 58);
           if (window.innerWidth) w = Math.min(w, window.innerWidth - 24);
         }
       } catch (e) {}
@@ -343,7 +349,7 @@
             if (bad) { toast('「' + bad + '」不能为空', 'bad'); return; }
             var r = o.onSubmit(out);
             if (r === false) return;
-            closeModal();
+            closeModal(mask);
           }
         }
       ],

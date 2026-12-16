@@ -135,9 +135,10 @@
         {
           label: '确认兑换', cls: 'primary', onClick: function () {
             var r = S.redeem(cid, gid);
-            if (!r.ok) { U.toast(r.msg, 'bad'); return; }
-            coupon(c, g, r.rec);
+            if (!r.ok) { U.toast(r.msg, 'bad'); return false; }
+            U.toast('兑换成功，扣 ' + cost + ' 朵小红花' + (r.rec.instant ? '，当场兑现' : '，已记入待兑现'), 'ok');
             after && after();
+            coupon(c, g, r.rec);
           }
         }
       ]
