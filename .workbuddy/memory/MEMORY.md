@@ -27,6 +27,7 @@
 - 三端：教师端 PIN 登录（默认 1234，sessionStorage）；教室端 6 位授权码（FNV 哈希 seed+日期，绑定 180 天）；家长端孩子专属 6 位口令，全程只读。
 
 ## 踩过的坑
+- 行尾符不一致：仓库里 `app/assets/app.js`、`pages.js` 是 **CRLF**，`style.css`、`pages2.js` 等是 **LF**。Python 改写前先数 CRLF/LF，按原样写回，否则整文件 diff。
 - 内联 SVG 默认 300×150 会爆版，`.ic > svg` 必须约束宽高 100%。
 - 第三方 iframe（预览面板）里 localStorage 被禁用会抛 SecurityError 刷屏：加 LS 安全层，连续 3 次才判禁用并降级内存存储，boot 时 recheck 回写；包装层内部必须用 `window.localStorage`，否则全局替换会无限递归。
 - `?mode=` 参数在静态预览服务会被当路径 404，三端路由改 hash（`#/classroom`、`#/parent`），旧参数兼容。
@@ -34,7 +35,8 @@
 - 喝水满 8 杯发花后可反复刷：加 `todayWaterEntry`，退回时自动 void 那笔。
 - 照片 base64 内联主库会双倍占配额并写满：照片独立媒体库，压缩（签到 160/q0.55、头像 160/q0.72、背景 900/q0.62），保留 3 天，用量 >92% 自动清签到照片。
 - 存储禁用时整页跳转会丢数据，三端切换改为同页 `start(role)` SPA 化。
-- 沙箱网络仅 jsdelivr/npmjs 可达；ImageGen 耗积分，用户只接受免费能力，未使用 AI 生图。
+- 沙箱网络仅 jsdelivr/npmjs 可达。ImageGen/VideoGen 耗积分（图 5–10 分/张、视频 50–100 分/5s），**生成前必须先告知用户并等确认**；2026-12-16 倒计时生肖经用户授权用 ImageGen 生成 12 只（用户提供的十二生肖奔跑图作参考），共约 45–60 分。
+- 全屏倒计时 = 跑道 + 十二生肖贴图（`app/assets/zodiac/*.png`，透明底统一朝右，高 300px）+ 选择条（localStorage `sg_zodiac_anim`）；贴图是静态的，跑动靠整体弹跳动画；两帧翻页（`sprite-*-B*.png`）用户觉得头抖已弃用，方案留在 `.workbuddy/tmp/xiaohonghua/zodiac-ai/`。
 
 ## 用户偏好与验收
 - 用户为幼儿园教师：要卡通但不幼稚、配色优雅、去 AI 感；小元素用矢量 SVG，不用 emoji。

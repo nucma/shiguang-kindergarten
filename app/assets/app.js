@@ -39,8 +39,8 @@
   window.App = App;
 
   /* ---- 应用元信息 + 轻量运行日志（本地 localStorage） ---- */
-  App.VERSION = '1.1.0';
-  App.BUILD_DATE = '2026-12-15';
+  App.VERSION = '1.2.0';
+  App.BUILD_DATE = '2026-12-16';
   App.AUTHOR = '拾光工作室';
   var LOG_KEY = 'sg_runlog', LOG_MAX = 200;
   App.logs = function () {
