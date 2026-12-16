@@ -14,6 +14,10 @@
   }
 
   /* ---------------- 提示 ---------------- */
+  /* 表单下拉：自定义组件（替代原生 select 的系统蓝菜单），标记逐字沿用站内 .pselect 的语义 */
+  var CSEL_CHEV = '<svg class="csel-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+  var CSEL_TICK = '<svg class="csel-tick" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+
   function toast(msg, kind) {
     var t = h('<div class="toast ' + (kind || '') + '">' + esc(msg) + '</div>');
     $('#toasts').appendChild(t);
@@ -60,7 +64,10 @@
     modalStack.push(mask);
     document.body.style.overflow = 'hidden';
     if (o.onMount) o.onMount(mask);
-    setTimeout(function () { var f = $('input,select,textarea', mask); if (f && !o.noFocus) f.focus(); }, 30);
+    setTimeout(function () {
+      var f = $('input:not([type="hidden"]),select,textarea,.csel-trigger', mask);
+      if (f && !o.noFocus) f.focus();
+    }, 30);
     return mask;
   }
   function confirmBox(title, msg, onYes, yesLabel) {
@@ -74,6 +81,113 @@
     });
   }
 
+  /* ---------------- 表单下拉（.csel）交互 ----------------
+     触发器 placeholder + 按钮，选中值存 hidden input（沿用 #f_<k>.value 读取）；
+     列表 position:fixed 贴触发器定位、空间不足时向上翻，避免被 .mb 滚动容器裁切。 */
+  function bindCSel(mask) {
+    $$('.csel', mask).forEach(function (box) {
+      var trigger = $('.csel-trigger', box), list = $('.csel-list', box), input = $('input[type="hidden"]', box);
+      var opts = $$('[role="option"]', list);
+      if (!trigger || !list || !input) return;
+      var label = $('.csel-label', box);
+
+      function isOpen() { return box.classList.contains('open'); }
+      function selOpt() { return $('[aria-selected="true"]', list); }
+
+      function place() {
+        var r = trigger.getBoundingClientRect();
+        var vw = window.innerWidth || document.documentElement.clientWidth;
+        var vh = window.innerHeight || document.documentElement.clientHeight;
+        var gap = 4, margin = 8, want = 224;
+        var below = vh - r.bottom - gap - margin;
+        var above = r.top - gap - margin;
+        var up = below < Math.min(want, 160) && above > below;
+        var h = Math.max(96, Math.min(want, up ? above : below));
+        var w = Math.max(120, Math.round(r.width));
+        /* 先归零并压掉入场动画，量出 fixed 包含块在视口中的原点
+           （.modal 的入场动画 fill 会使其成为 fixed 包含块，不能直接写视口坐标） */
+        list.style.animation = 'none';
+        list.style.position = 'fixed';
+        list.style.width = w + 'px';
+        list.style.maxHeight = Math.round(h) + 'px';
+        list.style.left = '0px'; list.style.top = '0px'; list.style.bottom = 'auto';
+        var base = list.getBoundingClientRect();
+        var realH = Math.min(base.height, h);
+        var left = Math.round(Math.max(margin, Math.min(r.left, vw - w - margin)));
+        var top = up ? Math.round(Math.max(margin, r.top - gap - realH)) : Math.round(r.bottom + gap);
+        list.style.left = (left - base.left) + 'px';
+        list.style.top = (top - base.top) + 'px';
+        list.style.animation = '';
+      }
+
+      function open() {
+        if (isOpen()) return;
+        box.classList.add('open');
+        list.hidden = false;
+        trigger.setAttribute('aria-expanded', 'true');
+        place();
+        var s = selOpt() || opts[0];
+        if (s) {
+          list.scrollTop = Math.max(0, s.offsetTop - Math.max(0, (list.clientHeight - s.offsetHeight) / 2));
+          try { s.focus({ preventScroll: true }); } catch (e) { s.focus(); }
+        }
+        var mb = box.closest ? box.closest('.mb') : null;
+        if (mb) { box._mb = mb; box._onScroll = function () { close(false); }; mb.addEventListener('scroll', box._onScroll); }
+        box._onResize = function () { close(false); };
+        window.addEventListener('resize', box._onResize);
+        box._onOut = function (e) { if (!box.contains(e.target)) close(false); };
+        document.addEventListener('mousedown', box._onOut, true);
+      }
+
+      function close(refocus) {
+        if (!isOpen()) return;
+        box.classList.remove('open');
+        list.hidden = true;
+        trigger.setAttribute('aria-expanded', 'false');
+        if (box._mb && box._onScroll) { box._mb.removeEventListener('scroll', box._onScroll); box._onScroll = null; }
+        if (box._onResize) { window.removeEventListener('resize', box._onResize); box._onResize = null; }
+        if (box._onOut) { document.removeEventListener('mousedown', box._onOut, true); box._onOut = null; }
+        if (refocus) trigger.focus();
+      }
+
+      function choose(li) {
+        if (!li) return;
+        opts.forEach(function (o) {
+          var on = o === li;
+          o.setAttribute('aria-selected', String(on));
+          o.classList.toggle('is-sel', on);
+        });
+        input.value = li.dataset.v;
+        var t = li.querySelector('span');
+        if (label && t) label.textContent = t.textContent;
+        close(true);
+      }
+
+      trigger.addEventListener('click', function () { if (isOpen()) close(true); else open(); });
+      trigger.addEventListener('keydown', function (e) {
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+          e.preventDefault();
+          if (!isOpen()) open();
+        } else if (e.key === 'Escape' && isOpen()) { e.preventDefault(); close(true); }
+      });
+
+      list.addEventListener('click', function (e) {
+        var li = e.target.closest ? e.target.closest('[role="option"]') : null;
+        if (li) choose(li);
+      });
+      list.addEventListener('keydown', function (e) {
+        var i = opts.indexOf(document.activeElement);
+        if (e.key === 'ArrowDown') { e.preventDefault(); opts[Math.min(opts.length - 1, i < 0 ? 0 : i + 1)].focus(); }
+        else if (e.key === 'ArrowUp') { e.preventDefault(); opts[i < 0 ? opts.length - 1 : Math.max(0, i - 1)].focus(); }
+        else if (e.key === 'Home') { e.preventDefault(); opts[0].focus(); }
+        else if (e.key === 'End') { e.preventDefault(); opts[opts.length - 1].focus(); }
+        else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); choose(document.activeElement); }
+        else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(true); }
+        else if (e.key === 'Tab') { close(false); }
+      });
+    });
+  }
+
   /* ---------------- 表单弹窗 ---------------- */
   function openForm(o) {
     var vals = o.values || {};
@@ -82,12 +196,24 @@
       var v = vals[f.k] != null ? vals[f.k] : (f.def != null ? f.def : '');
       var id = 'f_' + f.k;
       body += '<div class="field"' + (f.full ? ' style="grid-column:1/-1"' : '') + '>';
-      body += '<label for="' + id + '">' + esc(f.label) + (f.req ? ' <span style="color:var(--red-d)">*</span>' : '') + '</label>';
+      body += '<label for="' + id + (f.type === 'select' ? '_trg' : '') + '">' + esc(f.label) + (f.req ? ' <span style="color:var(--red-d)">*</span>' : '') + '</label>';
       if (f.type === 'select') {
-        body += '<select class="sel" id="' + id + '">' + (f.options || []).map(function (op) {
+        var sopts = (f.options || []).map(function (op) {
           var val = op.v != null ? op.v : op, lb = op.l != null ? op.l : op;
-          return '<option value="' + esc(val) + '"' + (String(val) === String(v) ? ' selected' : '') + '>' + esc(lb) + '</option>';
-        }).join('') + '</select>';
+          return { v: String(val), l: String(lb === '' ? '未选择' : lb) };
+        });
+        var cur = null;
+        sopts.forEach(function (o) { if (o.v === String(v)) cur = o; });
+        if (!cur) cur = sopts[0] || { v: '', l: '未选择' };
+        body += '<div class="csel" data-k="' + esc(f.k) + '">' +
+          '<button type="button" class="csel-trigger" id="' + id + '_trg" aria-haspopup="listbox" aria-expanded="false" aria-controls="' + id + '_list">' +
+          '<span class="csel-label">' + esc(cur.l) + '</span>' + CSEL_CHEV + '</button>' +
+          '<input type="hidden" id="' + id + '" value="' + esc(cur.v) + '">' +
+          '<ul class="csel-list" id="' + id + '_list" role="listbox" aria-label="' + esc(f.label) + '" tabindex="-1" hidden>' +
+          sopts.map(function (o, i) {
+            return '<li role="option" id="' + id + '_o' + i + '" tabindex="-1" data-v="' + esc(o.v) + '" aria-selected="' + (o.v === cur.v) + '"' +
+              (o.v === cur.v ? ' class="is-sel"' : '') + '><span>' + esc(o.l) + '</span>' + CSEL_TICK + '</li>';
+          }).join('') + '</ul></div>';
       } else if (f.type === 'textarea') {
         body += '<textarea class="ta" id="' + id + '" placeholder="' + esc(f.ph || '') + '">' + esc(v) + '</textarea>';
       } else if (f.type === 'switch') {
@@ -155,6 +281,7 @@
         }
       ],
       onMount: function (mask) {
+        bindCSel(mask);
         $$('.row[data-color], .row[id^=f_] .cbtn', mask).forEach(function () { });
         $$('[id^=f_]', mask).forEach(function (el) {
           if (el.id === 'f_') return;
