@@ -37,13 +37,14 @@
     var dx = cx - (r.left + r.width / 2), dy = cy - (r.top + r.height / 2);
     var S = 7;   // 16px 徽章放大 7 倍 ≈ 屏幕中心的 112px 大花
     var T = function (v) { return 'translate(' + dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px) scale(' + v + ')'; };
+    // 0-0.6s：屏幕中心弹出、回弹并明确停住；0.6-1.45s：用原来的快起慢收飞向徽章
     anim(wrap, [
-      { transform: T(1.3) + ' rotate(-28deg)', opacity: 0, offset: 0 },
-      { transform: T(8.4) + ' rotate(5deg)', opacity: 1, offset: .18 },
-      { transform: T(6.6) + ' rotate(0deg)', opacity: 1, offset: .30 },
-      { transform: T(S) + ' rotate(0deg)', opacity: 1, offset: .40 },
+      { transform: T(1.3) + ' rotate(-28deg)', opacity: 0, offset: 0, easing: 'cubic-bezier(.2,.9,.25,1)' },
+      { transform: T(8.4) + ' rotate(5deg)', opacity: 1, offset: .10, easing: 'ease-out' },
+      { transform: T(6.6) + ' rotate(0deg)', opacity: 1, offset: .18, easing: 'linear' },
+      { transform: T(S) + ' rotate(0deg)', opacity: 1, offset: .40, easing: 'cubic-bezier(.22,1,.36,1)' },
       { transform: 'translate(0,0) scale(1)', opacity: 1, offset: 1 }
-    ], { duration: 1450, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'forwards' });   // 恢复之前快起慢收的飞行手感
+    ], { duration: 1450, easing: 'linear', fill: 'forwards' });
     anim(wrap, [{ opacity: 1 }, { opacity: 0 }], { duration: 150, delay: 1450, fill: 'forwards' });
     setTimeout(function () {
       // 落地这一帧直接对齐徽章当前真实位置，修正与交叉淡入同时发生，看不到位移
