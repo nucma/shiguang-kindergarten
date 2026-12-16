@@ -17,67 +17,117 @@
 
     function paint() { A.go('attend'); }
 
-    var okN = kids.filter(function (c) { return recs[c.id] && recs[c.id].status !== 'leave'; }).length;
-    var lateN = kids.filter(function (c) { return recs[c.id] && recs[c.id].status === 'late'; }).length;
-    var leaveN = kids.filter(function (c) { return recs[c.id] && recs[c.id].status === 'leave'; }).length;
-    var faceN = kids.filter(function (c) { return recs[c.id] && recs[c.id].method === 'face'; }).length;
+    var THROAT = [['ok', '正常'], ['red', '咽红'], ['red2', '咽红已告知'], ['other', '其他']];
+    var HAND = [['ok', '正常'], ['rash', '有疹'], ['cut', '有破损']];
+    var STLABEL = { none: '未到', ok: '到园', late: '迟到', leave: '请假' };
+    var ORDER = { none: 0, late: 1, leave: 2, ok: 3 };
+    var CHEVRON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
 
-    var h = head('每日签到', U.cnDate(date) + ' ' + U.weekday(date) + ' · 在园 ' + okN + ' 人 · 迟到 ' + lateN + ' · 请假 ' + leaveN,
-      '<button class="btn ghost icon" id="dPrev"><svg class="ic"><use href="#ic-sort"/></svg></button>' +
+    function labelOf(list, v) {
+      for (var i = 0; i < list.length; i++) if (list[i][0] === v) return list[i][1];
+      return list[0][1];
+    }
+    function statusOf(r) {
+      var s = r && r.status;
+      return s === 'ok' || s === 'late' || s === 'leave' ? s : 'none';
+    }
+    function tempBad(v) {
+      if (!v) return false;
+      var n = Number(v);
+      return !isFinite(n) || n < 35 || n > 42;
+    }
+
+    var counts = { none: 0, ok: 0, late: 0, leave: 0 };
+    var faceN = 0;
+    kids.forEach(function (c) {
+      var r = recs[c.id];
+      counts[statusOf(r)]++;
+      if (r && r.method === 'face') faceN++;
+    });
+    var inClass = counts.ok + counts.late;
+    var sub = U.cnDate(date) + ' ' + U.weekday(date) + ' · 在园 ' + inClass + ' 人 · 迟到 ' + counts.late +
+      ' · 请假 ' + counts.leave + ' · 未到 ' + counts.none;
+
+    var h = head('每日签到', sub,
+      '<button class="btn ghost icon" id="dPrev" aria-label="前一天"><svg class="ic"><use href="#ic-sort"/></svg></button>' +
       '<button class="btn ghost sm" id="dToday">今天</button>' +
-      '<button class="btn ghost icon" id="dNext"><svg class="ic" style="transform:rotate(180deg)"><use href="#ic-sort"/></svg></button>' +
+      '<button class="btn ghost icon" id="dNext" aria-label="后一天"><svg class="ic" style="transform:rotate(180deg)"><use href="#ic-sort"/></svg></button>' +
       gseg(A.grade) +
       '<button class="btn gold" id="dSettle"><svg class="ic"><use href="#ic-flower"/></svg>结算今日奖励</button>' +
       '<button class="btn primary" id="dCam"><svg class="ic"><use href="#ic-camera"/></svg>摄像头签到</button>');
 
-    var cards = kids.map(function (c) {
-      var r = recs[c.id];
-      var st = r ? r.status : 'none';
-      var cls = st === 'leave' ? 'leave' : (st === 'late' ? 'late' : (st === 'ok' ? 'ok' : ''));
-      return '<div class="att-card ' + cls + '" data-cid="' + c.id + '">' +
-        (r && r.method === 'face' ? '<span class="m"><svg class="ic"><use href="#ic-scan"/></svg></span>' : '') +
-        (r && S.img(r.photo) ? '<span class="av" style="background:' + c.color + '"><img src="' + S.img(r.photo) + '" alt=""></span>'
-          : av(c)) +
-        '<div class="n">' + esc(c.name) + '</div>' +
-        '<div class="t">' + (st === 'ok' ? '到园 ' + (r.at || '') : st === 'late' ? '迟到 ' + (r.at || '')
-          : st === 'leave' ? '请假' : '未签到') + '</div>' +
-        '<div class="row tight" style="justify-content:center;margin-top:8px">' +
-        '<button class="btn sm" data-st="ok">到</button>' +
-        '<button class="btn sm ghost" data-st="late">迟</button>' +
-        '<button class="btn sm ghost" data-st="leave">假</button>' +
-        '</div></div>';
-    }).join('');
+    function pselectHTML(field, value, options, ariaLabel) {
+      return '<div class="pselect" data-field="' + field + '" data-value="' + esc(value) + '">' +
+        '<button type="button" class="pselect-trigger" aria-haspopup="listbox" aria-expanded="false">' +
+        '<span class="pselect-label">' + esc(labelOf(options, value)) + '</span>' + CHEVRON + '</button>' +
+        '<ul class="pselect-list" role="listbox" aria-label="' + esc(ariaLabel) + '">' +
+        options.map(function (o) {
+          return '<li role="presentation"><button type="button" role="option" data-value="' + o[0] + '" aria-selected="' +
+            (o[0] === value) + '">' + esc(o[1]) + '</button></li>';
+        }).join('') + '</ul></div>';
+    }
 
-    var rows = kids.map(function (c) {
-      var r = recs[c.id] || {};
-      return '<tr data-cid="' + c.id + '"><td><div class="row tight">' + av(c, 'sm') + '<span>' + esc(c.name) + '</span></div></td>' +
-        '<td><input class="inp sm2" data-f="temp" value="' + esc(r.temp || '') + '" placeholder="36.5" style="width:68px;min-height:28px;padding:4px 8px"></td>' +
-        '<td><select class="sel" data-f="throat" style="width:88px;min-height:28px;padding:4px 8px">' +
-        ['ok:正常', 'red:咽红', 'red2:咽红已告知', 'other:其他'].map(function (o) {
-          var p = o.split(':'); return '<option value="' + p[0] + '"' + (r.throat === p[0] ? ' selected' : '') + '>' + p[1] + '</option>';
-        }).join('') + '</select></td>' +
-        '<td><select class="sel" data-f="hand" style="width:80px;min-height:28px;padding:4px 8px">' +
-        ['ok:正常', 'rash:有疹', 'cut:有破损'].map(function (o) {
-          var p = o.split(':'); return '<option value="' + p[0] + '"' + (r.hand === p[0] ? ' selected' : '') + '>' + p[1] + '</option>';
-        }).join('') + '</select></td>' +
-        '<td><input class="inp" data-f="note" value="' + esc(r.note || '') + '" placeholder="—" style="min-height:28px;padding:4px 8px"></td>' +
-        '</tr>';
-    }).join('');
+    function rowHTML(c) {
+      var r = recs[c.id];
+      var st = statusOf(r);
+      var name = esc(c.name);
+      var sub2 = st === 'none' ? '待签到 · 晨检待填'
+        : (r.method === 'face' ? '摄像头签到' : '手动签到') + (r.at ? ' · ' + r.at : '');
+      var alerts = [];
+      if (r) {
+        if (tempBad(r.temp)) alerts.push('体温 ' + r.temp + '℃');
+        if (r.throat && r.throat !== 'ok') alerts.push(labelOf(THROAT, r.throat));
+        if (r.hand && r.hand !== 'ok') alerts.push(labelOf(HAND, r.hand));
+      }
+      var photo = r && S.img(r.photo);
+      var avatar = '<span class="av att-av" style="background:' + (c.color || 'var(--red)') + '">' +
+        (photo ? '<img src="' + photo + '" alt="">' : esc(c.name.slice(-1))) + '</span>' +
+        (r && r.method === 'face' ? '<span class="att-face" title="摄像头签到"><svg class="ic"><use href="#ic-scan"/></svg></span>' : '');
+      return '<section class="att-row" data-cid="' + c.id + '">' +
+        '<div class="att-main">' +
+        '<span class="att-avatar">' + avatar + '</span>' +
+        '<span class="att-name"><strong>' + name + '</strong><small>' + esc(sub2) + '</small></span>' +
+        '<span class="att-status s-' + st + '"><i class="att-dot"></i>' + STLABEL[st] + '</span>' +
+        '<span class="att-alert"' + (alerts.length ? '' : ' hidden') + '>' + esc(alerts.join(' · ')) + '</span>' +
+        '<span class="att-stamp">' + (r && r.at ? r.at : '—') + '</span>' +
+        '<span class="att-ops">' +
+        '<button type="button" class="att-op' + (st === 'ok' ? ' on' : '') + '" data-st="ok" aria-label="' + name + '到园">到</button>' +
+        '<button type="button" class="att-op late' + (st === 'late' ? ' on' : '') + '" data-st="late" aria-label="' + name + '迟到">迟</button>' +
+        '<button type="button" class="att-op leave' + (st === 'leave' ? ' on' : '') + '" data-st="leave" aria-label="' + name + '请假">假</button>' +
+        '</span>' +
+        '<button type="button" class="att-expand" aria-expanded="false" aria-label="展开' + name + '的晨检记录">' + CHEVRON + '</button>' +
+        '</div>' +
+        '<div class="att-detail">' +
+        '<div class="att-health">' +
+        '<div class="att-field"><label for="t-' + c.id + '">体温 ℃</label>' +
+        '<input id="t-' + c.id + '" class="att-inp" type="text" inputmode="decimal" data-f="temp" value="' + esc((r && r.temp) || '') + '" placeholder="36.5">' +
+        '<span class="att-flag" hidden>体温需 35–42℃</span></div>' +
+        '<div class="att-field"><label>咽部</label>' + pselectHTML('throat', (r && r.throat) || 'ok', THROAT, '咽部') + '</div>' +
+        '<div class="att-field"><label>手部</label>' + pselectHTML('hand', (r && r.hand) || 'ok', HAND, '手部') + '</div>' +
+        '</div>' +
+        '<div class="att-actions">' +
+        '<div class="att-field att-note"><label for="n-' + c.id + '">备注</label>' +
+        '<input id="n-' + c.id + '" class="att-inp" type="text" data-f="note" value="' + esc((r && r.note) || '') + '" placeholder="选填，例：已告知家长"></div>' +
+        '<button type="button" class="att-btn" data-act="normal">全部正常</button>' +
+        '<button type="button" class="att-btn primary att-save" data-act="save">保存</button>' +
+        '</div></div></section>';
+    }
+
+    var sorted = kids.slice().sort(function (a, b) {
+      return ORDER[statusOf(recs[a.id])] - ORDER[statusOf(recs[b.id])] || a.name.localeCompare(b.name, 'zh');
+    });
 
     root.innerHTML = h +
-      '<div class="grid2" style="grid-template-columns:1.15fr .85fr">' +
-      '<div class="panel"><div class="p-h"><span class="ic"><svg><use href="#ic-users"/></svg></span><h3>点名</h3>' +
-      '<div class="right"><span class="small muted">摄像头签到 ' + faceN + ' 人 · 点一下"到"即签到</span></div></div>' +
-      '<div class="p-b"><div class="att-grid">' + cards + '</div></div></div>' +
-
-      '<div class="panel"><div class="p-h"><span class="ic"><svg><use href="#ic-heart"/></svg></span><h3>晨检记录</h3>' +
-      '<div class="right"><span class="small muted">' + kids.length + ' 条</span></div></div>' +
-      '<div class="p-b" style="padding:8px 8px;max-height:520px;overflow:auto">' +
-      '<table class="tbl"><thead><tr><th>孩子</th><th>体温</th><th>咽部</th><th>手</th><th>备注</th></tr></thead>' +
-      '<tbody>' + rows + '</tbody></table></div></div>' +
+      '<div class="att-overview" aria-label="签到概览">' +
+      '<div class="att-stat s-none"><b>' + counts.none + '</b><span>未到（优先处理）</span></div>' +
+      '<div class="att-stat s-ok"><b>' + inClass + '</b><span>在园</span></div>' +
+      '<div class="att-stat s-late"><b>' + counts.late + '</b><span>迟到</span></div>' +
+      '<div class="att-stat s-leave"><b>' + counts.leave + '</b><span>请假</span></div>' +
       '</div>' +
-
-      '<div class="panel"><div class="p-b tight small muted">' +
+      '<div class="att-toolbar"><h2>点名名册</h2>' +
+      '<span>未到自动置顶 · 展开行可填晨检 · 摄像头签到 ' + faceN + ' 人</span></div>' +
+      '<div class="att-roster">' + sorted.map(rowHTML).join('') + '</div>' +
+      '<details class="att-rules"><summary>签到与奖励规则</summary><div class="att-rules-body">' +
       '<b>规则</b>：' + acfg.earlyBefore + ' 前到园 +' + acfg.earlyPoints +
       ' · 连续到园 ' + Object.keys(acfg.streak || {}).filter(function (k) { return acfg.streak[k] > 0; })
         .map(function (k) { return k + ' 天 +' + acfg.streak[k]; }).join('、') +
@@ -85,7 +135,7 @@
       ' · 迟到和请假<b>不扣花</b>，只在签到表上如实记录 · 晨检异常不进红花系统，走保健室流程。<br>' +
       '这些花由系统结算，<b>不需要老师手动加</b>；同一项同一天不会重复发。点右上角「结算今日奖励」立即结算，' +
       '也可以等打开页面时自动补结算昨天。' +
-      '</div></div>';
+      '</div></details>';
 
     $('#dPrev').onclick = function () { A.state.date = shift(date, -1); paint(); };
     $('#dNext').onclick = function () { A.state.date = shift(date, 1); paint(); };
@@ -118,9 +168,58 @@
     }
     bseg(root, null, function (g) { A.grade = g; paint(); });
 
-    $$('.att-card', root).forEach(function (cd) {
-      var cid = cd.dataset.cid;
-      $$('[data-st]', cd).forEach(function (b) {
+    function readRow(row) {
+      return {
+        temp: row.querySelector('[data-f="temp"]').value.trim(),
+        throat: row.querySelector('.pselect[data-field="throat"]').dataset.value,
+        hand: row.querySelector('.pselect[data-field="hand"]').dataset.value,
+        note: row.querySelector('[data-f="note"]').value
+      };
+    }
+    function refreshRow(row) {
+      var v = readRow(row), alerts = [];
+      if (tempBad(v.temp)) alerts.push('体温 ' + v.temp + '℃');
+      if (v.throat !== 'ok') alerts.push(labelOf(THROAT, v.throat));
+      if (v.hand !== 'ok') alerts.push(labelOf(HAND, v.hand));
+      var chip = row.querySelector('.att-alert');
+      chip.textContent = alerts.join(' · ');
+      chip.hidden = !alerts.length;
+      row.querySelector('.att-flag').hidden = !tempBad(v.temp);
+    }
+    function closeSelects(scope) {
+      $$('.pselect.open', scope).forEach(function (box) {
+        box.classList.remove('open');
+        box.querySelector('.pselect-trigger').setAttribute('aria-expanded', 'false');
+      });
+    }
+    function toggleSelect(box, scope) {
+      var willOpen = !box.classList.contains('open');
+      closeSelects(scope);
+      box.classList.toggle('open', willOpen);
+      box.querySelector('.pselect-trigger').setAttribute('aria-expanded', String(willOpen));
+      return willOpen;
+    }
+    function chooseOption(box, opt) {
+      box.dataset.value = opt.dataset.value;
+      box.querySelector('.pselect-label').textContent = opt.textContent;
+      $$('[role="option"]', box).forEach(function (b) { b.setAttribute('aria-selected', String(b === opt)); });
+      box.classList.remove('open');
+      box.querySelector('.pselect-trigger').setAttribute('aria-expanded', 'false');
+    }
+    function briefSaved(btn) {
+      if (btn.dataset.saving) return;
+      btn.dataset.saving = '1';
+      btn.textContent = '已保存'; btn.classList.add('is-saved');
+      setTimeout(function () {
+        btn.textContent = '保存'; btn.classList.remove('is-saved'); delete btn.dataset.saving;
+      }, 1600);
+    }
+
+    $$('.att-row', root).forEach(function (row) {
+      var cid = row.dataset.cid;
+      var name = (S.child(cid) || {}).name || '';
+
+      $$('[data-st]', row).forEach(function (b) {
         b.onclick = function () {
           var st = b.dataset.st;
           if (st === 'leave') { S.setAtt(cid, date, { status: 'leave', at: '', method: 'manual' }); }
@@ -133,15 +232,76 @@
           paint();
         };
       });
-      A.press(cd, null, function () { A.openKid(cid, paint); });
-    });
+      A.press(row.querySelector('.att-main'), null, function () { A.openKid(cid, paint); });
 
-    $$('tr[data-cid]', root).forEach(function (tr) {
-      var cid = tr.dataset.cid;
-      $$('[data-f]', tr).forEach(function (inp) {
-        inp.onchange = function () {
-          var d = {}; d[inp.dataset.f] = inp.value;
-          S.setAtt(cid, date, d);
+      var expand = row.querySelector('.att-expand');
+      expand.onclick = function () {
+        var open = row.classList.toggle('open');
+        expand.setAttribute('aria-expanded', String(open));
+        expand.setAttribute('aria-label', (open ? '收起' : '展开') + esc(name) + '的晨检记录');
+      };
+
+      var temp = row.querySelector('[data-f="temp"]');
+      temp.onblur = function () {
+        var v = temp.value.trim(); temp.value = v;
+        S.setAtt(cid, date, { temp: v });
+        refreshRow(row);
+      };
+      var note = row.querySelector('[data-f="note"]');
+      note.onchange = function () { S.setAtt(cid, date, { note: note.value }); };
+
+      $$('.pselect', row).forEach(function (box) {
+        var trigger = box.querySelector('.pselect-trigger');
+        var opts = $$('[role="option"]', box);
+        trigger.onclick = function () { toggleSelect(box, root); };
+        trigger.onkeydown = function (e) {
+          if (e.key === 'Escape') { closeSelects(root); return; }
+          if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            if (!box.classList.contains('open')) toggleSelect(box, root);
+            var current = opts.filter(function (o) { return o.getAttribute('aria-selected') === 'true'; })[0] || opts[0];
+            var target = e.key === 'ArrowUp' ? opts[opts.length - 1] : current;
+            target.focus();
+          }
+        };
+        opts.forEach(function (opt, i) {
+          opt.onclick = function () {
+            var field = box.dataset.field, d = {};
+            chooseOption(box, opt);
+            d[field] = box.dataset.value;
+            S.setAtt(cid, date, d);
+            refreshRow(row);
+          };
+          opt.onkeydown = function (e) {
+            if (e.key === 'Escape') { e.preventDefault(); closeSelects(root); trigger.focus(); }
+            else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+              e.preventDefault();
+              var step = e.key === 'ArrowDown' ? 1 : opts.length - 1;
+              opts[(i + step) % opts.length].focus();
+            } else if (e.key === 'Home' || e.key === 'End') {
+              e.preventDefault(); opts[e.key === 'Home' ? 0 : opts.length - 1].focus();
+            } else if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault(); opt.click();
+            }
+          };
+        });
+      });
+
+      $$('[data-act]', row).forEach(function (b) {
+        b.onclick = function () {
+          if (b.dataset.act === 'normal') {
+            temp.value = '36.5'; note.value = '';
+            $$('.pselect', row).forEach(function (box) {
+              var okOpt = box.querySelector('[role="option"][data-value="ok"]');
+              if (okOpt) chooseOption(box, okOpt);
+            });
+            S.setAtt(cid, date, { temp: '36.5', throat: 'ok', hand: 'ok', note: '' });
+            refreshRow(row);
+          } else if (b.dataset.act === 'save') {
+            S.setAtt(cid, date, readRow(row));
+            refreshRow(row);
+            briefSaved(b);
+          }
         };
       });
     });
