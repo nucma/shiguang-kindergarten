@@ -107,11 +107,24 @@
   };
 
   function healthForm(date, rec) {
+    /* 查重：同一个孩子同一天只留一条晨检记录（修改时排除自己）。
+       孩子下拉里把这一天已记过的标出来；提交时再拦一次，避免重复写入 */
+    var taken = {};
+    C.list('health', function (h) { return h.date === date && (!rec || h.id !== rec.id); })
+      .forEach(function (h) { taken[h.childId] = 1; });
+    function dupRec(childId, d) {
+      return C.list('health', function (h) {
+        return h.date === d && h.childId === childId && (!rec || h.id !== rec.id);
+      })[0] || null;
+    }
+    var saved = false;
     U.form({
       title: rec ? '修改晨检记录' : '记录晨检', icon: 'calendar',
       fields: [
         { k: 'childId', label: '孩子', type: 'select', req: true,
-          options: S.activeChildren().map(function (c) { return { v: c.id, l: c.name }; }), def: rec ? rec.childId : '' },
+          options: S.activeChildren().map(function (c) {
+            return { v: c.id, l: c.name + (taken[c.id] ? '（已记）' : '') };
+          }), def: rec ? rec.childId : '' },
         { k: 'date', label: '日期', type: 'date', def: date, req: true },
         { k: 'temp', label: '体温（℃）', type: 'number', def: rec ? rec.temp : '36.5', req: true, help: '填实测数值，例 37.2' },
         { k: 'symptomS', label: '症状', type: 'text', def: (rec && rec.symptom || []).join('、'), ph: '例：咽红、皮疹（没有就空着）', full: true },
@@ -123,12 +136,21 @@
         { k: 'note', label: '备注', type: 'textarea', def: rec ? rec.note : '', full: true, ph: '例：精神好，无咳嗽' }
       ],
       onSubmit: function (o) {
+        if (saved) return false;   // 双击/连点保存只写一次
+        // 新增：孩子+日期不能与已有记录重复；修改：只有改了孩子或日期才查重（老数据里已有重复的仍可改体温等）
+        var moved = rec && (o.childId !== rec.childId || o.date !== rec.date);
+        if ((!rec || moved) && dupRec(o.childId, o.date)) {
+          var nm = (S.child(o.childId) || {}).name || '这个孩子';
+          U.toast(nm + ' 在 ' + U.cnDate(o.date) + ' 已经记过晨检，点那条记录改就行', 'bad');
+          return false;
+        }
         var data = {
           childId: o.childId, date: o.date, temp: o.temp,
           symptom: o.symptomS ? o.symptomS.split(/[、,，\s]+/).filter(Boolean) : [],
           disposition: o.disposition, notifiedAt: o.notifiedAt, takenAt: o.takenAt,
           observer: o.observer, note: o.note
         };
+        saved = true;
         if (rec) C.update('health', rec.id, data); else C.add('health', data);
         U.toast(rec ? '已修改' : '晨检记录已保存', 'ok');
         A.state.cdate = o.date; A.go('health');
