@@ -3280,6 +3280,21 @@ body > svg:not([aria-hidden]) { position:absolute!important;width:0!important;he
 .hlth .p-b { padding: 8px; }
 .hlth .rec-card .p-b { padding: 0 4px 8px; }
 
+/* 记录列表双列：宽屏（≥1200）左右两列各约 600，窄屏一列居中 620，
+   第二列隐藏表头、按原顺序接成同一张表；只有 1 条时居中 620 */
+.hlth .rec-card .rd-cols {
+  display: grid; grid-template-columns: minmax(0, 620px); justify-content: center;
+}
+.hlth .rec-card .rd-cols > .tbl + .tbl { margin-top: -8px; }
+@media (min-width: 1200px) {
+  .hlth .rec-card .rd-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 16px; }
+  .hlth .rec-card .rd-cols > .tbl + .tbl { margin-top: 0; }
+  .hlth .rec-card .rd-cols.is-one { grid-template-columns: minmax(0, 620px); justify-content: center; }
+}
+@media (max-width: 1199px) {
+  .hlth .rec-card .rd-cols > .tbl + .tbl thead { display: none; }
+}
+
 /* 记录表：表头与数据逐列居中（孩子列头像+名字整体居中，操作列右对齐） */
 .hlth .rec-card .tbl { width: 100%; border-collapse: separate; border-spacing: 0 8px; table-layout: fixed; }
 .hlth .rec-card .tbl th {
@@ -3311,8 +3326,8 @@ body > svg:not([aria-hidden]) { position:absolute!important;width:0!important;he
 .hlth .rec-card .kidc { display: inline-flex; align-items: center; gap: 7px; vertical-align: middle; }
 .hlth .rec-card .temp { font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ink); }
 .hlth .rec-card .temp.hot { color: var(--red-text); }
-.hlth .rec-card .tbl td.sym { color: var(--ink2); white-space: nowrap; }
-.hlth .rec-card .tbl td.disp { color: var(--ink3); white-space: nowrap; }
+.hlth .rec-card .tbl td.sym { color: var(--ink2); overflow-wrap: anywhere; }
+.hlth .rec-card .tbl td.disp { color: var(--ink3); overflow-wrap: anywhere; }
 .hlth .rec-card .tbl td.ops { text-align: right; white-space: nowrap; }
 .hlth .rec-card .icon-btn {
   width: 28px; height: 28px; min-height: 0; padding: 0; display: inline-grid; place-items: center;
@@ -3362,6 +3377,7 @@ body > svg:not([aria-hidden]) { position:absolute!important;width:0!important;he
   .hlth .rec-card .icon-btn { width: 40px; height: 40px; }
   .hlth .rec-card .icon-btn + .icon-btn { margin-left: 2px; }
   .hlth .rec-card .p-b { padding: 0 0 12px; }
+  .hlth .rec-card .rd-cols { grid-template-columns: minmax(0, 1fr); }
   .hlth .rec-card .tbl { table-layout: auto; }
   .hlth .rec-card .tbl th, .hlth .rec-card .tbl td { padding: 10px 6px; }
   .hlth .rec-card .tbl td.disp { white-space: normal; line-height: 1.35; }

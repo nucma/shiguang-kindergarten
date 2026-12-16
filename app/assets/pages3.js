@@ -41,16 +41,13 @@
     var alerts = C.tempAlerts();
     var recs = C.list('health', function (h) { return h.date === date; });
 
-    root.innerHTML = head('晨检与体温', '体温写实测数字。异常先照顾孩子，再走保健室流程，不扣花。',
-      dayBar(date) + '<button class="btn primary" id="hAdd"><svg class="ic"><use href="#ic-plus"/></svg>记录晨检</button>') +
-      '<div class="hlth"><div class="stack">' +
-      /* 记录卡：独占整行，表头与数据逐列居中 */
-      '<section class="panel rec-card"><div class="p-h"><span class="ic"><svg><use href="#ic-heart"/></svg></span><h3>' + U.cnDate(date) + ' 晨检记录</h3>' +
-      '<span class="count">' + recs.length + ' 条</span></div>' +
-      '<div class="p-b">' + (recs.length ?
-        '<table class="tbl"><colgroup><col style="width:26%"><col style="width:16%"><col style="width:18%"><col style="width:24%"><col style="width:16%"></colgroup>' +
+    /* 记录表：宽屏排两列（前一半在左列、后一半在右列，窄屏第二列表头隐藏、按原顺序接成一列）；
+       每个孩子一行，各套一个虚线圆角框 */
+    var half = Math.ceil(recs.length / 2);
+    function recTbl(list) {
+      return '<table class="tbl"><colgroup><col style="width:26%"><col style="width:16%"><col style="width:18%"><col style="width:24%"><col style="width:16%"></colgroup>' +
         '<thead><tr><th>孩子</th><th>体温</th><th>症状</th><th>处置</th><th></th></tr></thead><tbody>' +
-        recs.map(function (r) {
+        list.map(function (r) {
           var hot = (parseFloat(r.temp) || 0) >= 37.2;
           return '<tr><td><span class="kidc">' + kidSel(r.childId) + '</span></td>' +
             '<td><span class="temp' + (hot ? ' hot' : '') + '">' + esc(r.temp || '—') + '</span></td>' +
@@ -58,8 +55,20 @@
             '<td class="disp">' + esc(r.disposition || '—') + '</td>' +
             '<td class="ops"><button class="icon-btn" data-he="' + r.id + '" aria-label="修改晨检记录"><svg class="ic"><use href="#ic-edit"/></svg></button>' +
             '<button class="icon-btn" data-hd="' + r.id + '" aria-label="删除晨检记录"><svg class="ic"><use href="#ic-trash"/></svg></button></td></tr>';
-        }).join('') + '</tbody></table>'
-        : '<div class="rec-empty">这一天还没有晨检记录</div>') + '</div></section>' +
+        }).join('') + '</tbody></table>';
+    }
+    var recHtml = recs.length
+      ? '<div class="rd-cols' + (recs.length > half ? '' : ' is-one') + '">' +
+        recTbl(recs.slice(0, half)) + (recs.length > half ? recTbl(recs.slice(half)) : '') + '</div>'
+      : '<div class="rec-empty">这一天还没有晨检记录</div>';
+
+    root.innerHTML = head('晨检与体温', '体温写实测数字。异常先照顾孩子，再走保健室流程，不扣花。',
+      dayBar(date) + '<button class="btn primary" id="hAdd"><svg class="ic"><use href="#ic-plus"/></svg>记录晨检</button>') +
+      '<div class="hlth"><div class="stack">' +
+      /* 记录卡：独占整行，表头与数据逐列居中 */
+      '<section class="panel rec-card"><div class="p-h"><span class="ic"><svg><use href="#ic-heart"/></svg></span><h3>' + U.cnDate(date) + ' 晨检记录</h3>' +
+      '<span class="count">' + recs.length + ' 条</span></div>' +
+      '<div class="p-b">' + recHtml + '</div></section>' +
 
       /* 下方两卡：连续偏高 + 怎么记，各 1fr */
       '<div class="grid2">' +
