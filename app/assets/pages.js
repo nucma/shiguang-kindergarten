@@ -710,13 +710,14 @@
     box.innerHTML =
       '<div class="fsd-label">' + UI.esc(label || '倒计时') + '</div>' +
       '<div class="fsd-center">' +
-      '<svg class="fsd-ring" viewBox="0 0 340 340" style="width:min(50vw,400px)">' +
-      '<circle cx="170" cy="170" r="' + R + '" fill="none" stroke="rgba(150,120,90,.16)" stroke-width="12"/>' +
-      '<circle id="fsdArc" cx="170" cy="170" r="' + R + '" fill="none" stroke="#C9502F" stroke-width="12"' +
-      ' stroke-linecap="round" stroke-dasharray="' + C.toFixed(1) + '" stroke-dashoffset="0"' +
+      '<svg class="fsd-ring" viewBox="0 0 340 340">' +
+      '<defs><linearGradient id="fsdGrad" x1="0" y1="0" x2="1" y2="1">' +
+      '<stop offset="0%" stop-color="#E8895E"/><stop offset="100%" stop-color="#F0454B"/></linearGradient></defs>' +
+      '<circle cx="170" cy="170" r="' + R + '" fill="none" class="fsd-bg"/>' +
+      '<circle id="fsdArc" cx="170" cy="170" r="' + R + '" fill="none" class="fsd-fg"' +
+      ' stroke-dasharray="' + C.toFixed(1) + '" stroke-dashoffset="0"' +
       ' transform="rotate(-90 170 170)"/></svg>' +
       '<div class="fsd-num" id="fsdNum"></div>' +
-      '<div class="fsd-clock" id="fsdClock">' + UI.clockFace(88) + '</div>' +
       '</div>' +
       '<div class="fsd-track"><div class="fsd-track-fill" id="fsdTrack"></div></div>' +
       '<div class="fsd-bar">' +
@@ -734,15 +735,29 @@
       return (s < 0 ? '-' : '') + pad(Math.floor(Math.abs(s) / 60)) + ':' + pad(Math.abs(s) % 60);
     }
     function pad(n) { return n < 10 ? '0' + n : '' + n; }
+    var lastSec = null;
     function draw() {
       var n = document.getElementById('fsdNum');
       if (n) {
-        n.textContent = fmt(left);
-        n.className = 'fsd-num' + (left <= 10 && left > 0 ? ' flash' : '');
+        var s = fmt(left);
+        var changed = s !== n.getAttribute('data-s');
+        if (changed) {
+          // 分位翻入：DawnUI number-scrub 思路，每位的个位变化时重播翻入
+          var prev = (n.getAttribute('data-s') || '').split('');
+          var parts = s.split('').map(function (ch, i) {
+            if (ch === ':') return '<span class="fsd-sep">:</span>';
+            var digitChanged = prev[i] !== ch;
+            return '<span class="fsd-digit' + (digitChanged ? ' flip' : '') + '">' + ch + '</span>';
+          }).join('');
+          n.innerHTML = parts;
+          n.setAttribute('data-s', s);
+        }
+        n.classList.toggle('warn', left <= 30 && left > 0);
+        n.classList.toggle('flash', left <= 10 && left > 0);
       }
       var arc = document.getElementById('fsdArc');
       if (arc) arc.setAttribute('stroke-dashoffset', String(C * (1 - Math.max(0, left) / total)));
-      UI.setClock(document.getElementById('fsdClock'), left, total);
+      box.classList.toggle('warn', left <= 30 && left > 0);
       var bar = document.getElementById('fsdTrack');
       if (bar) bar.style.width = (Math.max(0, Math.min(1, left / total)) * 100) + '%';
     }
@@ -755,8 +770,7 @@
       if (ended) return;
       ended = true; clearInterval(tmr); tmr = null;
       box.classList.add('done'); draw();
-      var n = document.getElementById('fsdNum');
-      if (n) { n.textContent = '00:00'; n.classList.add('flash'); }
+      // draw() 已渲染 00:00 的翻入数字，done 类触发绽放动效，不再覆盖 DOM
       io.chime(); setTimeout(function () { io.chime(); }, 1700);
     }
     draw(); tmr = setInterval(tick, 1000);
@@ -787,7 +801,8 @@
         if (left < 0) left = 0;
         if (ended && left > 0) {
           ended = false; box.classList.remove('done');
-          var n = document.getElementById('fsdNum'); if (n) n.classList.remove('flash');
+          var n = document.getElementById('fsdNum');
+          if (n) { n.classList.remove('flash'); n.removeAttribute('data-s'); }
           tmr = setInterval(tick, 1000);
         }
         draw();

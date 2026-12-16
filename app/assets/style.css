@@ -772,31 +772,61 @@ body.role-parent .main { padding: 20px 16px 40px; }
 .wminus[disabled] { opacity: .25; cursor: default; }
 
 /* =========================================================
-   全屏倒计时
+   全屏倒计时 · 儿童友好（大而清楚、鲜艳圆润、DawnUI 式微动效）
    ========================================================= */
 .fsd {
-  position: fixed; inset: 0; z-index: 900; background: #FBF6EE;
+  position: fixed; inset: 0; z-index: 900;
+  background: radial-gradient(120% 120% at 50% 0%, #FFFDF7 0%, #FDF3E3 100%);
   display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 20px; user-select: none;
+  gap: 18px; user-select: none;
 }
-.fsd.dark { background: #2C2622; color: #F3EAE0; }
-.fsd-label { font-family: var(--title); font-size: var(--fs-5); opacity: .8; letter-spacing: 0; }
-/* 圆环作背景；钟表 + 数字在圆心纵向排列，互不重叠 */
-.fsd-center { position: relative; width: min(50vw, 400px); aspect-ratio: 1;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; }
+.fsd.dark { background: radial-gradient(120% 120% at 50% 0%, #342D28 0%, #241F1B 100%); color: #F3EAE0; }
+.fsd-label {
+  font-family: var(--title); font-size: clamp(16px,2.2vw,22px);
+  color: var(--ink2); letter-spacing: .2em; font-weight: 600;
+  display: inline-flex; align-items: center; gap: 10px;
+}
+.fsd-label::before {
+  content: ''; width: 8px; height: 8px; border-radius: 50%;
+  background: var(--bloom-red,#F0454B); box-shadow: 0 0 0 6px rgba(240,69,75,.12);
+}
+.fsd.dark .fsd-label { color: #F3EAE0; }
+.fsd-center { position: relative; width: min(64vw, 440px); aspect-ratio: 1;
+  display: grid; place-items: center; }
 .fsd-ring { position: absolute; inset: 0; width: 100%; height: 100%; }
-.fsd-ring circle { transition: stroke-dashoffset .3s linear; }
+.fsd-ring .fsd-bg { fill: none; stroke: rgba(200,150,110,.16); stroke-width: 14; }
+.fsd.dark .fsd-bg { stroke: rgba(255,255,255,.13); }
+.fsd-ring .fsd-fg {
+  fill: none; stroke: url(#fsdGrad); stroke-width: 14; stroke-linecap: round;
+  transition: stroke-dashoffset .45s var(--ease-out, cubic-bezier(.4,0,.2,1)), stroke-width .3s;
+}
+.fsd.warn .fsd-fg { stroke: var(--bloom-red,#F0454B); stroke-width: 16; }
+.fsd.done .fsd-fg { stroke: var(--bloom-red,#F0454B); stroke-width: 17;
+  filter: drop-shadow(0 0 12px rgba(240,69,75,.45)); }
 .fsd-num {
   position: relative; z-index: 1;
-  font-family: var(--title); font-size: var(--fs-timer); line-height: 1;
-  font-variant-numeric: tabular-nums; letter-spacing: .02em;
+  font-family: var(--title); font-size: clamp(60px,10vw,116px); font-weight: 700; line-height: 1;
+  font-variant-numeric: tabular-nums; letter-spacing: .01em;
+  padding: 0 12%; white-space: nowrap;
 }
+.fsd-sep { display: inline-block; color: var(--red-d); opacity: .75; }
+.fsd.dark .fsd-sep { color: #E8A88A; }
+.fsd-digit { display: inline-block; }
+.fsd-digit.flip { animation: fsdFlip .32s var(--spring, cubic-bezier(.34,1.4,.5,1)); }
+@keyframes fsdFlip { from { transform: translateY(-.16em) scale(.94); opacity: .45; } to { transform: none; opacity: 1; } }
+.fsd-num.warn { color: var(--red-d); }
 .fsd-num.flash { animation: fsdPulse .9s ease-out infinite; }
-@keyframes fsdPulse { 0%,100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.04); opacity: .72; } }
-.fsd-bar { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
-.fsd-bar button { min-width: 92px; min-height: 44px; font-size: 15px; }
-.fsd-hint { position: fixed; bottom: 16px; width: 100%; text-align: center; font-size: 12.5px; opacity: .5; }
-.fsd.done .fsd-num { color: #C9502F; }
+@keyframes fsdPulse { 0%,100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.04); opacity: .78; } }
+.fsd.done .fsd-num { color: var(--red-d); animation: fsdCheer .6s var(--spring, cubic-bezier(.34,1.4,.5,1)); }
+@keyframes fsdCheer { 0% { transform: scale(.55); opacity: 0; } 60% { transform: scale(1.08); } 100% { transform: scale(1); opacity: 1; } }
+.fsd-bar { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-top: 4px; }
+.fsd-bar button {
+  min-width: 96px; min-height: 52px; font-size: 15px; font-weight: 600;
+  border-radius: 16px; transition: transform .18s var(--spring, cubic-bezier(.34,1.4,.5,1)), box-shadow .18s, border-color .18s;
+}
+.fsd-bar button:hover:not(:disabled) { transform: translateY(-3px); box-shadow: 0 8px 20px rgba(240,69,75,.18); }
+.fsd-bar button:active { transform: translateY(0) scale(.97); }
+.fsd-hint { position: fixed; bottom: 16px; width: 100%; text-align: center; font-size: 13px; opacity: .55; }
 
 /* =========================================================
    教室端双模式：共用放大基础层 + 展示 / 互动
@@ -1171,14 +1201,12 @@ html.sg-desktop body.role-classroom.kids-mode .tree-stage { min-height: calc(100
 .ttrack { height: 8px; border-radius: 999px; background: var(--paper2); overflow: hidden; margin-top: 16px; }
 .ttrack-fill { height: 100%; border-radius: 999px; background: var(--red-d); width: 100%;
   transition: width .35s linear; }
-/* 全屏倒计时：钟表叠在圆环中心数字上方，进度条在圆环下方 */
-.fsd-clock { position: relative; z-index: 1; color: var(--red-d); opacity: .9; line-height: 0; }
-.fsd.dark .fsd-clock { color: #E8A88A; }
-.fsd-track { width: min(50vw, 400px); height: 12px; border-radius: 999px;
-  background: rgba(150,120,90,.16); overflow: hidden; }
+.fsd-track { width: min(64vw, 440px); height: 14px; border-radius: 999px;
+  background: rgba(200,150,110,.16); overflow: hidden; }
 .fsd.dark .fsd-track { background: rgba(255,255,255,.14); }
-.fsd-track-fill { height: 100%; border-radius: 999px; background: #C9502F; width: 100%;
-  transition: width .3s linear; }
+.fsd-track-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg,#E8895E,#F0454B); width: 100%;
+  transition: width .45s var(--ease-out, cubic-bezier(.4,0,.2,1)); }
+.fsd.warn .fsd-track-fill { background: var(--bloom-red,#F0454B); }
 @media (prefers-reduced-motion: reduce) {
   .sg-clock-hour, .sg-clock-min, .sg-clock-arc, .ttrack-fill, .fsd-track-fill { transition: none; }
 }
