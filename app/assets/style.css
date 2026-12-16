@@ -2718,4 +2718,4 @@ body > svg:not([aria-hidden]) { position:absolute!important;width:0!important;he
 /* 班级工具箱：喝水在上（全宽），计时器+说明在下（并排） */
 .tools-stack { display: block; }
 .tools-stack .grid2 { margin-top: 16px; }
-.tools-water .att-grid { max-width: 560px; }
+.tools-water .att-grid { max-width: none; }
