@@ -43,7 +43,7 @@
       { transform: T(6.6) + ' rotate(0deg)', opacity: 1, offset: .30 },
       { transform: T(S) + ' rotate(0deg)', opacity: 1, offset: .40 },
       { transform: 'translate(0,0) scale(1)', opacity: 1, offset: 1 }
-    ], { duration: 1450, easing: 'linear', fill: 'forwards' });
+    ], { duration: 1450, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'forwards' });   // 恢复之前快起慢收的飞行手感
     anim(wrap, [{ opacity: 1 }, { opacity: 0 }], { duration: 150, delay: 1450, fill: 'forwards' });
     setTimeout(function () {
       // 落地这一帧直接对齐徽章当前真实位置，修正与交叉淡入同时发生，看不到位移
