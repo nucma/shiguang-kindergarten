@@ -3366,7 +3366,7 @@ body > svg:not([aria-hidden]) { position:absolute!important;width:0!important;he
    ========================================================= */
 .csel { position: relative; }
 .csel-trigger {
-  width: 100%; min-height: 36px; padding: 8px 12px;
+  width: 100%; min-height: 36px; padding: 7px 12px;
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
   background: var(--slot); border: .5px solid var(--stroke); border-radius: var(--radius-sm);
   box-shadow: var(--shadow-slot); color: var(--ink);
@@ -3410,6 +3410,10 @@ body > svg:not([aria-hidden]) { position:absolute!important;width:0!important;he
 .csel-list li.is-sel { font-weight: 600; }
 .csel-tick { width: 14px; height: 14px; flex: none; color: var(--red-d); opacity: 0; }
 .csel-list li.is-sel .csel-tick { opacity: 1; }
+@media (max-width: 720px) {
+  .csel-trigger { min-height: 40px; }
+  .csel-list li { min-height: 40px; }
+}
 @media (pointer: coarse) {
   .csel-trigger { min-height: 44px; }
   .csel-list li { min-height: 44px; }

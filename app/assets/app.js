@@ -136,6 +136,7 @@
     var v = $('#view'); v.innerHTML = '';
     var fn = App.pages[r] || App.pages.overview;
     fn(v);
+    if (window.UI && UI.enhanceSelects) UI.enhanceSelects(v);
     window.scrollTo(0, 0);
     var m = $('#main'); if (m) m.scrollTop = 0;   // 现在 .main 才是滚动容器
     if (window.SG && window.SG.syncResizer) window.SG.syncResizer();

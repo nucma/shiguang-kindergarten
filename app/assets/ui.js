@@ -61,6 +61,7 @@
     mask.addEventListener('mousedown', function (e) { if (e.target === mask) closeModal(); });
     $('[data-x]', mask).onclick = closeModal;
     $('#modalRoot').appendChild(mask);
+    enhanceSelects(mask);
     modalStack.push(mask);
     document.body.style.overflow = 'hidden';
     if (o.onMount) o.onMount(mask);
@@ -81,109 +82,175 @@
     });
   }
 
-  /* ---------------- 表单下拉（.csel）交互 ----------------
-     触发器 placeholder + 按钮，选中值存 hidden input（沿用 #f_<k>.value 读取）；
-     列表 position:fixed 贴触发器定位、空间不足时向上翻，避免被 .mb 滚动容器裁切。 */
+  /* ---------------- 自定义下拉（.csel）交互 ----------------
+     同一套交互供两处复用：
+     1) openForm 的 select 字段：值写隐藏 input（沿用 #f_<k>.value 读取）；
+     2) enhanceSelects() 增强页面/弹窗里的原生 select.sel：值写回 select 并派发 change，页面逻辑零改动。
+     列表 position:fixed 贴触发器定位、空间不足向上翻，避免被 .mb 等滚动容器裁切。 */
+  function initCSel(box, onPick) {
+    var trigger = $('.csel-trigger', box), list = $('.csel-list', box);
+    if (!trigger || !list || box._cselBound) return;
+    box._cselBound = true;
+    var opts = $$('[role="option"]', list);
+    var label = $('.csel-label', box);
+
+    function isOpen() { return box.classList.contains('open'); }
+    function selOpt() { return $('[aria-selected="true"]', list); }
+
+    function place() {
+      var r = trigger.getBoundingClientRect();
+      var vw = window.innerWidth || document.documentElement.clientWidth;
+      var vh = window.innerHeight || document.documentElement.clientHeight;
+      var gap = 4, margin = 8, want = 224;
+      var below = vh - r.bottom - gap - margin;
+      var above = r.top - gap - margin;
+      var up = below < Math.min(want, 160) && above > below;
+      var h = Math.max(96, Math.min(want, up ? above : below));
+      var w = Math.max(120, Math.round(r.width));
+      /* 先归零并压掉入场动画，量出 fixed 包含块在视口中的原点
+         （.modal 的入场动画 fill 会使其成为 fixed 包含块，不能直接写视口坐标） */
+      list.style.animation = 'none';
+      list.style.position = 'fixed';
+      list.style.width = w + 'px';
+      list.style.maxHeight = Math.round(h) + 'px';
+      list.style.left = '0px'; list.style.top = '0px'; list.style.bottom = 'auto';
+      var base = list.getBoundingClientRect();
+      var realH = Math.min(base.height, h);
+      var left = Math.round(Math.max(margin, Math.min(r.left, vw - w - margin)));
+      var top = up ? Math.round(Math.max(margin, r.top - gap - realH)) : Math.round(r.bottom + gap);
+      list.style.left = (left - base.left) + 'px';
+      list.style.top = (top - base.top) + 'px';
+      list.style.animation = '';
+    }
+
+    function open() {
+      if (isOpen()) return;
+      box.classList.add('open');
+      list.hidden = false;
+      trigger.setAttribute('aria-expanded', 'true');
+      place();
+      var s = selOpt() || opts[0];
+      if (s) {
+        list.scrollTop = Math.max(0, s.offsetTop - Math.max(0, (list.clientHeight - s.offsetHeight) / 2));
+        try { s.focus({ preventScroll: true }); } catch (e) { s.focus(); }
+      }
+      box._onScroll = function (e) {
+        if (e.target === list || (list.contains && list.contains(e.target))) return;
+        close(false);
+      };
+      document.addEventListener('scroll', box._onScroll, true);
+      box._onResize = function () { close(false); };
+      window.addEventListener('resize', box._onResize);
+      box._onOut = function (e) { if (!box.contains(e.target)) close(false); };
+      document.addEventListener('mousedown', box._onOut, true);
+    }
+
+    function close(refocus) {
+      if (!isOpen()) return;
+      box.classList.remove('open');
+      list.hidden = true;
+      trigger.setAttribute('aria-expanded', 'false');
+      if (box._onScroll) { document.removeEventListener('scroll', box._onScroll, true); box._onScroll = null; }
+      if (box._onResize) { window.removeEventListener('resize', box._onResize); box._onResize = null; }
+      if (box._onOut) { document.removeEventListener('mousedown', box._onOut, true); box._onOut = null; }
+      if (refocus) trigger.focus();
+    }
+
+    function choose(li) {
+      if (!li) return;
+      opts.forEach(function (o) {
+        var on = o === li;
+        o.setAttribute('aria-selected', String(on));
+        o.classList.toggle('is-sel', on);
+      });
+      var t = li.querySelector('span');
+      if (label && t) label.textContent = t.textContent;
+      close(true);
+      if (onPick) onPick(li.dataset.v, t ? t.textContent : '');
+    }
+
+    trigger.addEventListener('click', function () { if (isOpen()) close(true); else open(); });
+    trigger.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (!isOpen()) open();
+      } else if (e.key === 'Escape' && isOpen()) { e.preventDefault(); close(true); }
+    });
+
+    list.addEventListener('click', function (e) {
+      var li = e.target.closest ? e.target.closest('[role="option"]') : null;
+      if (li) choose(li);
+    });
+    list.addEventListener('keydown', function (e) {
+      var i = opts.indexOf(document.activeElement);
+      if (e.key === 'ArrowDown') { e.preventDefault(); opts[Math.min(opts.length - 1, i < 0 ? 0 : i + 1)].focus(); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); opts[i < 0 ? opts.length - 1 : Math.max(0, i - 1)].focus(); }
+      else if (e.key === 'Home') { e.preventDefault(); opts[0].focus(); }
+      else if (e.key === 'End') { e.preventDefault(); opts[opts.length - 1].focus(); }
+      else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); choose(document.activeElement); }
+      else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(true); }
+      else if (e.key === 'Tab') { close(false); }
+    });
+  }
+
   function bindCSel(mask) {
     $$('.csel', mask).forEach(function (box) {
-      var trigger = $('.csel-trigger', box), list = $('.csel-list', box), input = $('input[type="hidden"]', box);
-      var opts = $$('[role="option"]', list);
-      if (!trigger || !list || !input) return;
-      var label = $('.csel-label', box);
+      var input = $('input[type="hidden"]', box);
+      if (!input) return;
+      initCSel(box, function (v) { input.value = v; });
+    });
+  }
 
-      function isOpen() { return box.classList.contains('open'); }
-      function selOpt() { return $('[aria-selected="true"]', list); }
-
-      function place() {
-        var r = trigger.getBoundingClientRect();
-        var vw = window.innerWidth || document.documentElement.clientWidth;
-        var vh = window.innerHeight || document.documentElement.clientHeight;
-        var gap = 4, margin = 8, want = 224;
-        var below = vh - r.bottom - gap - margin;
-        var above = r.top - gap - margin;
-        var up = below < Math.min(want, 160) && above > below;
-        var h = Math.max(96, Math.min(want, up ? above : below));
-        var w = Math.max(120, Math.round(r.width));
-        /* 先归零并压掉入场动画，量出 fixed 包含块在视口中的原点
-           （.modal 的入场动画 fill 会使其成为 fixed 包含块，不能直接写视口坐标） */
-        list.style.animation = 'none';
-        list.style.position = 'fixed';
-        list.style.width = w + 'px';
-        list.style.maxHeight = Math.round(h) + 'px';
-        list.style.left = '0px'; list.style.top = '0px'; list.style.bottom = 'auto';
-        var base = list.getBoundingClientRect();
-        var realH = Math.min(base.height, h);
-        var left = Math.round(Math.max(margin, Math.min(r.left, vw - w - margin)));
-        var top = up ? Math.round(Math.max(margin, r.top - gap - realH)) : Math.round(r.bottom + gap);
-        list.style.left = (left - base.left) + 'px';
-        list.style.top = (top - base.top) + 'px';
-        list.style.animation = '';
-      }
-
-      function open() {
-        if (isOpen()) return;
-        box.classList.add('open');
-        list.hidden = false;
-        trigger.setAttribute('aria-expanded', 'true');
-        place();
-        var s = selOpt() || opts[0];
-        if (s) {
-          list.scrollTop = Math.max(0, s.offsetTop - Math.max(0, (list.clientHeight - s.offsetHeight) / 2));
-          try { s.focus({ preventScroll: true }); } catch (e) { s.focus(); }
+  /* 把别的页面/弹窗里的原生 select.sel 渐进增强成同一套 .csel：
+     原生 select 隐藏保留（id / value / onchange 照旧，选完派发 change），不改页面逻辑。 */
+  function enhanceSelects(root) {
+    $$('select.sel', root || document).forEach(function (sel) {
+      if (sel._cselBox) return;
+      var opts = $$('option', sel).map(function (o) {
+        return { v: o.value, l: (o.textContent || '').trim() || (o.value === '' ? '未选择' : o.value) };
+      });
+      if (!opts.length) return;
+      var cur = null;
+      opts.forEach(function (o) { if (o.v === sel.value) cur = o; });
+      if (!cur) cur = opts[0];
+      var w = Math.round(sel.getBoundingClientRect().width || 0);
+      /* 原生 select 宽度写死时，最长的选项可能被截断；用 canvas 量一遍选项文字，按需加宽 */
+      try {
+        var cs = getComputedStyle(sel);
+        var cv = document.createElement('canvas').getContext('2d');
+        if (cv) {
+          cv.font = (cs.fontWeight || '400') + ' ' + (cs.fontSize || '14px') + ' ' + (cs.fontFamily || 'sans-serif');
+          var maxW = 0;
+          opts.forEach(function (o) { maxW = Math.max(maxW, cv.measureText(o.l).width); });
+          w = Math.max(w, Math.ceil(maxW) + 24 + 14 + 8 + 2);
+          if (window.innerWidth) w = Math.min(w, window.innerWidth - 24);
         }
-        var mb = box.closest ? box.closest('.mb') : null;
-        if (mb) { box._mb = mb; box._onScroll = function () { close(false); }; mb.addEventListener('scroll', box._onScroll); }
-        box._onResize = function () { close(false); };
-        window.addEventListener('resize', box._onResize);
-        box._onOut = function (e) { if (!box.contains(e.target)) close(false); };
-        document.addEventListener('mousedown', box._onOut, true);
+      } catch (e) {}
+      var box = h('<div class="csel csel-inline">' +
+        '<button type="button" class="csel-trigger" aria-haspopup="listbox" aria-expanded="false">' +
+        '<span class="csel-label">' + esc(cur.l) + '</span>' + CSEL_CHEV + '</button>' +
+        '<ul class="csel-list" role="listbox" tabindex="-1" hidden>' +
+        opts.map(function (o) {
+          return '<li role="option" tabindex="-1" data-v="' + esc(o.v) + '" aria-selected="' + (o.v === cur.v) + '"' +
+            (o.v === cur.v ? ' class="is-sel"' : '') + '><span>' + esc(o.l) + '</span>' + CSEL_TICK + '</li>';
+        }).join('') + '</ul></div>');
+      if (w > 0) box.style.width = w + 'px';
+      var trg = $('.csel-trigger', box);
+      if (sel.id) {
+        trg.id = sel.id + '_trg';
+        var lb = document.querySelector('label[for="' + sel.id + '"]');
+        if (lb) lb.setAttribute('for', trg.id);
       }
-
-      function close(refocus) {
-        if (!isOpen()) return;
-        box.classList.remove('open');
-        list.hidden = true;
-        trigger.setAttribute('aria-expanded', 'false');
-        if (box._mb && box._onScroll) { box._mb.removeEventListener('scroll', box._onScroll); box._onScroll = null; }
-        if (box._onResize) { window.removeEventListener('resize', box._onResize); box._onResize = null; }
-        if (box._onOut) { document.removeEventListener('mousedown', box._onOut, true); box._onOut = null; }
-        if (refocus) trigger.focus();
-      }
-
-      function choose(li) {
-        if (!li) return;
-        opts.forEach(function (o) {
-          var on = o === li;
-          o.setAttribute('aria-selected', String(on));
-          o.classList.toggle('is-sel', on);
-        });
-        input.value = li.dataset.v;
-        var t = li.querySelector('span');
-        if (label && t) label.textContent = t.textContent;
-        close(true);
-      }
-
-      trigger.addEventListener('click', function () { if (isOpen()) close(true); else open(); });
-      trigger.addEventListener('keydown', function (e) {
-        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-          e.preventDefault();
-          if (!isOpen()) open();
-        } else if (e.key === 'Escape' && isOpen()) { e.preventDefault(); close(true); }
-      });
-
-      list.addEventListener('click', function (e) {
-        var li = e.target.closest ? e.target.closest('[role="option"]') : null;
-        if (li) choose(li);
-      });
-      list.addEventListener('keydown', function (e) {
-        var i = opts.indexOf(document.activeElement);
-        if (e.key === 'ArrowDown') { e.preventDefault(); opts[Math.min(opts.length - 1, i < 0 ? 0 : i + 1)].focus(); }
-        else if (e.key === 'ArrowUp') { e.preventDefault(); opts[i < 0 ? opts.length - 1 : Math.max(0, i - 1)].focus(); }
-        else if (e.key === 'Home') { e.preventDefault(); opts[0].focus(); }
-        else if (e.key === 'End') { e.preventDefault(); opts[opts.length - 1].focus(); }
-        else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); choose(document.activeElement); }
-        else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(true); }
-        else if (e.key === 'Tab') { close(false); }
+      sel.style.display = 'none';
+      sel.parentNode.insertBefore(box, sel);
+      sel._cselBox = box;
+      initCSel(box, function (v) {
+        if (sel.value === v) return;
+        sel.value = v;
+        var ev;
+        try { ev = new Event('change', { bubbles: true }); }
+        catch (e) { ev = document.createEvent('Event'); ev.initEvent('change', true, true); }
+        sel.dispatchEvent(ev);
       });
     });
   }
@@ -560,6 +627,7 @@
   window.UI = {
     $: $, $$: $$, esc: esc, h: h,
     toast: toast, modal: openModal, close: closeModal, confirm: confirmBox, form: openForm,
+    enhanceSelects: enhanceSelects,
     cnDate: cnDate, weekday: weekday, relTime: relTime,
     injectPetals: injectPetals, layoutFlowers: layoutFlowers, flowerHTML: flowerHTML, mergeFx: mergeFx,
     clockFace: clockFace, setClock: setClock,
