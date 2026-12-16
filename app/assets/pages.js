@@ -235,10 +235,32 @@
       A.press(row.querySelector('.att-main'), null, function () { A.openKid(cid, paint); });
 
       var expand = row.querySelector('.att-expand');
+      var detail = row.querySelector('.att-detail');
+      var readyTimer = null;
+      function onDetailReady(e) {
+        if (e.target !== detail || e.propertyName !== 'grid-template-rows') return;
+        if (!row.classList.contains('open')) return;
+        row.classList.add('detail-ready');
+        if (readyTimer) { clearTimeout(readyTimer); readyTimer = null; }
+        detail.removeEventListener('transitionend', onDetailReady);
+      }
       expand.onclick = function () {
         var open = row.classList.toggle('open');
         expand.setAttribute('aria-expanded', String(open));
         expand.setAttribute('aria-label', (open ? '收起' : '展开') + esc(name) + '的晨检记录');
+        if (readyTimer) { clearTimeout(readyTimer); readyTimer = null; }
+        detail.removeEventListener('transitionend', onDetailReady);
+        if (!open) { row.classList.remove('detail-ready'); return; }
+        row.classList.remove('detail-ready');
+        detail.addEventListener('transitionend', onDetailReady);
+        if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          row.classList.add('detail-ready');
+        } else {
+          readyTimer = setTimeout(function () {
+            readyTimer = null;
+            if (row.classList.contains('open')) row.classList.add('detail-ready');
+          }, 320);
+        }
       };
 
       var temp = row.querySelector('[data-f="temp"]');

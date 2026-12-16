@@ -3217,3 +3217,7 @@ body > svg:not([aria-hidden]) { position:absolute!important;width:0!important;he
   .att-expand svg { transition: none !important; }
   .att-row.open .att-detail { transition-delay: 0ms !important; }
 }
+
+/* 展开动画完成后放开裁切，让 .pselect-list 浮层不被详情容器截断；折叠/动画中仍保持 hidden */
+.att-row.detail-ready .att-detail,
+.att-row.detail-ready .att-detail-inner { overflow: visible !important; }
