@@ -225,7 +225,11 @@
           }
         }
       }
-      if ((delta || 1) > 0 && window.DawnMotion && window.DawnMotion.bloom) window.DawnMotion.bloom(flyTarget, flyFrom);
+      if ((delta || 1) > 0 && window.DawnMotion && window.DawnMotion.bloom) {
+        window.DawnMotion.bloom(flyTarget, flyFrom);
+      } else if (flyTarget) {
+        flyTarget.classList.remove('wc-flower-flying');   // 减少动态效果：直接显示，不播飞行
+      }
       if (ids.length === 1) U.toast(first.name + ' +' + (delta || 1) + ' 朵小红花', 'ok');
       else U.toast(ids.length + ' 位小朋友各 +' + (delta || 1) + ' 朵', 'ok');
     }

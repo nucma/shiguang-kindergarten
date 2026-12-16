@@ -2973,6 +2973,7 @@ body > svg:not([aria-hidden]) { position:absolute!important;width:0!important;he
 .wc-flower { flex: none; width: 24px; height: 24px; display: grid; place-items: center;
   color: var(--bloom-red, var(--red-d)); }   /* 花本身已有白色描边，不再加底色圆片 */
 .wc-flower .ic { width: 16px; height: 16px; }
+.wc-flower.wc-flower-flying { opacity: 0; transform: scale(.2); }
 .wc-who {
   display: inline-flex; align-items: center; gap: 8px; min-width: 0;
   padding: 3px 12px 3px 3px; border-radius: 999px;

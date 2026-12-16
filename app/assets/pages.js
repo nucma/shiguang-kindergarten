@@ -952,7 +952,9 @@
       '，点击记一杯水，按回车或空格也可以">' +
       '<div class="wc-head"><span class="wc-head-left">' +
       '<span class="wc-who">' + av(c, 'sm') + '<span class="wc-name">' + esc(c.name) + '</span></span>' +
-      (gotFlower ? '<span class="wc-flower" title="今天已因喝水获得小红花" aria-label="今天已因喝水获得小红花">' +
+      (gotFlower ? '<span class="wc-flower' +
+        (A.waterFlyFrom && String(A.waterFlyFrom.id) === String(c.id) ? ' wc-flower-flying' : '') +
+        '" title="今天已因喝水获得小红花" aria-label="今天已因喝水获得小红花">' +
         '<svg class="ic" aria-hidden="true"><use href="#ic-bloom"/></svg></span>' : '') +
       '</span>' +
       '<button class="wc-undo" type="button" data-wm="' + esc(c.id) + '" aria-label="撤销一杯水" title="撤销一杯">' +
@@ -1090,7 +1092,7 @@
       var already = todayWaterEntry(id);
       if (n === WATER_MAX && !already) {
         var cupRect = cd.querySelector('.wc-cup').getBoundingClientRect();
-        A.waterFlyFrom = { x: cupRect.left + cupRect.width / 2, y: cupRect.top + cupRect.height / 2 };
+        A.waterFlyFrom = { id: id, x: cupRect.left + cupRect.width / 2, y: cupRect.top + cupRect.height / 2 };
         updateCup(cd, n); ripple(cd);
         A.give(id, 1, WATER_REASON, [], function () { S.save(); paint(); });
       } else { S.save(); updateCup(cd, n); ripple(cd); }

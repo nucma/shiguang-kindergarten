@@ -47,7 +47,7 @@
       'style="width:112px;height:112px;filter:drop-shadow(0 8px 18px rgba(201,124,126,.35))">' +
       '<use href="#ic-bloom"/></svg>';
     stage.appendChild(flower);
-    var sx = from ? (from.x - cx) : 0, sy = from ? (from.y - cy) : 0;   // 从刚点满的杯子出发
+    var sx = 0, sy = 0;   // 花一律从屏幕正中心出现，再平滑飞向目标
     anim(flower, [
       { transform: 'translate(' + sx.toFixed(1) + 'px,' + sy.toFixed(1) + 'px) scale(.2) rotate(-30deg)', opacity: 0 },
       { transform: 'translate(' + sx.toFixed(1) + 'px,' + sy.toFixed(1) + 'px) scale(1.08) rotate(4deg)', opacity: 1, offset: .55 },
@@ -62,12 +62,16 @@
         { transform: 'translate(' + sx.toFixed(1) + 'px,' + sy.toFixed(1) + 'px) scale(1.06)', opacity: 1 },
         { transform: 'translate(' + tx.toFixed(1) + 'px,' + ty.toFixed(1) + 'px) scale(.34)', opacity: 1 }
       ], { duration: 560, delay: 500, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'forwards' });
-      anim(flower, [{ opacity: 1 }, { opacity: 0 }], { duration: 160, delay: 1050, fill: 'forwards' });
+      anim(flower, [{ opacity: 1 }, { opacity: 0 }], { duration: 160, delay: 1070, fill: 'forwards' });
+      var pending = target.classList.contains('wc-flower-flying');
+      if (pending) {
+        setTimeout(function () { target.classList.remove('wc-flower-flying'); }, 1060);
+      }
       anim(target, [
         { transform: 'scale(1)' },
         { transform: 'scale(1.4)', offset: .4 },
         { transform: 'scale(1)' }
-      ], { duration: 420, delay: 1020, easing: SPRING });
+      ], { duration: 420, delay: pending ? 1060 : 1020, easing: SPRING });
     } else {
       // 其它页面：停留后向上淡出，行为不变
       anim(flower, [
@@ -90,7 +94,7 @@
         ], { duration: 720, delay: 120, easing: 'cubic-bezier(.2,.7,.3,1)' });
       })(i);
     }
-    setTimeout(function () { if (stage.children.length) stage.innerHTML = ''; }, target ? 1320 : 1100);
+    setTimeout(function () { if (stage.children.length) stage.innerHTML = ''; }, target ? 1340 : 1100);
   }
   function clearBloom() {
     var stage = document.getElementById('__flower_stage');
