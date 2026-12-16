@@ -2969,6 +2969,10 @@ body > svg:not([aria-hidden]) { position:absolute!important;width:0!important;he
 .water-card:hover { box-shadow: var(--elev-2); transform: translateY(-1px); }
 .water-card:focus-visible, .wc-undo:focus-visible { outline: 2px solid var(--ok); outline-offset: 2px; }
 .wc-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 30px; }
+.wc-head-left { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.wc-flower { flex: none; width: 24px; height: 24px; display: grid; place-items: center;
+  border-radius: 50%; background: var(--red-soft); color: var(--bloom-red, var(--red-d)); }
+.wc-flower .ic { width: 16px; height: 16px; }
 .wc-who {
   display: inline-flex; align-items: center; gap: 8px; min-width: 0;
   padding: 3px 12px 3px 3px; border-radius: 999px;

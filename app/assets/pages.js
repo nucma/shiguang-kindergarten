@@ -943,14 +943,18 @@
     return Math.max(0, 20 * Math.sqrt(Math.max(0, (58 - y) / 10)));
   }
   /** 喝水卡：独立结构和类名，不套签到卡的 .att-card / .ok 天蓝顶条 */
-  function waterCard(c, n) {
+  function waterCard(c, n, gotFlower) {
     var key = String(c.id).replace(/[^\w-]/g, '');
     var rx = (waterHalf(n) + 0.4).toFixed(2);
     return '<div class="water-card' + (n >= WATER_MAX ? ' full' : '') + '" data-w="' + esc(c.id) +
       '" role="button" tabindex="0" aria-label="' + esc(c.name) + '，' + n + '/' + WATER_MAX + ' 杯' +
-      (n >= WATER_MAX ? '，已达标' : '') + '，点击记一杯水，按回车或空格也可以">' +
-      '<div class="wc-head">' +
+      (n >= WATER_MAX ? '，已达标' : '') + (gotFlower ? '，今天已因喝水获得小红花' : '') +
+      '，点击记一杯水，按回车或空格也可以">' +
+      '<div class="wc-head"><span class="wc-head-left">' +
       '<span class="wc-who">' + av(c, 'sm') + '<span class="wc-name">' + esc(c.name) + '</span></span>' +
+      (gotFlower ? '<span class="wc-flower" title="今天已因喝水获得小红花" aria-label="今天已因喝水获得小红花">' +
+        '<svg class="ic" aria-hidden="true"><use href="#ic-bloom"/></svg></span>' : '') +
+      '</span>' +
       '<button class="wc-undo" type="button" data-wm="' + esc(c.id) + '" aria-label="撤销一杯水" title="撤销一杯">' +
       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
       '<path d="M9 8 L5 12 L9 16"/><path d="M5 12 H14 a5 5 0 0 1 5 5"/></svg></button>' +
@@ -989,7 +993,9 @@
         return !l.void && !l.voided && l.reason === WATER_REASON && (l.at || '').slice(0, 10) === date;
       })[0] || null;
     }
-    var wcards = kids.map(function (c) { return waterCard(c, water[c.id] || 0); }).join('');
+    var wcards = kids.map(function (c) {
+      return waterCard(c, water[c.id] || 0, !!todayWaterEntry(c.id));
+    }).join('');
 
     var lowWater = kids.filter(function (c) { return (water[c.id] || 0) < 3; }).length;
 
