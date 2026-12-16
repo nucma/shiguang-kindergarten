@@ -3280,59 +3280,44 @@ body > svg:not([aria-hidden]) { position:absolute!important;width:0!important;he
 .hlth .p-b { padding: 8px; }
 .hlth .rec-card .p-b { padding: 0 4px 8px; }
 
-/* 记录列表双列：宽屏（≥1200）左右两列各约 600，窄屏一列居中 620，
-   第二列隐藏表头、按原顺序接成同一张表；只有 1 条时靠左 620（与卡片标题左对齐，不悬浮在中间） */
+/* 记录列表：每个孩子一张等宽等高的虚线卡片（宽屏两列、窄屏一列）
+   grid-auto-rows:1fr 让所有卡片同高、两列逐行对齐；表头与卡片共用 26/16/18/24/16% 列网格 */
 .hlth .rec-card .rd-cols {
   display: grid; grid-template-columns: minmax(0, 620px); justify-content: center;
+  grid-template-rows: 36px; grid-auto-rows: 1fr; row-gap: 8px;
 }
 .hlth .rec-card .rd-cols.is-one { justify-content: start; }
-.hlth .rec-card .rd-cols > .tbl + .tbl { margin-top: -8px; }
-@media (min-width: 1200px) {
-  .hlth .rec-card .rd-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 16px; }
-  .hlth .rec-card .rd-cols > .tbl + .tbl { margin-top: 0; }
-  .hlth .rec-card .rd-cols.is-one { grid-template-columns: minmax(0, 620px); justify-content: start; }
+.hlth .rec-card .rd-head {
+  grid-row: 1; grid-column: 1;
+  display: grid; grid-template-columns: 26% 16% 18% 24% 16%;
+  border: 1px solid transparent;
 }
-@media (max-width: 1199px) {
-  .hlth .rec-card .rd-cols > .tbl + .tbl thead { display: none; }
+.hlth .rec-card .rd-head2 { grid-column: 2; }
+.hlth .rec-card .rd-head span {
+  display: flex; align-items: center; justify-content: center;
+  padding: 0 12px; background: var(--slot); text-align: center;
+  font-size: 12px; line-height: 1.4; font-weight: 600; color: var(--ink3); letter-spacing: .02em;
 }
-
-/* 记录表：表头与数据逐列居中（孩子列头像+名字整体居中，操作列右对齐） */
-.hlth .rec-card .tbl { width: 100%; border-collapse: separate; border-spacing: 0 8px; table-layout: fixed; }
-.hlth .rec-card .tbl th {
-  height: 36px; padding: 10px 12px; text-align: center;
-  font-size: 12px; line-height: 1.4; font-weight: 600; color: var(--ink3);
-  background: var(--slot); letter-spacing: .02em;
-  border: 0;
+.hlth .rec-card .rd-row {
+  display: grid; grid-template-columns: 26% 16% 18% 24% 16%; align-items: center;
+  min-height: 54px;
+  background: var(--paper); border: 1px dashed var(--line); border-radius: var(--radius-sm);
 }
-/* 每条记录（每个孩子）各套一个虚线圆角框，和空状态卡片同一套虚线 */
-.hlth .rec-card .tbl td {
-  padding: 12px; vertical-align: middle; text-align: center;
-  font-size: 14px; line-height: 1.4;
-  background: var(--paper);
-  border: 0; border-top: 1px dashed var(--line); border-bottom: 1px dashed var(--line);
-}
-/* 首列：覆盖全站 .panel .tbl td:first-child 的 display:flex —— flex 单元格不再撑满行高，
-   窄屏换行时虚线框左下角会断；改回 table-cell 由 .kidc 负责居中排列 */
-.hlth .rec-card .tbl td:first-child {
-  display: table-cell !important;
-  vertical-align: middle !important;
-  border-left: 1px dashed var(--line);
-  border-radius: var(--radius-sm) 0 0 var(--radius-sm);
-  font-weight: 600; color: var(--ink);
-}
-.hlth .rec-card .tbl td:last-child {
-  border-right: 1px dashed var(--line);
-  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
-}
-/* 每行都是独立虚线框：覆盖全站 .panel .tbl tbody tr:last-child td{border-bottom:0}，
-   否则每张表最后一行（双列时两列都只有一行）底边虚线会消失 */
-.hlth .rec-card .tbl tbody tr:last-child td { border-bottom: 1px dashed var(--line); }
+.hlth .rec-card .rd-c { min-width: 0; padding: 12px; text-align: center; font-size: 14px; line-height: 1.4; }
+.hlth .rec-card .rd-c.kid { font-weight: 600; color: var(--ink); }
 .hlth .rec-card .kidc { display: inline-flex; align-items: center; gap: 7px; vertical-align: middle; }
 .hlth .rec-card .temp { font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ink); }
 .hlth .rec-card .temp.hot { color: var(--red-text); }
-.hlth .rec-card .tbl td.sym { color: var(--ink2); overflow-wrap: anywhere; }
-.hlth .rec-card .tbl td.disp { color: var(--ink3); overflow-wrap: anywhere; }
-.hlth .rec-card .tbl td.ops { text-align: right; white-space: nowrap; }
+.hlth .rec-card .rd-c.sym { color: var(--ink2); overflow-wrap: anywhere; }
+.hlth .rec-card .rd-c.disp { color: var(--ink3); overflow-wrap: anywhere; }
+.hlth .rec-card .rd-c.ops { text-align: right; white-space: nowrap; }
+@media (min-width: 1200px) {
+  .hlth .rec-card .rd-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 16px; }
+  .hlth .rec-card .rd-cols.is-one { grid-template-columns: minmax(0, 620px); justify-content: start; }
+}
+@media (max-width: 1199px) {
+  .hlth .rec-card .rd-head2 { display: none; }
+}
 .hlth .rec-card .icon-btn {
   width: 28px; height: 28px; min-height: 0; padding: 0; display: inline-grid; place-items: center;
   border: 0; background: var(--paper2); border-radius: var(--radius-sm); color: var(--ink3);
@@ -3382,9 +3367,11 @@ body > svg:not([aria-hidden]) { position:absolute!important;width:0!important;he
   .hlth .rec-card .icon-btn + .icon-btn { margin-left: 2px; }
   .hlth .rec-card .p-b { padding: 0 0 12px; }
   .hlth .rec-card .rd-cols { grid-template-columns: minmax(0, 1fr); }
-  .hlth .rec-card .tbl { table-layout: auto; }
-  .hlth .rec-card .tbl th, .hlth .rec-card .tbl td { padding: 10px 6px; }
-  .hlth .rec-card .tbl td.disp { white-space: normal; line-height: 1.35; }
+  .hlth .rec-card .rd-head, .hlth .rec-card .rd-row {
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, .74fr) minmax(0, 1.02fr) minmax(0, 1.18fr) minmax(94px, auto);
+  }
+  .hlth .rec-card .rd-head span, .hlth .rec-card .rd-c { padding: 10px 6px; }
+  .hlth .rec-card .rd-c.kid { padding-left: 8px; padding-right: 4px; }
   #view:has(.hlth) .phead { padding: 14px 0 12px; gap: 8px; }
 }
 @media (prefers-reduced-motion: reduce) {

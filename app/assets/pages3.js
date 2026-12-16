@@ -41,25 +41,24 @@
     var alerts = C.tempAlerts();
     var recs = C.list('health', function (h) { return h.date === date; });
 
-    /* 记录表：宽屏排两列（前一半在左列、后一半在右列，窄屏第二列表头隐藏、按原顺序接成一列）；
-       每个孩子一行，各套一个虚线圆角框 */
-    var half = Math.ceil(recs.length / 2);
-    function recTbl(list) {
-      return '<table class="tbl"><colgroup><col style="width:26%"><col style="width:16%"><col style="width:18%"><col style="width:24%"><col style="width:16%"></colgroup>' +
-        '<thead><tr><th>孩子</th><th>体温</th><th>症状</th><th>处置</th><th></th></tr></thead><tbody>' +
-        list.map(function (r) {
-          var hot = (parseFloat(r.temp) || 0) >= 37.2;
-          return '<tr><td><span class="kidc">' + kidSel(r.childId) + '</span></td>' +
-            '<td><span class="temp' + (hot ? ' hot' : '') + '">' + esc(r.temp || '—') + '</span></td>' +
-            '<td class="sym">' + esc((r.symptom || []).join('、') || '正常') + '</td>' +
-            '<td class="disp">' + esc(r.disposition || '—') + '</td>' +
-            '<td class="ops"><button class="icon-btn" data-he="' + r.id + '" aria-label="修改晨检记录"><svg class="ic"><use href="#ic-edit"/></svg></button>' +
-            '<button class="icon-btn" data-hd="' + r.id + '" aria-label="删除晨检记录"><svg class="ic"><use href="#ic-trash"/></svg></button></td></tr>';
-        }).join('') + '</tbody></table>';
-    }
+    /* 记录列表：每个孩子一张等宽等高的虚线卡片（宽屏两列、窄屏一列）；
+       表头与卡片共用同一套列网格（26/16/18/24/16%），逐列对齐 */
+    var HEAD = '<span>孩子</span><span>体温</span><span>症状</span><span>处置</span><span></span>';
     var recHtml = recs.length
-      ? '<div class="rd-cols' + (recs.length > half ? '' : ' is-one') + '">' +
-        recTbl(recs.slice(0, half)) + (recs.length > half ? recTbl(recs.slice(half)) : '') + '</div>'
+      ? '<div class="rd-cols' + (recs.length > 1 ? '' : ' is-one') + '">' +
+        '<div class="rd-head" aria-hidden="true">' + HEAD + '</div>' +
+        (recs.length > 1 ? '<div class="rd-head rd-head2" aria-hidden="true">' + HEAD + '</div>' : '') +
+        recs.map(function (r) {
+          var hot = (parseFloat(r.temp) || 0) >= 37.2;
+          return '<div class="rd-row">' +
+            '<span class="rd-c kid"><span class="kidc">' + kidSel(r.childId) + '</span></span>' +
+            '<span class="rd-c tempc"><span class="temp' + (hot ? ' hot' : '') + '">' + esc(r.temp || '—') + '</span></span>' +
+            '<span class="rd-c sym">' + esc((r.symptom || []).join('、') || '正常') + '</span>' +
+            '<span class="rd-c disp">' + esc(r.disposition || '—') + '</span>' +
+            '<span class="rd-c ops"><button class="icon-btn" data-he="' + r.id + '" aria-label="修改晨检记录"><svg class="ic"><use href="#ic-edit"/></svg></button>' +
+            '<button class="icon-btn" data-hd="' + r.id + '" aria-label="删除晨检记录"><svg class="ic"><use href="#ic-trash"/></svg></button></span>' +
+            '</div>';
+        }).join('')
       : '<div class="rec-empty">这一天还没有晨检记录</div>';
 
     root.innerHTML = head('晨检与体温', '体温写实测数字。异常先照顾孩子，再走保健室流程，不扣花。',
