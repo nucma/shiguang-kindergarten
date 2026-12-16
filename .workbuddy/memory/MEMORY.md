@@ -56,7 +56,7 @@
 - 已知收件人：2024169682@qq.com（用户称"2024那个QQ邮箱"）、admin@xiui.cc；发件用 QQ 邮箱连接器 2648273395@qq.com。
 
 ## 桌面安装包（Inno Setup，2026-12-16 定案）
-- 脚本 `.workbuddy/installer/setup.iss`，中文语言包 `ChineseSimplified.isl`（从 issrc 官方下载），作者 **李晓静&陈虎飞**（2026-12-17 用户改，AppPublisher；不要联系方式）。产物 `installer/shiguang-setup-v1.0.exe` + 英文路径副本 `F:/sg-installer/`（中文路径提权会触发 ShellExecEx 错误5，故输出用英文路径）。
+- 脚本 `.workbuddy/installer/setup.iss`，中文语言包 `ChineseSimplified.isl`（从 issrc 官方下载），作者 **李晓静&陈虎飞**（2026-12-17 用户改，AppPublisher；不要联系方式）。产物 `installer/shiguang-setup-v1.1.exe` + 英文路径副本 `F:/sg-installer/`（v1.0 旧包仍在）；v1.1 包 9,694,545 字节，SHA-256 e787c90c1664783c95fced428bc09c3ec94f0810f83ebf6f30442818352ff40d（中文路径提权会触发 ShellExecEx 错误5，故输出用英文路径）。
 - **权限定案**：用 `PrivilegesRequired=admin`，**不要** lowest+dialog。Inno 提权后默认就是「为所有用户安装」且不显示选择页（用户确认合理）；lowest+dialog 选"为所有用户"会二次提权报代码5。双击→UAC点是→装给所有用户。桌面/开始菜单快捷方式用 [Tasks] 勾选保留。
 - 打包内容：exe + WebView2Loader.dll + app/网页版(单机网页)。
 
@@ -68,7 +68,7 @@
 - 验收证据 `.workbuddy/duty-evidence/`（result.json 17/17 + 4截图）。**未提交/未推送/未重编译exe**。
 
 ## 关于页与教室端免验证（2026-12-16 用户拍板）
-- **关于页**（三端可进，教师端侧栏「管理」组 about 路由）：作者 **李晓静&陈虎飞**（2026-12-17 用户改，无联系方式）、版本 APP_VERSION='v1.0'（app.js 集中常量，侧栏引用）、检测更新（GitHub releases/latest→Gitee 兜底，8s超时，file:// CORS失败给友好提示+手动链接）、运行日志双Tab（操作日志+错误日志，store.js 独立键 sg_runlog_v2，各200条滚动，logOp/logError 埋点于给花/撤销/值日/签到/兑换等，清空二次确认）。证据 .workbuddy/about-evidence/（25/25）。
+- **关于页**（三端可进，教师端侧栏「管理」组 about 路由）：作者 **李晓静&陈虎飞**（2026-12-17 用户改，无联系方式）、版本 APP_VERSION='v1.1'（app.js 集中常量，侧栏/关于页共用；BUILD_DATE 2026-12-17）、检测更新（GitHub releases/latest→Gitee 兜底，8s超时，file:// CORS失败给友好提示+手动链接）、运行日志双Tab（操作日志+错误日志，store.js 独立键 sg_runlog_v2，各200条滚动，logOp/logError 埋点于给花/撤销/值日/签到/兑换等，清空二次确认）。证据 .workbuddy/about-evidence/（25/25）。
 - **教室端免验证**：#/classroom 不再要6位授权码；首次无 `sg_classroom_class` 显示选班页（班级名+年级），确认后存本地标记进大屏；顶栏「切换班级」可改。假设：只改显示/年级口径，不做多班数据隔离。deviceGate/S.deviceBound 保留供教师端设置用。大屏仍只读。
 - **喝水打卡独立**：从工具箱搬出成侧栏「班级」组独立导航项 water（A.pages.water），22人杯子墙+满8杯给花+防重+清空；工具箱只剩计时器。教室端 tools tab 文案「喝水」→「工具」（避免第二打卡入口）。
 - **值日生命名**：显示文案统一改「班级值日」（导航+页面标题），数据字段 duties/dutyLog、路由 duty、store 函数不动。
@@ -101,3 +101,13 @@
 - stash→merge→pop 3文件冲突(app.js/pages.js/style.css)。**根因诊断：app.js/pages.js 整文件冲突是行尾差异(aron CRLF vs 我stash LF)，归一化三方合并干净解决；style.css 是真块冲突(双方文末各追加一段)，保留双方拼接**。LF/CRLF 坑再次印证。
 - **额外修复**：发现 dist 的 pages2.js/pages3.js/ui.js 是旧版(csel=0)，已 app→dist 同步，现共享JS/CSS sha256全一致。
 - 全锚点42项(我28+aron14)全PASS；验收 `.workbuddy/merge-evidence2/result.json` 15/15，大屏截图确认无黑圈。stash@{0}/@{1} 保留未drop。仍未提交/推送/编译exe。
+
+## v1.1 发布与侧栏精简（2026-12-17 用户拍板）
+- **侧栏 3 组**（app.js App.nav）：班级日常(9: 全班状态/积分明细/每日签到/喝水打卡/班级值日/观察速记/随机选人/随机分组/班级工具箱) → 保育与红花(6: 晨检与体温/服药委托/缺勤追踪/在园动态/兑换台/班级数据) → 管理(3: 孩子名册/**关于拾光**/设置)，关于拾光紧邻在设置上方。删失效的交接班(`handover`)/物品代管(`danger`)；`tree` 兜底仍在（映射 score）。child/kidwall/careBoard 不进侧栏。
+- **作者署名**：关于页与安装包 AppPublisher 均为「李晓静&陈虎飞」；删除联系行 mailto，全站不得出现 XIUI/admin@xiui.cc/mailto。setup.iss 仍为未跟踪文件（历史惯例）。
+- **版本 v1.1**：APP_VERSION 唯一源（app.js），pages2 关于页兜底同改；改版本必须同步 `app/assets` → `dist/assets`（app.js、pages2.js）+ 重跑 build.sh + ISCC；dist/index.html 仅在 style.css 变化时重建内联。
+- **走全套定义（本次执行）**：升版 → 静态校验+网页探针+桌面 exe CDP 探针 → commit → tag `v1.1` → push gitee+github main+tag → 双平台创建 Release 并传安装包 → 发通知邮件。
+- **双平台 Release**：GitHub id 485151478（public，匿名 releases/latest=200 可用）；Gitee id 1464618（仓库仍 private，匿名 fallback 待公开后可用）。资产名统一 `shiguang-setup-v1.1.exe`，两份 sha256 与本地一致。
+- **发布脚本/凭据**：GitHub 用 ~/.git-credentials 里的 `gho_` token（scopes gist,repo,workflow）走 curl REST + uploads.github.com；Gitee 用 ~/.workbuddy/mcp.json 的 Bearer token 走 api/v5 create-release + attach_files（multipart）。脚本在 `.workbuddy/release-v1.1-evidence/`（publish-github.py / publish-gitee.py），令牌不打印。
+- **验收证据** `.workbuddy/release-v1.1-evidence/`：静态 16/16 + 网页探针 15/15 + 桌面 exe CDP 6/6；截图 01-overview-sidebar / 02-about / 03-about-390 / 04-classroom-pick / 01-desktop-about-v11。**注意**：build.sh 后 exe 在 `F:/0Project/.shiguang-target/release/`，要手动拷回 `platform/apps/desktop/tauri/release/` 再 ISCC。
+- **通知邮件（v1.1 发布）**：已发（queued=true，Sent 已见）：发件 2648273395@qq.com，收件 2024169682@qq.com + admin@xiui.cc，抄送 admin@nucma.cn；主题「【拾光班级工作台】v1.1 正式发布 · 安装包已上传 Gitee + GitHub」。QQ 邮箱确认令牌有效期约 5 分钟，过期须重走两阶段确认。
