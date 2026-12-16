@@ -13,9 +13,56 @@
     try { el.animate(frames, opt); } catch (e) { }
   };
 
+  /* ---------- 1b. 喝水得花：以徽章真实位置为终点做 FLIP，落点天然重合 ---------- */
+  function flyToBadge(target) {
+    if (REDUCED || !target || !target.getBoundingClientRect) return false;
+    var wasPending = target.classList.contains('wc-flower-flying');
+    // 徽章飞行中带 scale(.2)，直接量它会得到偏移的框；改由稳定的父容器推算最终位置
+    var head = target.closest('.wc-head'), who = target.parentNode && target.parentNode.querySelector('.wc-who');
+    if (!head || !who) return false;
+    var hr = head.getBoundingClientRect(), wr = who.getBoundingClientRect();
+    var r = { left: wr.right + 6, top: hr.top + (hr.height - 24) / 2, width: 24, height: 24 };
+
+    var old = document.getElementById('__flower_fly');
+    if (old) old.remove();
+    var wrap = document.createElement('div');
+    wrap.id = '__flower_fly';
+    wrap.style.cssText = 'position:absolute;left:' + (r.left + window.scrollX) + 'px;top:' + (r.top + window.scrollY) + 'px;width:' + r.width +
+      'px;height:' + r.height + 'px;z-index:9000;pointer-events:none;display:grid;place-items:center';
+    wrap.innerHTML = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:16px;height:16px;' +
+      'filter:drop-shadow(0 6px 14px rgba(201,124,126,.35))"><use href="#ic-bloom"/></svg>';
+    document.body.appendChild(wrap);
+
+    var cx = window.innerWidth / 2, cy = window.innerHeight / 2;
+    var dx = cx - (r.left + r.width / 2), dy = cy - (r.top + r.height / 2);
+    var S = 7;   // 16px 徽章放大 7 倍 ≈ 屏幕中心的 112px 大花
+    anim(wrap, [
+      { transform: 'translate(' + dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px) scale(' + S + ') rotate(-24deg)', opacity: 0 },
+      { transform: 'translate(' + dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px) scale(' + S + ') rotate(0deg)', opacity: 1, offset: .22 },
+      { transform: 'translate(' + dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px) scale(' + S + ')', opacity: 1, offset: .42 },
+      { transform: 'translate(0,0) scale(1)', opacity: 1 }
+    ], { duration: 900, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'forwards' });
+    anim(wrap, [{ opacity: 1 }, { opacity: 0 }], { duration: 120, delay: 900, fill: 'forwards' });
+    setTimeout(function () {
+      // 落地这一帧直接对齐徽章当前真实位置，修正与交叉淡入同时发生，看不到位移
+      target.classList.remove('wc-flower-flying');
+      var br = target.getBoundingClientRect();
+      wrap.getAnimations().forEach(function (a) { a.cancel(); });
+      wrap.style.left = (br.left + window.scrollX) + 'px';
+      wrap.style.top = (br.top + window.scrollY) + 'px';
+      wrap.style.transform = 'none';
+      wrap.style.opacity = '1';
+      anim(wrap, [{ opacity: 1 }, { opacity: 0 }], { duration: 120, fill: 'forwards' });
+      anim(target, [{ opacity: 0 }, { opacity: 1 }], { duration: 120, fill: 'forwards' });
+    }, 900);
+    setTimeout(function () { if (wrap.parentNode) wrap.remove(); }, 1400);
+    return true;
+  }
+
   /* ---------- 1. 给花：屏幕正中央弹出品牌花朵 logo，绽放 + 光环 + 粒子 ---------- */
   function bloom(target, from) {
     if (REDUCED) return;
+    if (target && flyToBadge(target)) return;   // 喝水飞花：终点就是徽章本身
     var cx = window.innerWidth / 2, cy = window.innerHeight / 2; // 视觉正中
 
     // 居中容器（一次性，重复点则复用并重置）
@@ -60,11 +107,11 @@
     ], { duration: 520, easing: 'cubic-bezier(.3,1.4,.5,1)', fill: 'forwards' });
     if (target && target.getBoundingClientRect) {
       // 喝水卡：大花绽放后平滑飞到胶囊旁的小花标识，再让标识弹一下
-      // 目标这时还带着“飞行中”的 scale(.2)，先清掉内联缩放再量真实位置
-      var oldInline = target.style.transform;
-      target.style.transform = 'none';
+      // 目标这时还带着“飞行中”的 scale(.2)：先临时摘类量真实中心，再放回去
+      var wasPending = target.classList.contains('wc-flower-flying');
+      if (wasPending) target.classList.remove('wc-flower-flying');
       var r = target.getBoundingClientRect();
-      target.style.transform = oldInline;
+      if (wasPending) target.classList.add('wc-flower-flying');
       var tx = r.left + r.width / 2 - bx, ty = r.top + r.height / 2 - by;
       // 连续缩放到与胶囊标识同样的视觉尺寸（112px -> 16px），不做中途消失再出现
       anim(flower, [
@@ -74,19 +121,9 @@
       // 到达后 120ms 交叉过渡：大花淡出、标识淡入，看起来是同一朵花落地
       var pending = target.classList.contains('wc-flower-flying');
       if (pending) {
-        // 标识别前处于 scale(.2)，量到的中心会偏；落地时按真实中心做最后 120ms 校正
-        setTimeout(function () {
-          target.classList.remove('wc-flower-flying');
-          var rr = target.getBoundingClientRect();
-          var ntx = rr.left + rr.width / 2 - bx, nty = rr.top + rr.height / 2 - by;
-          anim(flower, [
-            { transform: 'translate(' + tx.toFixed(1) + 'px,' + ty.toFixed(1) + 'px) scale(.143)', opacity: 1 },
-            { transform: 'translate(' + ntx.toFixed(1) + 'px,' + nty.toFixed(1) + 'px) scale(.143)', opacity: 0 }
-          ], { duration: 120, fill: 'forwards' });
-        }, 1200);
-      } else {
-        anim(flower, [{ opacity: 1 }, { opacity: 0 }], { duration: 120, delay: 1200, fill: 'forwards' });
+        setTimeout(function () { target.classList.remove('wc-flower-flying'); }, 1200);
       }
+      anim(flower, [{ opacity: 1 }, { opacity: 0 }], { duration: 120, delay: 1200, fill: 'forwards' });
       anim(target, [{ opacity: 0 }, { opacity: 1 }], { duration: 120, delay: 1200, fill: 'forwards' });
     } else {
       // 其它页面：停留后向上淡出，行为不变
@@ -115,6 +152,8 @@
   function clearBloom() {
     var stage = document.getElementById('__flower_stage');
     if (stage) stage.innerHTML = '';
+    var fly = document.getElementById('__flower_fly');
+    if (fly && fly.parentNode) fly.remove();
   }
 
   /* ---------- 2. 数字滚动（Upvote 的 roll 手法） ---------- */
