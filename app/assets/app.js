@@ -207,7 +207,7 @@
     var merged = ids.map(function (id) {
       return { c: S.child(id), n: S.bigOf(id), was: before[id] };
     }).filter(function (x) { return x.n > x.was; });
-    if (merged.length) {
+    if (merged.length && !App.waterFlyFrom) {   // 喝水给花优先走飞行分支，避免合成特效吞掉标识
       // 合成特效独占：清掉可能残留的居中 logo 花，避免两朵花叠加卡顿
       if (window.DawnMotion && window.DawnMotion.clear) window.DawnMotion.clear();
       var m = merged[0];

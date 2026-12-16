@@ -47,7 +47,11 @@
       'style="width:112px;height:112px;filter:drop-shadow(0 8px 18px rgba(201,124,126,.35))">' +
       '<use href="#ic-bloom"/></svg>';
     stage.appendChild(flower);
-    var sx = 0, sy = 0;   // 花一律从屏幕正中心出现，再平滑飞向目标
+    // 花在舞台内的实际中心可能因行高略偏，先量出来再做坐标补偿
+    flower.style.transform = 'none';
+    var baseRect = flower.getBoundingClientRect();
+    var bx = baseRect.left + baseRect.width / 2, by = baseRect.top + baseRect.height / 2;
+    var sx = cx - bx, sy = cy - by;   // 花一律从屏幕正中心出现，再平滑飞向目标
     anim(flower, [
       { transform: 'translate(' + sx.toFixed(1) + 'px,' + sy.toFixed(1) + 'px) scale(.2) rotate(-30deg)', opacity: 0 },
       { transform: 'translate(' + sx.toFixed(1) + 'px,' + sy.toFixed(1) + 'px) scale(1.08) rotate(4deg)', opacity: 1, offset: .55 },
@@ -56,18 +60,32 @@
     ], { duration: 520, easing: 'cubic-bezier(.3,1.4,.5,1)', fill: 'forwards' });
     if (target && target.getBoundingClientRect) {
       // 喝水卡：大花绽放后平滑飞到胶囊旁的小花标识，再让标识弹一下
+      // 目标这时还带着“飞行中”的 scale(.2)，先清掉内联缩放再量真实位置
+      var oldInline = target.style.transform;
+      target.style.transform = 'none';
       var r = target.getBoundingClientRect();
-      var tx = r.left + r.width / 2 - cx, ty = r.top + r.height / 2 - cy;
+      target.style.transform = oldInline;
+      var tx = r.left + r.width / 2 - bx, ty = r.top + r.height / 2 - by;
       // 连续缩放到与胶囊标识同样的视觉尺寸（112px -> 16px），不做中途消失再出现
       anim(flower, [
         { transform: 'translate(' + sx.toFixed(1) + 'px,' + sy.toFixed(1) + 'px) scale(1.06)', opacity: 1 },
         { transform: 'translate(' + tx.toFixed(1) + 'px,' + ty.toFixed(1) + 'px) scale(.143)', opacity: 1 }
       ], { duration: 720, delay: 480, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'forwards' });
       // 到达后 120ms 交叉过渡：大花淡出、标识淡入，看起来是同一朵花落地
-      anim(flower, [{ opacity: 1 }, { opacity: 0 }], { duration: 120, delay: 1200, fill: 'forwards' });
       var pending = target.classList.contains('wc-flower-flying');
       if (pending) {
-        setTimeout(function () { target.classList.remove('wc-flower-flying'); }, 1200);
+        // 标识别前处于 scale(.2)，量到的中心会偏；落地时按真实中心做最后 120ms 校正
+        setTimeout(function () {
+          target.classList.remove('wc-flower-flying');
+          var rr = target.getBoundingClientRect();
+          var ntx = rr.left + rr.width / 2 - bx, nty = rr.top + rr.height / 2 - by;
+          anim(flower, [
+            { transform: 'translate(' + tx.toFixed(1) + 'px,' + ty.toFixed(1) + 'px) scale(.143)', opacity: 1 },
+            { transform: 'translate(' + ntx.toFixed(1) + 'px,' + nty.toFixed(1) + 'px) scale(.143)', opacity: 0 }
+          ], { duration: 120, fill: 'forwards' });
+        }, 1200);
+      } else {
+        anim(flower, [{ opacity: 1 }, { opacity: 0 }], { duration: 120, delay: 1200, fill: 'forwards' });
       }
       anim(target, [{ opacity: 0 }, { opacity: 1 }], { duration: 120, delay: 1200, fill: 'forwards' });
     } else {
