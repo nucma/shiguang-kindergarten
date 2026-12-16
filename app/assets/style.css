@@ -3194,15 +3194,25 @@ body > svg:not([aria-hidden]) { position:absolute!important;width:0!important;he
 .att-actions { margin-top: 14px; gap: 12px; border-top: 1px dashed var(--line); padding-top: 14px; }
 
 /* =========================================================
-   每日签到 · 下拉菜单动效（覆盖式，整块删除即可完全回滚）
-   仅展开动效；不改 display:none/block、JS 关闭逻辑、颜色与 token。
+   每日签到 · 行展开动效（覆盖式，整块删除即可完全回滚）
+   仅展开/收起过渡；不改 display:none/block、JS 逻辑、颜色与 token。
    ========================================================= */
-.pselect-list { transform-origin: top center; }
-.pselect.open .pselect-list { animation: pselectIn 180ms var(--ease-out) both; }
-@keyframes pselectIn {
-  from { opacity: 0; transform: translateY(-6px) scale(.98); }
-  to { opacity: 1; transform: none; }
+.att-detail {
+  display: grid !important; grid-template-rows: 0fr; overflow: hidden;
+  opacity: 0; transform: translateY(-4px);
+  transition: grid-template-rows 180ms var(--ease-out),
+              opacity 180ms var(--ease-out),
+              transform 180ms var(--ease-out);
 }
+.att-row.open .att-detail {
+  grid-template-rows: 1fr; opacity: 1; transform: none;
+  transition-duration: 240ms; transition-delay: 40ms;
+}
+.att-detail-inner { min-height: 0; overflow: hidden; }
+.att-expand svg { transition: transform 180ms var(--ease-out); }
+.att-row.open .att-expand svg { transition-duration: 240ms; transition-delay: 40ms; }
 @media (prefers-reduced-motion: reduce) {
-  .pselect.open .pselect-list { animation: none !important; }
+  .att-detail, .att-detail-inner { transition: none !important; transform: none !important; }
+  .att-expand svg { transition: none !important; }
+  .att-row.open .att-detail { transition-delay: 0ms !important; }
 }

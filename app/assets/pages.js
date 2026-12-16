@@ -97,7 +97,7 @@
         '</span>' +
         '<button type="button" class="att-expand" aria-expanded="false" aria-label="展开' + name + '的晨检记录">' + CHEVRON + '</button>' +
         '</div>' +
-        '<div class="att-detail">' +
+        '<div class="att-detail"><div class="att-detail-inner">' +
         '<div class="att-health">' +
         '<div class="att-field"><label for="t-' + c.id + '">体温 ℃</label>' +
         '<input id="t-' + c.id + '" class="att-inp" type="text" inputmode="decimal" data-f="temp" value="' + esc((r && r.temp) || '') + '" placeholder="36.5">' +
@@ -110,7 +110,7 @@
         '<input id="n-' + c.id + '" class="att-inp" type="text" data-f="note" value="' + esc((r && r.note) || '') + '" placeholder="选填，例：已告知家长"></div>' +
         '<button type="button" class="att-btn" data-act="normal">全部正常</button>' +
         '<button type="button" class="att-btn primary att-save" data-act="save">保存</button>' +
-        '</div></div></section>';
+        '</div></div></div></section>';
     }
 
     var sorted = kids.slice().sort(function (a, b) {
