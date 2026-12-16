@@ -871,6 +871,7 @@ body.role-parent .main { padding: 20px 16px 40px; }
   background: repeating-linear-gradient(115deg, transparent 0 10px, rgba(255,255,255,.2) 10px 18px); }
 .fsd.warn .fsd-track-fill { background: linear-gradient(180deg, #F5795F, #E8453F); }
 .fsd.done .fsd-track-fill { background: linear-gradient(180deg, #FF7E85, #F0454B); }
+.fsd.done .fsd-track-fill, .fsd.done .fsd-runner { transition: none; }   /* 终点瞬间对齐彩带起点，不让缓动拖后腿 */
 .fsd-finish { position: absolute; right: -8px; bottom: calc(var(--trk) - 10px); width: 6px; height: clamp(34px, 6.6vh, 56px);
   background: linear-gradient(180deg, #9C7A58, #7E6244); border-radius: 3px; }
 .fsd-finish::before { content: ''; position: absolute; top: -2px; left: 5px; border: 13px solid transparent;
@@ -896,9 +897,26 @@ body.role-parent .main { padding: 20px 16px 40px; }
 .fsd.done .fsd-runner img { animation: fsdJump .5s var(--spring, cubic-bezier(.34,1.4,.5,1)) infinite alternate; }
 .fsd.done .fsd-run-shadow { animation: none; opacity: .35; }
 @keyframes fsdJump { from { transform: translateY(0) rotate(0) scale(1); } to { transform: translateY(-20%) rotate(-5deg) scale(1.04); } }
-.fsd-burst { position: absolute; left: 50%; bottom: 40px; width: 0; height: 0; z-index: 4; pointer-events: none; }
-.fsd-burst i { position: absolute; left: 0; top: 0; width: 10px; height: 10px; border-radius: 2px; opacity: 0; animation: fsdPop 1.15s ease-out forwards; }
-@keyframes fsdPop { 0% { transform: translate(0,0) rotate(0) scale(1); opacity: 1; } 100% { transform: translate(var(--dx), var(--dy)) rotate(var(--rot)) scale(.5); opacity: 0; } }
+.fsd-burst { position: absolute; left: 50%; bottom: calc(var(--zoo-h) * .5 + 20px); width: 0; height: 0; z-index: 4; pointer-events: none; }
+.fsd-burst i, .fsd-burst b { position: absolute; left: 0; top: 0; opacity: 0; will-change: transform, opacity; }
+.fsd-burst i { width: 9px; height: 9px; border-radius: 2px; background: var(--c, #fff); box-shadow: 0 1px 2px rgba(0,0,0,.12); animation: fsdPop 1.45s cubic-bezier(.15,.75,.35,1) forwards; }
+.fsd-burst b { width: 7px; height: 26px; border-radius: 3px; background: var(--c, #fff); box-shadow: 0 1px 2px rgba(0,0,0,.12); transform-origin: 50% 0; animation: fsdRibbon 1.6s cubic-bezier(.15,.75,.35,1) forwards; }
+.fsd-burst-ring { position: absolute; left: 0; top: 0; width: 54px; height: 54px; border-radius: 50%;
+  border: 5px solid rgba(255,212,94,.85); box-shadow: 0 0 0 4px rgba(240,69,75,.18);
+  animation: fsdRing .7s ease-out forwards; }
+@keyframes fsdPop {
+  0% { transform: translate(0,0) rotate(0) scale(.3); opacity: 0; }
+  12% { opacity: 1; transform: translate(calc(var(--dx) * .22), calc(var(--dy) * .3)) rotate(calc(var(--rot) * .15)) scale(1); }
+  68% { opacity: 1; }
+  100% { transform: translate(var(--dx), calc(var(--dy) + 150px)) rotate(var(--rot)) scale(.85); opacity: 0; }
+}
+@keyframes fsdRibbon {
+  0% { transform: translate(0,0) rotate(0) scaleY(.2); opacity: 0; }
+  14% { opacity: 1; transform: translate(calc(var(--dx) * .26), calc(var(--dy) * .38)) rotate(calc(var(--rot) * .2)) scaleY(1); }
+  70% { opacity: 1; }
+  100% { transform: translate(var(--dx), calc(var(--dy) + 190px)) rotate(var(--rot)) scaleY(.8); opacity: 0; }
+}
+@keyframes fsdRing { 0% { transform: translate(-50%,-50%) scale(.15); opacity: .9; } 100% { transform: translate(-50%,-50%) scale(3.4); opacity: 0; } }
 /* 生肖选择条 */
 .fsd-pick {
   position: relative; z-index: 5; display: flex; flex-wrap: wrap; gap: clamp(4px, .5vw, 8px); justify-content: center;
@@ -1306,7 +1324,8 @@ html.sg-desktop body.role-classroom.kids-mode .tree-stage { min-height: calc(100
   transition: width .35s linear; }
 @media (prefers-reduced-motion: reduce) {
   .sg-clock-hour, .sg-clock-min, .sg-clock-arc, .ttrack-fill, .fsd-track-fill, .fsd-runner { transition: none; }
-  .fsd-runner img, .fsd-run-shadow, .fsd-digit.flip, .fsd-num.flash { animation: none !important; }
+  .fsd-runner img, .fsd-run-shadow, .fsd-digit.flip, .fsd-num.flash, .fsd-burst i, .fsd-burst b, .fsd-burst-ring { animation: none !important; }
+  .fsd-burst { display: none; }
 }
 
 /* =========================================================

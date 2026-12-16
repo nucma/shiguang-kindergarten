@@ -804,14 +804,24 @@
       if (left <= 0) end();
     }
     function burst() {
+      // 从动物当前位置向上喷：短纸屑 + 长飘带 + 扩散光圈
       burstEl.style.left = runEl.style.left;
-      var cols = ['#F0454B', '#FFD45E', '#6FC169', '#6BB8E8', '#C9A7E8', '#F7A9A0'], h = '';
-      for (var i = 0; i < 28; i++) {
-        var a = (-90 + (Math.random() * 120 - 60)) * Math.PI / 180, r = 60 + Math.random() * 150;
-        h += '<i style="background:' + cols[i % cols.length] + ';--dx:' + (Math.cos(a) * r).toFixed(0) + 'px;--dy:' + (Math.sin(a) * r * 0.9 + 50).toFixed(0) + 'px;--rot:' + ((Math.random() * 720 - 360) | 0) + 'deg;animation-delay:' + (Math.random() * 140).toFixed(0) + 'ms"></i>';
+      var cols = ['#F0454B', '#FFD45E', '#6FC169', '#5BB8E8', '#C9A7E8', '#F7A9A0', '#FFFFFF'];
+      function piece(pick) {
+        var ang = (-168 + Math.random() * 156) * Math.PI / 180;   // 全部朝上
+        var dist = 90 + Math.random() * 190;
+        return '--dx:' + (Math.cos(ang) * dist).toFixed(0) + 'px;' +
+               '--dy:' + (Math.sin(ang) * dist).toFixed(0) + 'px;' +
+               '--rot:' + ((Math.random() * 900 - 450) | 0) + 'deg;' +
+               '--c:' + cols[(Math.random() * cols.length) | 0] + ';' +
+               'animation-delay:' + (Math.random() * 160).toFixed(0) + 'ms;' +
+               'animation-duration:' + (1.2 + Math.random() * .7).toFixed(2) + 's;';
       }
+      var h = '<span class="fsd-burst-ring"></span>';
+      for (var i = 0; i < 38; i++) h += '<i style="' + piece() + '"></i>';
+      for (var j = 0; j < 16; j++) h += '<b style="' + piece() + '"></b>';
       burstEl.innerHTML = h;
-      setTimeout(function () { if (burstEl) burstEl.innerHTML = ''; }, 1600);
+      setTimeout(function () { if (burstEl) burstEl.innerHTML = ''; }, 2400);
     }
     function end() {
       if (ended) return;
@@ -847,7 +857,7 @@
         if (left > total) total = left;
         if (left < 0) left = 0;
         if (ended && left > 0) {
-          ended = false; box.classList.remove('done');
+          ended = false; box.classList.remove('done'); burstEl.innerHTML = '';
           numEl.classList.remove('flash'); numEl.removeAttribute('data-s');
           tmr = setInterval(tick, 1000);
         }
