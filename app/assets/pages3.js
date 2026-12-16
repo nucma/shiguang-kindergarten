@@ -281,6 +281,7 @@
           o.escalated = false;
           C.add('absence', o);
           S.setAtt(o.childId, o.date, { status: 'leave' });
+          S.logOp('缺勤登记 · ' + ((S.child(o.childId) || {}).name || '幼儿') + ' · ' + o.date + ' · ' + o.type);
           U.toast('缺勤已登记', 'ok'); A.state.cdate = o.date; A.go('absence');
         }
       });

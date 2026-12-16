@@ -4,7 +4,7 @@
    ========================================================= */
 (function () {
   var S = Store, esc = UI.esc;
-  var COLLS = ['health', 'medicine', 'absence', 'daily', 'observations', 'handovers', 'danger'];
+  var COLLS = ['health', 'medicine', 'absence', 'daily', 'observations', 'dailystatus'];
 
   function seed(DB) {
     var src = DB.children || [];
@@ -35,19 +35,12 @@
       daily: [
         { id: S.uid('cr'), childId: c[0].id, date: t, category: 'meal', value: '午餐吃完', note: '', at: at },
         { id: S.uid('cr'), childId: c[0].id, date: t, category: 'nap', value: '午睡 12:30–14:00', note: '', at: at },
-        { id: S.uid('cr'), childId: c[1].id, date: t, category: 'mood', value: '情绪愉快', note: '入园时有点哭，后来自己玩了', at: at },
         { id: S.uid('cr'), childId: c[2].id, date: t, category: 'activity', value: '区域活动：建构区', note: '', at: at }
       ],
       // 观察速记：一句话 + 照片 + 六维标签，汇入期末评语素材
       observations: [
         { id: S.uid('cr'), childId: c[0].id, date: d(-1), text: '午睡后自己叠被子，还帮旁边小朋友拉了拉被角', tags: ['self', 'help'], photo: '', at: at },
         { id: S.uid('cr'), childId: c[1].id, date: t, text: '讲故事时声音响亮，敢看着大家说', tags: ['brave'], photo: '', at: at }
-      ],
-      handovers: [
-        { id: S.uid('cr'), date: t, from: '早班', to: '午班', text: '陈奕礼午后需复测体温；王小明服药在午饭后。', done: false, at: at }
-      ],
-      danger: [
-        { id: S.uid('cr'), childId: c[5].id, date: t, item: '小珠子两颗', foundBy: '李老师', keptBy: '李老师', returnedTo: '家长', returnedAt: '16:20', at: at }
       ]
     };
   }
@@ -83,6 +76,22 @@
   }
 
   /* ---------------- 专用查询 ---------------- */
+
+  /** 在园动态打卡：按孩子+日期取当日状态（每人每天一条） */
+  function dailyStatusOf(childId, date) {
+    var d = date || S.today();
+    return list('dailystatus', function (r) { return r.childId === childId && r.date === d; })[0] || null;
+  }
+  /** 在园动态打卡：upsert（不存在则建，存在则更新） */
+  function setDailyStatus(childId, date, patch) {
+    var d = date || S.today();
+    var r = dailyStatusOf(childId, d);
+    if (r) { update('dailystatus', r.id, patch); return r; }
+    var o = { childId: childId, date: d, meal: '', nap: '', note: '' };
+    for (var k in patch) o[k] = patch[k];
+    return add('dailystatus', o);
+  }
+
 
   /** 连续 n 个工作日体温都 >= 37.2 才预警，单日高不算 */
   function tempTrend(childId, n, endDate) {
@@ -185,25 +194,13 @@
       .sort(function (a, b) { return b.items.length - a.items.length; });
   }
 
-  function handoversOf(date) {
-    var d = date || S.today();
-    return list('handovers', function (x) { return x.date === d; });
-  }
-  function dangerOf(date) {
-    var d = date || S.today();
-    return list('danger', function (x) { return x.date === d; });
-  }
-  function dangerPending() {
-    return list('danger', function (x) { return !x.returnedAt; });
-  }
-
   window.Care = {
     init: ensure, list: list, find: find, add: add, update: update, remove: remove,
     tempTrend: tempTrend, tempAlerts: tempAlerts, healthAlerts: healthAlerts,
     pendingMedicine: pendingMedicine, continuousAbsence: continuousAbsence, absenceAlerts: absenceAlerts,
     dailyOf: dailyOf, dailyByDate: dailyByDate,
+    dailyStatusOf: dailyStatusOf, setDailyStatus: setDailyStatus,
     observationsOf: observationsOf, commentMaterial: commentMaterial,
-    handoversOf: handoversOf, dangerOf: dangerOf, dangerPending: dangerPending,
     COLLS: COLLS
   };
 })();

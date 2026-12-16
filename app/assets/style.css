@@ -3460,3 +3460,137 @@ body > svg:not([aria-hidden]) { position:absolute!important;width:0!important;he
   .csel.open .csel-list { animation: none; }
   .csel-chev { transition: none; }
 }
+
+/* =========================================================
+   融合补回：心情徽章（黑圈修复）+ 关于页 / 教室端选班
+   —— 以 aron 视觉 token 体系为基底，仅补回本地功能所需样式
+   ========================================================= */
+.kw-mood {
+  position: absolute; right: -4px; bottom: -4px;
+  width: 24px; height: 24px; box-sizing: border-box;
+  display: grid; place-items: center; border-radius: 50%;
+  background: var(--paper); border: 2px solid var(--paper);
+  color: var(--ink3); box-shadow: 0 1px 3px rgba(0, 0, 0, .12);
+}
+.kw-mood svg { width: 100%; height: 100%; display: block; }
+.kw-mood.m-none { color: var(--ink3); }
+.kw-mood.m-happy { color: var(--ok); }
+.kw-mood.m-sad { color: var(--warn); }
+.kw-mood.m-cry { color: var(--red-d); }
+.kw-mood.pop { animation: kw-pop .32s ease; }
+body.role-classroom .kw-mood { width: 32px; height: 32px; right: -6px; bottom: -6px; }
+
+/* =========================================================
+   关于页 / 教室端班级切换（三端共用，8px 网格，零 emoji）
+   ========================================================= */
+.about-wrap { display: grid; gap: 16px; }
+.about-hero {
+  display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+  padding: 24px; border-radius: var(--radius-xl);
+}
+.about-brand {
+  flex: none; width: 56px; height: 56px; border-radius: var(--radius-md);
+  background: var(--red-soft); color: var(--red-text);
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.about-brand .ic { width: 32px; height: 32px; font-size: 32px; }
+.about-hero h2 { font-family: var(--title); font-size: var(--fs-4); line-height: var(--lh-4); }
+.about-hero p { color: var(--ink2); font-size: var(--fs-2); margin-top: 4px; }
+.about-ver { margin-left: auto; flex: none; }
+.about-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: stretch; }
+.about-card { min-width: 0; }
+.about-kv { display: grid; gap: 8px; padding: 8px 16px 16px; }
+.about-kv > div {
+  display: flex; align-items: baseline; gap: 16px; min-width: 0;
+  padding: 8px 0; border-bottom: 1px solid var(--line2); font-size: var(--fs-2);
+}
+.about-kv > div:last-child { border-bottom: 0; }
+.about-kv > div > span:first-child { flex: none; width: 72px; color: var(--ink3); font-size: var(--fs-1); }
+.about-kv b { font-weight: 600; }
+.about-upd-state {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  min-height: 32px; font-size: var(--fs-2); line-height: 1.6;
+}
+.about-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--ink3); }
+.about-dot.ok { background: var(--ok); }
+.about-dot.new, .about-dot.busy { background: var(--gold); }
+.about-dot.bad { background: var(--red-d); }
+.about-src { flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+/* 在线更新提示条：语义色全部走现有 token，8px 网格，零硬编码色 */
+.about-upd-tip { flex: 1 1 100%; margin-top: 8px; padding: 8px 12px; border-radius: var(--radius-md); background: var(--gold-soft); color: var(--gold-text); font-size: var(--fs-1); line-height: 1.6; }
+.about-upd-tip.ok { background: var(--green-soft); color: var(--ok-text); }
+.about-upd-tip.bad { background: var(--red-soft); color: var(--red-text); }
+/* 桌面版下载进度与操作区：只用现有 token，4px 轨道 / 8px 网格 */
+.about-upd-bar { flex: 1 1 100%; height: 4px; border-radius: var(--radius-xs); background: var(--paper2); overflow: hidden; }
+.about-upd-bar i { display: block; height: 100%; border-radius: inherit; background: var(--gold); transition: width var(--dur-state) var(--ease-out); }
+.about-upd-acts { flex: 1 1 100%; }
+@media (prefers-reduced-motion: reduce) { .about-upd-bar i { transition: none; } }
+.about-logtabs { display: inline-flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.about-logtabs button {
+  min-height: 36px; padding: 8px 16px; border: .5px solid var(--hairline);
+  border-radius: var(--radius-md); background: var(--paper2); color: var(--ink2); font-size: var(--fs-1);
+}
+.about-logtabs button.on { background: var(--red-soft); color: var(--red-text); font-weight: 600; }
+.about-logtabs button:focus-visible, .about-src .btn:focus-visible,
+#logClear:focus-visible, #updCheck:focus-visible, #aboutBack:focus-visible {
+  outline: 2px solid var(--gold); outline-offset: 2px;
+}
+.about-loglist { max-height: 360px; overflow-y: auto; border-top: 1px solid var(--line2); }
+.log-row {
+  display: grid; grid-template-columns: 152px 1fr; gap: 16px;
+  padding: 8px 0; border-bottom: 1px solid var(--line2); font-size: var(--fs-1);
+}
+.log-row time { color: var(--ink3); font-variant-numeric: tabular-nums; }
+.log-row .log-msg { color: var(--ink2); overflow-wrap: anywhere; }
+.log-row.err .log-msg { color: var(--red-text); }
+.about-empty { padding: 24px 8px; color: var(--ink3); font-size: var(--fs-2); }
+
+/* 教室端顶栏：班级 + 切换班级 + 关于 */
+.cdev-label {
+  display: inline-flex; align-items: center; gap: 6px;
+  max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.cdev-act {
+  min-height: 32px; padding: 4px 10px; border: .5px solid var(--hairline);
+  border-radius: 999px; background: var(--paper2); color: var(--ink2);
+  font-size: var(--fs-1); display: inline-flex; align-items: center; gap: 4px;
+  transition: background var(--dur-state), color var(--dur-state);
+}
+.cdev-act .ic { font-size: 14px; width: 14px; height: 14px; }
+.cdev-act:hover { background: var(--red-soft); color: var(--red-text); }
+.cdev-act:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.about-corner {
+  position: fixed; left: 16px; bottom: 16px; z-index: 62;
+  min-height: 36px; padding: 6px 12px; border: .5px solid var(--hairline);
+  border-radius: 999px; background: var(--paper); color: var(--ink2);
+  box-shadow: var(--elev-1); display: inline-flex; align-items: center; gap: 6px;
+  font-size: var(--fs-1);
+}
+.about-corner .ic { font-size: 15px; width: 15px; height: 15px; }
+.about-corner:hover { color: var(--red-text); background: var(--red-soft); }
+.about-corner:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+/* 首次进入教室端选班级 */
+.cpick { max-width: 480px; margin: 6vh auto; text-align: left; }
+.cpick h1 { font-family: var(--title); font-size: var(--fs-4); line-height: var(--lh-4); margin: 8px 0; }
+.cp-err { color: var(--red-d); min-height: 20px; margin-top: 8px; }
+.cpick-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
+.cpick-actions .btn { flex: 1 1 160px; justify-content: center; }
+body.cpick-open .ctabs { display: none; }
+
+/* 从教室端 / 家长端打开关于页时，取回正常阅读排版 */
+body.about-open .phead { display: flex; }
+body.about-open .main { padding: 96px 16px 120px; }
+body.about-open .wide { max-width: 1080px; }
+body.about-open .about-wrap { margin-top: 8px; }
+
+@media (max-width: 720px) {
+  .about-grid { grid-template-columns: 1fr; }
+  .about-hero { padding: 16px; }
+  .about-ver { margin-left: 0; }
+  .log-row { grid-template-columns: 1fr; gap: 4px; }
+  .about-loglist { max-height: 320px; }
+  .about-corner { left: 8px; bottom: 8px; }
+  body.about-open .main { padding: 72px 12px 96px; }
+  .cdev-label { max-width: 96px; }
+}

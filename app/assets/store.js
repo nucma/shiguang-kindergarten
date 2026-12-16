@@ -5,6 +5,8 @@
 (function () {
   var KEY = 'sg_kindergarten_v2';
   var MKEY = 'sg_media_v2';
+  var RUN_KEY = 'sg_runlog_v2';   // 运行日志独立键：不进主库，备份/清空数据都不动它
+  var RUN_MAX = 200;             // 滚动淘汰，最新 200 条
   var QUOTA = 5242880; // 约 5MB（UTF-16 字符数）
 
   /* ---------------- 安全存储层 ----------------
@@ -126,6 +128,8 @@
   ];
 
   var DEFAULT_DUTIES = [
+    { id: 'cup',    name: '收小水杯',   icon: 'water',  desc: '把小朋友的水杯收回水杯架', order: 0,
+      grades: ['small', 'mid', 'big'] },
     { id: 'napkin', name: '收发餐巾纸', icon: 'tissue', desc: '饭前发放、饭后收回',  order: 1,
       grades: ['small', 'mid', 'big'] },
     { id: 'towel',  name: '收小毛巾',   icon: 'towel',  desc: '饭后把小毛巾收进篮子', order: 2,
@@ -296,6 +300,18 @@
     if (!DB.ui) DB.ui = { icons: {}, treeBg: '' };
     if (!DB.ui.icons) DB.ui.icons = {};
     if (!DB.ui.settled) DB.ui.settled = {};
+    // 补齐老数据里新增的默认值日项目（如「收小水杯」）。只补一次：
+    // 之后用户主动删除的项目不会被复活，自定义/改名过的项目按 id 原样保留。
+    if (!DB.ui.seededDuties) {
+      var added = 0;
+      DEFAULT_DUTIES.forEach(function (def) {
+        var hit = false;
+        DB.duties.forEach(function (d) { if (d && d.id === def.id) hit = true; });
+        if (!hit) { DB.duties.push(clone(def)); added++; }
+      });
+      DB.ui.seededDuties = true;
+      if (added) save();
+    }
     // 老备份里家长口令可能重复，保留第一个，其余重发
     var used = {};
     DB.children.forEach(function (ch) {
@@ -539,20 +555,23 @@
     var e = DB.ledger.filter(function (l) { return l.id === id; })[0];
     if (!e || e.void) return false;
     e.void = true; e.voidAt = iso(); e.voidBy = 't1';
-    save(); return true;
+    save(); logOp('撤销给花 · ' + ((child(e.childId) || {}).name || '幼儿') + ' · ' + (e.reason || ''));
+    return true;
   }
   function voidBatch(batchId) {
     var n = 0;
     DB.ledger.forEach(function (l) {
       if (l.batchId === batchId && !l.void) { l.void = true; l.voidAt = iso(); l.voidBy = 't1'; n++; }
     });
-    save(); return n;
+    save(); if (n) logOp('撤销批量给花 · ' + n + ' 笔流水');
+    return n;
   }
   function unvoid(id) {
     var e = DB.ledger.filter(function (l) { return l.id === id; })[0];
     if (!e || !e.void) return false;
     e.void = false; e.voidAt = ''; e.voidBy = '';
-    save(); return true;
+    save(); logOp('恢复给花 · ' + ((child(e.childId) || {}).name || '幼儿'));
+    return true;
   }
 
   /* ---------------- 签到 ---------------- */
@@ -660,6 +679,7 @@
               ledgerId: ledgerRec.id, instant: instant,
               at: iso(), status: instant ? 'done' : 'pending', void: false, voidAt: '' };
     DB.redeems.push(r); save();
+    logOp('兑换 · ' + ((c || {}).name || '幼儿') + ' 兑换「' + g.name + '」花 ' + cost + ' 朵');
     return { ok: true, rec: r };
   }
   function voidRedeem(id) {
@@ -677,11 +697,13 @@
     }
     if (l && !l.void) { l.void = true; l.voidAt = iso(); l.voidBy = 't1'; }
     var g = gift(r.giftId); if (g && g.type === 'item' && g.stock >= 0) g.stock += 1;
-    save(); return true;
+    save(); logOp('撤销兑换 · ' + ((child(r.childId) || {}).name || '幼儿') + '「' + ((g || {}).name || '礼品') + '」');
+    return true;
   }
   function fulfillRedeem(id) {
     var r = DB.redeems.filter(function (x) { return x.id === id; })[0];
     if (!r) return; r.status = 'done'; save();
+    logOp('兑现兑换 · ' + ((child(r.childId) || {}).name || '幼儿') + '「' + ((gift(r.giftId) || {}).name || '礼品') + '」');
   }
 
   /* ---------------- 签到联动积分 ---------------- */
@@ -870,8 +892,60 @@
     return m;
   }
 
+  /* ---------------- 运行日志（操作 / 错误） ----------------
+     独立键 sg_runlog_v2，和账本、媒体完全隔离；日志自身出错一律吞掉，
+     并用 BUSY 闸门防止「记录失败 → 再报错 → 再记录」的死循环。 */
+  var RUN_BUSY = false;
+  function runlog() {
+    try {
+      var a = JSON.parse(LS.get(RUN_KEY));
+      return Array.isArray(a) ? a : [];
+    } catch (e) { return []; }
+  }
+  function pushRun(kind, text) {
+    if (RUN_BUSY) return;
+    RUN_BUSY = true;
+    try {
+      var a = runlog();
+      a.push({ t: iso(), k: kind === 'op' ? 'op' : 'err', m: String(text == null ? '' : text).slice(0, 240) });
+      if (a.length > RUN_MAX) a = a.slice(a.length - RUN_MAX);
+      LS.set(RUN_KEY, JSON.stringify(a));
+    } catch (e) { /* 日志永远不能把业务拖垮 */ }
+    finally { RUN_BUSY = false; }
+  }
+  function logOp(text) { pushRun('op', text); }
+  function logError(text) { pushRun('err', text); }
+  function clearRunlog() { try { LS.del(RUN_KEY); } catch (e) { } }
+
+  /* window.onerror 与 error 事件两条路都兜住；同一条错误 50ms 内只记一次。
+     返回 false：不吞掉浏览器默认行为，也不影响页面里其它错误监听。 */
+  var LAST_ERR = '', LAST_ERR_AT = 0;
+  function onWindowError(msg, line) {
+    try {
+      var text = String(msg || '未知错误') + (line ? '（第 ' + line + ' 行）' : '');
+      var at = Date.now();
+      if (text === LAST_ERR && at - LAST_ERR_AT < 50) return false;
+      LAST_ERR = text; LAST_ERR_AT = at;
+      logError(text);
+    } catch (e) { }
+    return false;
+  }
+  window.onerror = function (msg, src, line) { return onWindowError(msg, line); };
+  window.addEventListener('error', function (e) {
+    if (!e || e.target !== window || !e.message) return;   // 图片等资源错误不算脚本错误
+    onWindowError(e.message, e.lineno);
+  });
+  window.addEventListener('unhandledrejection', function (e) {
+    try {
+      var r = e && e.reason;
+      logError('未处理的 Promise：' + (r && r.message ? r.message : String(r || '未知原因')));
+    } catch (x) { }
+  });
+
   window.Store = {
     KEY: KEY, GRADE_RULES: GRADE_RULES,
+    RUN_KEY: RUN_KEY, RUN_MAX: RUN_MAX,
+    logOp: logOp, logError: logError, runlog: runlog, clearRunlog: clearRunlog,
     uid: uid, today: today, nowTime: nowTime, iso: iso, dateAdd: dateAdd, daysBetween: daysBetween,
     weekKey: weekKey, clone: clone, pad: pad, COLORS: COLORS,
     get db() { return DB; },

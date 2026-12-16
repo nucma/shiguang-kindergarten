@@ -9,7 +9,7 @@
 ## 交付形态
 - `app/index.html` 双击即用的单机网页（file:// 运行，localStorage 持久化，无构建、无外部依赖）；`app/assets/` 下为分模块 JS 与样式。
 - `红花积分系统-设计稿.html` 是最初的设计稿（教师端 5 屏 + 家长端 2 屏），v1.0 起改为直接做可运行项目，设计稿仅作视觉参考。
-- 首页为「红花树」：手绘 SVG 大树，每朵花=一个孩子（头像首字+名字+朵数），大红花用金色花苞角标，请假灰花。
+- ~~首页为「红花树」~~（2026-12-15 已废止）：红花树从教师端与大屏**两端全删**。现教师端首页=「全班状态」22卡工作台；教室大屏默认=「幼儿视图」kidwall（22张大脸身份牌、状态全用图形、零文字依赖、不认字幼儿可看）；教师端看积分/给花走新「积分明细」页（路由 score）。历史 `#/tree` 兜底。旧 tree-* CSS 与 treeBg 字段仅作兼容保留。
 
 ## 核心规则（改动必须遵守）
 - 单一原子单位：只存小红花整数，大红花=⌊n/10⌋ 的显示态，不是独立余额；兑换按小花扣款。
@@ -46,3 +46,58 @@
 ## 未完成
 - 设计稿第 09 节仍有 6 项规则细节待用户拍板（如一天加分上限、新学期清零口径），代码按默认值实现。
 - 多设备/局域网共享未做，当前为单机单浏览器存储。
+
+## 通知邮件视觉（2026-12-15 用户拍板：以后通知邮件都按此视觉）
+- 用户原话：「以后就按照这个视觉ui发通知邮件」。指 12-15 推送通知的精美版 HTML 邮件视觉。
+- **模板文件**：`.workbuddy/email-template.html`（带 {{占位符}}，以后替换即可；body_format=HTML 发送）。
+- 视觉规格：暖白纸底 #F5F1EC / 卡片 #FFFDF9 圆角20 / 花红品牌头 #C97C7E（左"拾光"右通知类型）/ 主标题26px深墨 #2E2822 / 金色序号圆点 #D9A441 / 分隔线 #E8E0D6 / 链接深砖红 #B23E42 / 版本信息条浅米 #F9F5EF / 落款"拾光 · 拾起每一次被肯定的光"。字体 PingFang SC / Microsoft YaHei。
+- 结构固定：品牌头 → 主标题+副标题 → 双栏信息卡 → 编号清单 → 键值表 → 版本信息条 → 落款。可按需增删区块，但视觉语言不变。
+- 零 emoji；table + 内联样式（邮件客户端兼容，不用 flex/grid）；不用外部图片和 CDN。
+- 已知收件人：2024169682@qq.com（用户称"2024那个QQ邮箱"）、admin@xiui.cc；发件用 QQ 邮箱连接器 2648273395@qq.com。
+
+## 桌面安装包（Inno Setup，2026-12-16 定案）
+- 脚本 `.workbuddy/installer/setup.iss`，中文语言包 `ChineseSimplified.isl`（从 issrc 官方下载），作者 **李晓静&陈虎飞**（2026-12-17 用户改，AppPublisher；不要联系方式）。产物 `installer/shiguang-setup-v1.0.exe` + 英文路径副本 `F:/sg-installer/`（中文路径提权会触发 ShellExecEx 错误5，故输出用英文路径）。
+- **权限定案**：用 `PrivilegesRequired=admin`，**不要** lowest+dialog。Inno 提权后默认就是「为所有用户安装」且不显示选择页（用户确认合理）；lowest+dialog 选"为所有用户"会二次提权报代码5。双击→UAC点是→装给所有用户。桌面/开始菜单快捷方式用 [Tasks] 勾选保留。
+- 打包内容：exe + WebView2Loader.dll + app/网页版(单机网页)。
+
+## 值日生周轮换规则（2026-12-16 用户拍板）
+- 用户原话：「值日生是需要一周的值日，一周需要让所有的小朋友都分到值日。下一周则变换一下值日生的项目」。澄清：项目固定不变、换的是人/岗位；请假跳过不强制补；项目可自定义。
+- **默认5项**：收小水杯(cup,小班起)、收毛巾(towel,小班起)、收发餐巾纸(napkin,小班起)、擦桌子(table,中班起)、扫地(sweep,大班起)。托班/小班不排擦桌子扫地（沿用 duty.grades 开放年级）。
+- **算法**（pages.js autoRoster + helper）：目标周=weekKey起周一到周五；开放项=grades∩当前年级；请假者整周不排；FNV-1a(weekKey)+mulberry32 确定性洗牌优先序；逐格取"本周已排次数最少"一档→人人先轮1次，岗位富余才第2轮；跨周换岗读上周dutyLog建child→duty集合优先避开；status='done'格锁定不覆盖；只写本周5天。rosterStats() 统一口径供toast/表格提示。
+- 大班22人×5项=25岗→22/22全覆盖；小班3项=15岗→15/22提示"7人下周优先"。老库normalize一次性迁移补cup(ui.seededDuties标记，用户删后不复活)。
+- 验收证据 `.workbuddy/duty-evidence/`（result.json 17/17 + 4截图）。**未提交/未推送/未重编译exe**。
+
+## 关于页与教室端免验证（2026-12-16 用户拍板）
+- **关于页**（三端可进，教师端侧栏「管理」组 about 路由）：作者 **李晓静&陈虎飞**（2026-12-17 用户改，无联系方式）、版本 APP_VERSION='v1.0'（app.js 集中常量，侧栏引用）、检测更新（GitHub releases/latest→Gitee 兜底，8s超时，file:// CORS失败给友好提示+手动链接）、运行日志双Tab（操作日志+错误日志，store.js 独立键 sg_runlog_v2，各200条滚动，logOp/logError 埋点于给花/撤销/值日/签到/兑换等，清空二次确认）。证据 .workbuddy/about-evidence/（25/25）。
+- **教室端免验证**：#/classroom 不再要6位授权码；首次无 `sg_classroom_class` 显示选班页（班级名+年级），确认后存本地标记进大屏；顶栏「切换班级」可改。假设：只改显示/年级口径，不做多班数据隔离。deviceGate/S.deviceBound 保留供教师端设置用。大屏仍只读。
+- **喝水打卡独立**：从工具箱搬出成侧栏「班级」组独立导航项 water（A.pages.water），22人杯子墙+满8杯给花+防重+清空；工具箱只剩计时器。教室端 tools tab 文案「喝水」→「工具」（避免第二打卡入口）。
+- **值日生命名**：显示文案统一改「班级值日」（导航+页面标题），数据字段 duties/dutyLog、路由 duty、store 函数不动。
+- 证据 .workbuddy/water-duty-evidence/（15/15）。**以上全部未提交/未推送/未编译exe**。
+
+## 融合 aron 视觉重构（2026-12-16，HEAD=b611ce8）
+- aron 新提交11个：全站视觉token统一(style.css 2654→3176行)、签到页重构、飞花/给花局部更新、12张生肖PNG、生肖全屏倒计时。
+- 我方未提交5功能(值日周轮换/关于页/教室端免验证/喝水独立/值日改名+黑圈修复)与 aron 大改撞车，stash→merge→pop 产生6文件9块冲突。以 aron 版为基底逐项补回我的功能；style.css 用 aron token版移植 .kw-mood(24px/大屏32px)等样式；版本统一 APP_VERSION=v1.0(去掉aron的App.VERSION=1.2.0双源)。
+- **重要教训**：git 自动合并曾**静默丢掉整段值日实现(无冲突标记)**！以后合并后必须按功能锚点清单逐项扫描(water/about/autoRoster/kw-mood/sg_classroom_class/APP_VERSION...)，不能只看冲突标记。
+- 验收 `.workbuddy/merge-evidence/result.json` 62/62(值日17+关于25+喝水15+视觉5)，黑圈未复发截图确认；dist 18文件sha256一致+12生肖PNG已复制+内联CSS重建。**仍未提交/未推送/未编译exe**；stash@{0} 保留未drop。
+
+## 在线更新功能（2026-12-16 用户拍板）
+- 关于页「检测更新」升级为「在线更新」：GitHub releases/latest 优先 → 失败/无资产兜 Gitee → 8s超时（双平台冗余，用户明确优先GitHub）。
+- 发现新版后**自动发起下载**安装包：pickInstaller 从 release assets[] 找 .exe/.msi（优先.exe），URL 取 browser_download_url||html_url（Gitee兼容）；用临时 `<a download target=_blank rel=noopener>` click 交给浏览器默认下载目录；1500ms后移除节点。
+- **安全红线**：绝不自动运行/安装exe、不写任意本地路径、不读原生下载完成事件；"下载成功"埋点语义=已提交浏览器，900ms后切 downloaded 态，文案用"已发起下载"避免误导。downloaded态提示"到下载目录双击安装、UAC点是、没自动下载请手动"+"重新下载"按钮。
+- 状态机：checking/latest/new(含"暂未提供安装包"分支)/downloading/downloaded/download_error/error；new态刻意留500ms可见再自动下载。S.logOp埋点：发现新版/开始下载/已提交/失败/无资产。
+- 现状：GitHub releases=0、Gitee端点404 → 真实环境走"发现新版但仓库未提供安装包"+手动链接（预期）；走全套上传v1.2 release资产后自动切真实下载。
+- 证据 `.workbuddy/online-update-evidence/`（25/25）。dist pages2.js/style.css sha256一致、内联CSS重建。**未升版本/未提交/未推送/未编译exe/未传release**。
+
+## 桌面版Rust后端在线更新（2026-12-16 用户选方案1）
+- 用户问"为何不下载的update目录/系统缓存+直接启动安装"→ 解释浏览器沙箱限制 + 桌面Tauri壳可突破。拍板：下载到update目录+手动点安装、Rust后端下载方案1。
+- **admin安装矛盾**：装到Program Files普通权限不可写，故 update_dir() 优先<exe目录>/update/、探针检测不可写则降级 `%LOCALAPPDATA%\拾光\update\`（LOCALAPPDATA缺失再temp）。
+- Rust后端(`src-tauri/src/main.rs`) 5命令：`update_dir`/`download_update`(url+filename,域名白名单github.com|gitee.com且path在/nucma/shiguang-kindergarten下,filename basename+.exe/.msi,流式.part后rename,单例状态)/`download_status`({state,percent,path,error})/`install_update`(绝对路径+canonicalize必须在update目录内防穿越,spawn立即返回)/`open_update_dir`。Cargo.toml reqwest提直接依赖(0.13.5已在lock,native-tls),**零新增tauri插件、capabilities不动**。cargo check+build.sh全通过。
+- 前端(pages2.js)：`isDesktop()`认__TAURI_INTERNALS__.invoke；桌面走tauriInvoke+400ms轮询download_status(3分钟超时、MutationObserver清理interval)；done显示真实path+「立即安装」「打开目录」双按钮，点安装才invoke install_update并提示UAC；网页版分支逐字不变(25/25回归)。updHTMLDesktop独立函数只在state.desktop时委托。
+- **真机CDP联调**（新exe+CDP:9460）确认前后端契约：invoke存在、update_dir返回update路径、status结构完整、install拒绝越界路径、download拒绝白名单外域名——全PASS。
+- 证据 `.workbuddy/tauri-update-evidence/`(后端cargo/build/降级验证) + `.workbuddy/desktop-update-evidence/`(桌面29/29+网页25/25)。**仍未提交/未推送/未重打安装包/未升版本(APP_VERSION仍v1.0)**。
+
+## 融合 aron 兑换台/晨检改动（2026-12-16，HEAD=b1993a0）
+- aron 推39提交：兑换台(撤销兑换原地更新/兑换券内联SVG+打印只打印券面/下拉错位截断修复/确认兑换二级弹窗)、晨检(卡片网格/一天一条/宽屏双列/虚线底边/单条靠左)、签到页重构、ui.js 237行、v1.3 redesign文档。未碰Rust侧。
+- stash→merge→pop 3文件冲突(app.js/pages.js/style.css)。**根因诊断：app.js/pages.js 整文件冲突是行尾差异(aron CRLF vs 我stash LF)，归一化三方合并干净解决；style.css 是真块冲突(双方文末各追加一段)，保留双方拼接**。LF/CRLF 坑再次印证。
+- **额外修复**：发现 dist 的 pages2.js/pages3.js/ui.js 是旧版(csel=0)，已 app→dist 同步，现共享JS/CSS sha256全一致。
+- 全锚点42项(我28+aron14)全PASS；验收 `.workbuddy/merge-evidence2/result.json` 15/15，大屏截图确认无黑圈。stash@{0}/@{1} 保留未drop。仍未提交/推送/编译exe。

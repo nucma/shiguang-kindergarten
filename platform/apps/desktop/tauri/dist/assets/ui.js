@@ -14,6 +14,10 @@
   }
 
   /* ---------------- 提示 ---------------- */
+  /* 表单下拉：自定义组件（替代原生 select 的系统蓝菜单），标记逐字沿用站内 .pselect 的语义 */
+  var CSEL_CHEV = '<svg class="csel-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+  var CSEL_TICK = '<svg class="csel-tick" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+
   function toast(msg, kind) {
     var t = h('<div class="toast ' + (kind || '') + '">' + esc(msg) + '</div>');
     $('#toasts').appendChild(t);
@@ -26,19 +30,22 @@
 
   /* ---------------- 模态 ---------------- */
   var modalStack = [];
-  function closeModal() {
-    var m = modalStack.pop();
-    if (m) {
-      var box = $('.modal', m);
-      if (box && !box.classList.contains('closing')) {
-        box.classList.add('closing');                 // 退场与入场同路径（契约 §4.4）
-        setTimeout(function () { m.remove(); }, 200);
-      } else if (!box) { m.remove(); }
-    }
+  /* closeModal(mask)：只关指定的那个弹窗（开二级弹窗时不能被外层误关）；
+     不传参时关最上面一个（兼容既有 UI.close() 调用）。 */
+  function closeModal(which) {
+    var i = which ? modalStack.indexOf(which) : modalStack.length - 1;
+    if (i < 0) return;
+    var m = modalStack.splice(i, 1)[0];
+    m._closed = true;
+    var box = $('.modal', m);
+    if (box && !box.classList.contains('closing')) {
+      box.classList.add('closing');                   // 退场与入场同路径（契约 §4.4）
+      setTimeout(function () { m.remove(); }, 200);
+    } else if (!box) { m.remove(); }
     if (!modalStack.length) document.body.style.overflow = '';
   }
   function openModal(o) {
-    var mask = h('<div class="mask"><div class="modal ' + (o.wide ? 'wide' : '') + '">' +
+    var mask = h('<div class="mask"><div class="modal ' + (o.wide ? 'wide' : '') + ' ' + (o.className || '') + '">' +
       '<div class="mh">' + (o.icon ? '<span class="ic" style="font-size:17px;color:var(--ink3)"><svg><use href="#ic-' + o.icon + '"/></svg></span>' : '') +
       '<h3>' + esc(o.title || '') + '</h3>' +
       '<button class="btn ghost icon sm x" data-x>' +
@@ -50,17 +57,22 @@
     (o.buttons || []).forEach(function (b) {
       var btn = h('<button class="btn ' + (b.cls || '') + '">' + esc(b.label) + '</button>');
       btn.onclick = function () {
-        if (!b.onClick || b.onClick(mask) !== false) { if (b.keep !== true) closeModal(); }
+        if (mask._closed) return;                      // 关闭中不再响应，防连点重复提交
+        if (!b.onClick || b.onClick(mask) !== false) { if (b.keep !== true) closeModal(mask); }
       };
       foot.appendChild(btn);
     });
-    mask.addEventListener('mousedown', function (e) { if (e.target === mask) closeModal(); });
-    $('[data-x]', mask).onclick = closeModal;
+    mask.addEventListener('mousedown', function (e) { if (e.target === mask) closeModal(mask); });
+    $('[data-x]', mask).onclick = function () { closeModal(mask); };
     $('#modalRoot').appendChild(mask);
+    enhanceSelects(mask);
     modalStack.push(mask);
     document.body.style.overflow = 'hidden';
     if (o.onMount) o.onMount(mask);
-    setTimeout(function () { var f = $('input,select,textarea', mask); if (f && !o.noFocus) f.focus(); }, 30);
+    setTimeout(function () {
+      var f = $('input:not([type="hidden"]),select,textarea,.csel-trigger', mask);
+      if (f && !o.noFocus) f.focus();
+    }, 30);
     return mask;
   }
   function confirmBox(title, msg, onYes, yesLabel) {
@@ -74,6 +86,181 @@
     });
   }
 
+  /* ---------------- 自定义下拉（.csel）交互 ----------------
+     同一套交互供两处复用：
+     1) openForm 的 select 字段：值写隐藏 input（沿用 #f_<k>.value 读取）；
+     2) enhanceSelects() 增强页面/弹窗里的原生 select.sel：值写回 select 并派发 change，页面逻辑零改动。
+     列表 position:fixed 贴触发器定位、空间不足向上翻，避免被 .mb 等滚动容器裁切。 */
+  function initCSel(box, onPick) {
+    var trigger = $('.csel-trigger', box), list = $('.csel-list', box);
+    if (!trigger || !list || box._cselBound) return;
+    box._cselBound = true;
+    var opts = $$('[role="option"]', list);
+    var label = $('.csel-label', box);
+
+    function isOpen() { return box.classList.contains('open'); }
+    function selOpt() { return $('[aria-selected="true"]', list); }
+
+    function place() {
+      var r = trigger.getBoundingClientRect();
+      var vw = window.innerWidth || document.documentElement.clientWidth;
+      var vh = window.innerHeight || document.documentElement.clientHeight;
+      var gap = 4, margin = 8, want = 224;
+      var below = vh - r.bottom - gap - margin;
+      var above = r.top - gap - margin;
+      var up = below < Math.min(want, 160) && above > below;
+      var h = Math.max(96, Math.min(want, up ? above : below));
+      var w = Math.max(120, Math.round(r.width));
+      /* 先归零并压掉入场动画，量出 fixed 包含块在视口中的原点
+         （.modal 的入场动画 fill 会使其成为 fixed 包含块，不能直接写视口坐标） */
+      list.style.animation = 'none';
+      list.style.position = 'fixed';
+      list.style.width = w + 'px';
+      list.style.maxHeight = Math.round(h) + 'px';
+      list.style.left = '0px'; list.style.top = '0px'; list.style.bottom = 'auto';
+      var base = list.getBoundingClientRect();
+      var realH = Math.min(base.height, h);
+      var left = Math.round(Math.max(margin, Math.min(r.left, vw - w - margin)));
+      var top = up ? Math.round(Math.max(margin, r.top - gap - realH)) : Math.round(r.bottom + gap);
+      list.style.left = (left - base.left) + 'px';
+      list.style.top = (top - base.top) + 'px';
+      list.style.animation = '';
+    }
+
+    function open() {
+      if (isOpen()) return;
+      box.classList.add('open');
+      list.hidden = false;
+      trigger.setAttribute('aria-expanded', 'true');
+      place();
+      var s = selOpt() || opts[0];
+      if (s) {
+        list.scrollTop = Math.max(0, s.offsetTop - Math.max(0, (list.clientHeight - s.offsetHeight) / 2));
+        try { s.focus({ preventScroll: true }); } catch (e) { s.focus(); }
+      }
+      box._onScroll = function (e) {
+        if (e.target === list || (list.contains && list.contains(e.target))) return;
+        close(false);
+      };
+      document.addEventListener('scroll', box._onScroll, true);
+      box._onResize = function () { close(false); };
+      window.addEventListener('resize', box._onResize);
+      box._onOut = function (e) { if (!box.contains(e.target)) close(false); };
+      document.addEventListener('mousedown', box._onOut, true);
+    }
+
+    function close(refocus) {
+      if (!isOpen()) return;
+      box.classList.remove('open');
+      list.hidden = true;
+      trigger.setAttribute('aria-expanded', 'false');
+      if (box._onScroll) { document.removeEventListener('scroll', box._onScroll, true); box._onScroll = null; }
+      if (box._onResize) { window.removeEventListener('resize', box._onResize); box._onResize = null; }
+      if (box._onOut) { document.removeEventListener('mousedown', box._onOut, true); box._onOut = null; }
+      if (refocus) trigger.focus();
+    }
+
+    function choose(li) {
+      if (!li) return;
+      opts.forEach(function (o) {
+        var on = o === li;
+        o.setAttribute('aria-selected', String(on));
+        o.classList.toggle('is-sel', on);
+      });
+      var t = li.querySelector('span');
+      if (label && t) label.textContent = t.textContent;
+      close(true);
+      if (onPick) onPick(li.dataset.v, t ? t.textContent : '');
+    }
+
+    trigger.addEventListener('click', function () { if (isOpen()) close(true); else open(); });
+    trigger.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (!isOpen()) open();
+      } else if (e.key === 'Escape' && isOpen()) { e.preventDefault(); close(true); }
+    });
+
+    list.addEventListener('click', function (e) {
+      var li = e.target.closest ? e.target.closest('[role="option"]') : null;
+      if (li) choose(li);
+    });
+    list.addEventListener('keydown', function (e) {
+      var i = opts.indexOf(document.activeElement);
+      if (e.key === 'ArrowDown') { e.preventDefault(); opts[Math.min(opts.length - 1, i < 0 ? 0 : i + 1)].focus(); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); opts[i < 0 ? opts.length - 1 : Math.max(0, i - 1)].focus(); }
+      else if (e.key === 'Home') { e.preventDefault(); opts[0].focus(); }
+      else if (e.key === 'End') { e.preventDefault(); opts[opts.length - 1].focus(); }
+      else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); choose(document.activeElement); }
+      else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(true); }
+      else if (e.key === 'Tab') { close(false); }
+    });
+  }
+
+  function bindCSel(mask) {
+    $$('.csel', mask).forEach(function (box) {
+      var input = $('input[type="hidden"]', box);
+      if (!input) return;
+      initCSel(box, function (v) { input.value = v; });
+    });
+  }
+
+  /* 把别的页面/弹窗里的原生 select.sel 渐进增强成同一套 .csel：
+     原生 select 隐藏保留（id / value / onchange 照旧，选完派发 change），不改页面逻辑。 */
+  function enhanceSelects(root) {
+    $$('select.sel', root || document).forEach(function (sel) {
+      if (sel._cselBox) return;
+      var opts = $$('option', sel).map(function (o) {
+        return { v: o.value, l: (o.textContent || '').trim() || (o.value === '' ? '未选择' : o.value) };
+      });
+      if (!opts.length) return;
+      var cur = null;
+      opts.forEach(function (o) { if (o.v === sel.value) cur = o; });
+      if (!cur) cur = opts[0];
+      var w = Math.round(sel.getBoundingClientRect().width || 0);
+      /* 原生 select 宽度写死时，最长的选项可能被截断；用 canvas 量一遍选项文字，按需加宽 */
+      try {
+        var cs = getComputedStyle(sel);
+        var cv = document.createElement('canvas').getContext('2d');
+        if (cv) {
+          cv.font = (cs.fontWeight || '400') + ' ' + (cs.fontSize || '14px') + ' ' + (cs.fontFamily || 'sans-serif');
+          var maxW = 0;
+          opts.forEach(function (o) { maxW = Math.max(maxW, cv.measureText(o.l).width); });
+          /* 触发器要 文字+24(padding)+8(gap)+14(chev)+1(边)，列表要 文字+20(li padding)+8(gap)+14(勾)+8(ul padding)+1(边)，
+             取大者（列表）再留 7px 余量（canvas 量字比实际排版略窄），避免最长选项被省略号吃掉 */
+          w = Math.max(w, Math.ceil(maxW) + 58);
+          if (window.innerWidth) w = Math.min(w, window.innerWidth - 24);
+        }
+      } catch (e) {}
+      var box = h('<div class="csel csel-inline">' +
+        '<button type="button" class="csel-trigger" aria-haspopup="listbox" aria-expanded="false">' +
+        '<span class="csel-label">' + esc(cur.l) + '</span>' + CSEL_CHEV + '</button>' +
+        '<ul class="csel-list" role="listbox" tabindex="-1" hidden>' +
+        opts.map(function (o) {
+          return '<li role="option" tabindex="-1" data-v="' + esc(o.v) + '" aria-selected="' + (o.v === cur.v) + '"' +
+            (o.v === cur.v ? ' class="is-sel"' : '') + '><span>' + esc(o.l) + '</span>' + CSEL_TICK + '</li>';
+        }).join('') + '</ul></div>');
+      if (w > 0) box.style.width = w + 'px';
+      var trg = $('.csel-trigger', box);
+      if (sel.id) {
+        trg.id = sel.id + '_trg';
+        var lb = document.querySelector('label[for="' + sel.id + '"]');
+        if (lb) lb.setAttribute('for', trg.id);
+      }
+      sel.style.display = 'none';
+      sel.parentNode.insertBefore(box, sel);
+      sel._cselBox = box;
+      initCSel(box, function (v) {
+        if (sel.value === v) return;
+        sel.value = v;
+        var ev;
+        try { ev = new Event('change', { bubbles: true }); }
+        catch (e) { ev = document.createEvent('Event'); ev.initEvent('change', true, true); }
+        sel.dispatchEvent(ev);
+      });
+    });
+  }
+
   /* ---------------- 表单弹窗 ---------------- */
   function openForm(o) {
     var vals = o.values || {};
@@ -82,12 +269,24 @@
       var v = vals[f.k] != null ? vals[f.k] : (f.def != null ? f.def : '');
       var id = 'f_' + f.k;
       body += '<div class="field"' + (f.full ? ' style="grid-column:1/-1"' : '') + '>';
-      body += '<label for="' + id + '">' + esc(f.label) + (f.req ? ' <span style="color:var(--red-d)">*</span>' : '') + '</label>';
+      body += '<label for="' + id + (f.type === 'select' ? '_trg' : '') + '">' + esc(f.label) + (f.req ? ' <span style="color:var(--red-d)">*</span>' : '') + '</label>';
       if (f.type === 'select') {
-        body += '<select class="sel" id="' + id + '">' + (f.options || []).map(function (op) {
+        var sopts = (f.options || []).map(function (op) {
           var val = op.v != null ? op.v : op, lb = op.l != null ? op.l : op;
-          return '<option value="' + esc(val) + '"' + (String(val) === String(v) ? ' selected' : '') + '>' + esc(lb) + '</option>';
-        }).join('') + '</select>';
+          return { v: String(val), l: String(lb === '' ? '未选择' : lb) };
+        });
+        var cur = null;
+        sopts.forEach(function (o) { if (o.v === String(v)) cur = o; });
+        if (!cur) cur = sopts[0] || { v: '', l: '未选择' };
+        body += '<div class="csel" data-k="' + esc(f.k) + '">' +
+          '<button type="button" class="csel-trigger" id="' + id + '_trg" aria-haspopup="listbox" aria-expanded="false" aria-controls="' + id + '_list">' +
+          '<span class="csel-label">' + esc(cur.l) + '</span>' + CSEL_CHEV + '</button>' +
+          '<input type="hidden" id="' + id + '" value="' + esc(cur.v) + '">' +
+          '<ul class="csel-list" id="' + id + '_list" role="listbox" aria-label="' + esc(f.label) + '" tabindex="-1" hidden>' +
+          sopts.map(function (o, i) {
+            return '<li role="option" id="' + id + '_o' + i + '" tabindex="-1" data-v="' + esc(o.v) + '" aria-selected="' + (o.v === cur.v) + '"' +
+              (o.v === cur.v ? ' class="is-sel"' : '') + '><span>' + esc(o.l) + '</span>' + CSEL_TICK + '</li>';
+          }).join('') + '</ul></div>';
       } else if (f.type === 'textarea') {
         body += '<textarea class="ta" id="' + id + '" placeholder="' + esc(f.ph || '') + '">' + esc(v) + '</textarea>';
       } else if (f.type === 'switch') {
@@ -106,7 +305,7 @@
               esc(Store.db.config.grades[g].label) + '</button>';
           }).join('') + '</div>';
       } else if (f.type === 'icon') {
-        var list = o.iconList || ['flower', 'flowerBig', 'star', 'heart', 'sprout', 'sun', 'moon', 'crown', 'badge', 'book', 'bowl', 'flag', 'sticker', 'gift', 'tissue', 'towel', 'table', 'broom', 'pencil', 'water', 'mood', 'timer', 'seat', 'users', 'home'];
+        var list = o.iconList || ['flower', 'flowerBig', 'star', 'heart', 'sprout', 'sun', 'moon', 'crown', 'badge', 'book', 'bowl', 'flag', 'sticker', 'gift', 'tissue', 'towel', 'table', 'broom', 'pencil', 'water', 'timer', 'seat', 'users', 'home'];
         body += '<div class="row tight" id="' + id + '" style="max-height:132px;overflow:auto">' +
           list.map(function (n) {
             return '<button type="button" class="cbtn" data-i="' + n + '" title="' + n + '" style="width:32px;height:32px;border-radius:8px;border:1px solid ' +
@@ -150,11 +349,12 @@
             if (bad) { toast('「' + bad + '」不能为空', 'bad'); return; }
             var r = o.onSubmit(out);
             if (r === false) return;
-            closeModal();
+            closeModal(mask);
           }
         }
       ],
       onMount: function (mask) {
+        bindCSel(mask);
         $$('.row[data-color], .row[id^=f_] .cbtn', mask).forEach(function () { });
         $$('[id^=f_]', mask).forEach(function (el) {
           if (el.id === 'f_') return;
@@ -321,7 +521,8 @@
     var mn = host.querySelector('.sg-clock-min');
     var C = 295.3;
     var p = total > 0 ? Math.max(0, Math.min(1, left / total)) : 0;
-    if (arc) arc.setAttribute('stroke-dashoffset', String(C * (1 - p)));
+    if (host) host.style.setProperty('--ring-p', String(p));
+    if (arc) arc.setAttribute('stroke-dashoffset', String(-C * (1 - p)));
     // 分针：每秒走 6°，剩余越少越接近 12 点；时针随分钟联动
     if (mn) mn.setAttribute('transform', 'rotate(' + (left % 60) * 6 + ' 50 50)');
     if (hr) hr.setAttribute('transform', 'rotate(' + (left % 720) * 0.5 + ' 50 50)');
@@ -348,7 +549,7 @@
   /* ---------------- 自定义图标（可粘贴 iconfont / Remix 的 SVG 代码） ---------------- */
   var ICON_NAMES = ['flower', 'flowerBig', 'tree', 'sprout', 'plant', 'leaf', 'star', 'heart', 'sun',
     'cloud', 'moon', 'plus', 'calendar', 'broom', 'wheel', 'group', 'gift', 'chart', 'cog', 'home',
-    'users', 'timer', 'water', 'mood', 'seat', 'play', 'tools', 'trophy', 'cake', 'tissue', 'towel',
+    'users', 'timer', 'water', 'seat', 'play', 'tools', 'trophy', 'cake', 'tissue', 'towel',
     'table', 'sweep', 'crown', 'badge', 'book', 'bowl', 'flag', 'sticker', 'pencil', 'check', 'close',
     'edit', 'trash', 'undo', 'search', 'export', 'import', 'camera', 'scan', 'clock', 'warn', 'info',
     'save', 'refresh', 'prev', 'next', 'print', 'sort', 'lock', 'unlock', 'shield', 'eye', 'eyeoff',
@@ -432,6 +633,7 @@
   window.UI = {
     $: $, $$: $$, esc: esc, h: h,
     toast: toast, modal: openModal, close: closeModal, confirm: confirmBox, form: openForm,
+    enhanceSelects: enhanceSelects,
     cnDate: cnDate, weekday: weekday, relTime: relTime,
     injectPetals: injectPetals, layoutFlowers: layoutFlowers, flowerHTML: flowerHTML, mergeFx: mergeFx,
     clockFace: clockFace, setClock: setClock,

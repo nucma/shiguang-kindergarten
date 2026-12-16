@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" role="img" aria-label="小红花">
+  <defs>
+    <mask id="core" maskUnits="userSpaceOnUse" x="-16" y="-16" width="32" height="32">
+      <rect x="-16" y="-16" width="32" height="32" fill="#fff"/>
+      <circle cx="0" cy="0" r="3.7" fill="#000"/>
+    </mask>
+  </defs>
+  <g transform="translate(12 12) scale(0.82)" fill="#F0454B">
+    <g mask="url(#core)">
+      <ellipse cx="0" cy="-8" rx="5.0" ry="6.2" transform="rotate(0)"/>
+      <ellipse cx="0" cy="-8" rx="5.0" ry="6.2" transform="rotate(72)"/>
+      <ellipse cx="0" cy="-8" rx="5.0" ry="6.2" transform="rotate(144)"/>
+      <ellipse cx="0" cy="-8" rx="5.0" ry="6.2" transform="rotate(216)"/>
+      <ellipse cx="0" cy="-8" rx="5.0" ry="6.2" transform="rotate(288)"/>
+    </g>
+  </g>
+</svg>

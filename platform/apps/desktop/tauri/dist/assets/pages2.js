@@ -17,7 +17,15 @@
     var kids = S.activeChildren(A.grade);
     var cur = A.state.giftKid && S.child(A.state.giftKid) ? A.state.giftKid : (kids[0] && kids[0].id);
     var c = cur ? S.child(cur) : null;
-    function paint() { A.go('gift'); }
+    /* 同页数据变化（切换孩子 / 加礼品 / 兑换 / 已兑现 / 撤销）只做"原地"重绘：
+       保留滚动位置，并给新渲染的 .phead/.panel 标 no-anim 不重播入场动效，
+       否则点「撤销」确认后整页跳回顶部 + 淡入，看起来像界面被刷新了一遍 */
+    function paint() {
+      var m = $('#main'), st = m ? m.scrollTop : 0;
+      A.go('gift');
+      if (m) m.scrollTop = st;
+      $$('.phead, .panel', root).forEach(function (el) { el.classList.add('no-anim'); });
+    }
 
     root.innerHTML = head('兑换台', '礼品按大红花定价，各班合成比不同，实际难度自动不同',
       gseg(A.grade) +
@@ -135,13 +143,23 @@
         {
           label: '确认兑换', cls: 'primary', onClick: function () {
             var r = S.redeem(cid, gid);
-            if (!r.ok) { U.toast(r.msg, 'bad'); return; }
-            coupon(c, g, r.rec);
+            if (!r.ok) { U.toast(r.msg, 'bad'); return false; }
+            U.toast('兑换成功，扣 ' + cost + ' 朵小红花' + (r.rec.instant ? '，当场兑现' : '，已记入待兑现'), 'ok');
             after && after();
+            coupon(c, g, r.rec);
           }
         }
       ]
     });
+  }
+
+  /* 兑换券底部的大红花：直接内联路径 + 明确宽高，不靠 <use> 引 sprite / 父级 font-size：
+     <use> 在打印、另存 PDF 或部分内核里会被裁掉半朵，内联后各端尺寸一致 */
+  function couponFlower(size) {
+    var p = (window.ICONS && window.ICONS.flowerBig) || '';
+    var open = '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" aria-hidden="true" style="display:block;overflow:visible">';
+    if (!p) return open + '<use href="#ic-flowerBig"/></svg>';
+    return open + p + '</svg>';
   }
 
   function coupon(c, g, rec) {
@@ -153,7 +171,7 @@
         '<div class="cgift">' + esc(g.name) + '</div>' +
         '<div class="small muted" style="margin-top:8px">用 ' + rec.costBig + ' 朵大红花（' + rec.costSmall + ' 朵小红花）换来的</div>' +
         '<div class="small muted">' + U.cnDate((rec.at || '').slice(0, 10)) + ' · ' + (S.db.teachers[0] || {}).name + '</div>' +
-        '<div style="margin-top:12px;font-size:40px;color:var(--red)"><svg class="ic"><use href="#ic-flowerBig"/></svg></div>' +
+        '<div style="margin-top:14px;display:flex;justify-content:center;color:var(--red)">' + couponFlower(42) + '</div>' +
         '</div>' +
         '<div class="small muted mt12" style="text-align:center">' +
         (g.fulfill === 'later' ? '兑现后请在「待兑现」里点已兑现。' : '当场兑现。') + '</div>',
@@ -1019,5 +1037,439 @@
         }
       });
     }
+  };
+
+  /* =========================================================
+     关于拾光 · 三端只读页（作者 / 版本 / 检测更新 / 运行日志）
+     不放任何孩子数据；除「清空日志」外全部只读。
+     ========================================================= */
+  var UPDATE_SRC = [
+    { name: 'GitHub', api: 'https://api.github.com/repos/nucma/shiguang-kindergarten/releases/latest',
+      repo: 'https://github.com/nucma/shiguang-kindergarten' },
+    { name: 'Gitee', api: 'https://gitee.com/api/v5/repos/nucma/shiguang-kindergarten/releases/latest',
+      repo: 'https://gitee.com/nucma/shiguang-kindergarten' }
+  ];
+  var UPDATE_TIMEOUT = 8000;
+
+  // 桌面壳识别：只有 Tauri v2 注入的 invoke 可用才算桌面版。
+  function isDesktop() {
+    return !!(window.__TAURI_INTERNALS__ && typeof window.__TAURI_INTERNALS__.invoke === 'function');
+  }
+  function tauriInvoke(cmd, args) {
+    return window.__TAURI_INTERNALS__.invoke(cmd, args || {});
+  }
+  function errText(e) {
+    return String((e && (e.message || e.error)) || e || '未知原因');
+  }
+  function dirOf(p) {
+    var s = String(p || ''), i = Math.max(s.lastIndexOf('\\'), s.lastIndexOf('/'));
+    return i > 0 ? s.slice(0, i) : s;
+  }
+  // 桌面下载只读轮询：切页 / 关窗时停表，避免定时器泄漏。
+  var DESKTOP_POLL_MS = 400, DESKTOP_POLL_MAX = 180000;
+  var updPoll = { timer: null, busy: false, deadline: 0, startedAt: 0, gen: 0, obs: null };
+  function stopUpdPoll() {
+    updPoll.gen++;
+    if (updPoll.timer) { clearInterval(updPoll.timer); updPoll.timer = null; }
+    updPoll.busy = false;
+    if (updPoll.obs) { try { updPoll.obs.disconnect(); } catch (e) { } updPoll.obs = null; }
+  }
+  if (typeof window.addEventListener === 'function') {
+    window.addEventListener('pagehide', stopUpdPoll);
+  }
+
+  function verParts(v) {
+    return String(v || '').trim().replace(/^v/i, '').split(/[.\-_]/).map(function (x) {
+      return parseInt(x, 10) || 0;
+    });
+  }
+  function verCmp(a, b) {
+    var x = verParts(a), y = verParts(b), n = Math.max(x.length, y.length);
+    for (var i = 0; i < n; i++) {
+      var p = x[i] || 0, q = y[i] || 0;
+      if (p !== q) return p > q ? 1 : -1;
+    }
+    return 0;
+  }
+  function fetchRelease(url) {
+    if (typeof window.fetch !== 'function') return Promise.reject(new Error('no fetch'));
+    var ctl = typeof AbortController === 'function' ? new AbortController() : null;
+    var timer = setTimeout(function () { if (ctl) ctl.abort(); }, UPDATE_TIMEOUT);
+    var opt = { headers: { Accept: 'application/json' } };
+    if (ctl) opt.signal = ctl.signal;
+    return window.fetch(url, opt).then(function (res) {
+      if (!res || !res.ok) throw new Error('HTTP ' + ((res && res.status) || 'error'));
+      return res.json();
+    }).then(function (data) {
+      clearTimeout(timer); return data;
+    }, function (err) {
+      clearTimeout(timer); throw err;
+    });
+  }
+  // 安装包资产：GitHub assets[].browser_download_url；Gitee 兼容 browser_download_url / html_url
+  function pickInstaller(assets) {
+    if (!Array.isArray(assets) || !assets.length) return null;
+    var hits = assets.filter(function (a) {
+      return a && /\.(exe|msi)$/i.test(String(a.name || ''));
+    });
+    if (!hits.length) return null;
+    // 优先 .exe（Windows 安装包），其次 .msi
+    hits.sort(function (a, b) {
+      return (/\.exe$/i.test(String(a.name)) ? 0 : 1) - (/\.exe$/i.test(String(b.name)) ? 0 : 1);
+    });
+    for (var i = 0; i < hits.length; i++) {
+      var a = hits[i];
+      var url = a.browser_download_url || a.html_url || '';
+      if (!url) continue;
+      return { name: String(a.name), url: String(url), size: Number(a.size) || 0 };
+    }
+    return null;
+  }
+  // 双源冗余：先 GitHub，失败 / 无可下载资产再 Gitee；返回最高版本 + 一个可用安装包
+  function tryUpdate(i, acc) {
+    acc = acc || { release: null, asset: null };
+    if (i >= UPDATE_SRC.length) {
+      return acc.release ? Promise.resolve(acc) : Promise.reject(new Error('all sources failed'));
+    }
+    var src = UPDATE_SRC[i];
+    return fetchRelease(src.api).then(function (data) {
+      if (!data || !data.tag_name) throw new Error('no tag');
+      var rel = { tag: String(data.tag_name), href: data.html_url || src.repo, src: src.name };
+      if (!acc.release || verCmp(rel.tag, acc.release.tag) > 0) acc.release = rel;
+      var asset = pickInstaller(data.assets);
+      if (asset && !acc.asset) { asset.src = src.name; acc.asset = asset; }
+      if (acc.asset) return acc;
+      return tryUpdate(i + 1, acc);
+    }, function () {
+      return tryUpdate(i + 1, acc);
+    });
+  }
+  // 桌面专属渲染：真实进度 + 用户手动确认安装。网页版状态不带 desktop 标记，
+  // 因此下面 updHTML 的原有分支逐字保留，输出与桌面改造前完全一致。
+  function updHTMLDesktop(st) {
+    if (st.state === 'checking') return '<i class="about-dot busy"></i>正在检测最新版本…';
+    if (st.state === 'latest') return '<i class="about-dot ok"></i>已是最新版本（' + esc(st.version || '') + '）';
+    if (st.state === 'downloading') {
+      var pct = Math.max(0, Math.min(100, Math.round(Number(st.percent) || 0)));
+      return '<i class="about-dot busy"></i>正在下载 ' + pct + '%…' +
+        '<span class="small muted">' + esc(st.asset ? st.asset.name : '') + '</span>' +
+        '<span class="about-upd-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" ' +
+        'aria-valuenow="' + pct + '" aria-label="下载进度"><i style="width:' + pct + '%"></i></span>';
+    }
+    if (st.state === 'downloaded') {
+      var dir = dirOf(st.path);
+      return '<i class="about-dot ok"></i>新版本 <b>' + esc(st.tag || '') + '</b> 的安装包已下载到更新目录' +
+        '<div class="about-upd-tip ok">安装包：<b>' + esc(st.asset ? st.asset.name : '') + '</b><br>' +
+        '保存位置：<b>' + esc(dir) + '</b><br>' +
+        '应用不会自动安装；请点「立即安装」，系统弹出提示（UAC）时点「是」。</div>' +
+        '<div class="row about-src about-upd-acts">' +
+        '<button type="button" class="btn primary" data-upd-act="install"><svg class="ic"><use href="#ic-play"/></svg>立即安装</button>' +
+        '<button type="button" class="btn" data-upd-act="open-dir"><svg class="ic"><use href="#ic-save"/></svg>打开目录</button>' +
+        '</div>';
+    }
+    if (st.state === 'download_error') return '<i class="about-dot bad"></i>下载失败：' + esc(st.text || '未知原因') +
+      '<div class="about-upd-tip bad">可点「重新下载」重试，或手动打开下方仓库链接下载安装包。</div>' +
+      (st.asset ? '<button type="button" class="btn sm" data-upd-act="download"><svg class="ic"><use href="#ic-save"/></svg>重新下载</button>' : '');
+    if (st.state === 'new') {
+      var head = '<i class="about-dot new"></i>发现新版本 <b>' + esc(st.tag || '') + '</b>';
+      if (st.asset) return head + ' · 即将开始下载…';
+      return head + '<div class="about-upd-tip">仓库暂未提供可下载安装包，请手动打开下方仓库链接查看并下载。</div>';
+    }
+    if (st.state === 'error') return '<i class="about-dot bad"></i>' + esc(st.text || '检测失败');
+    return '<i class="about-dot idle"></i>尚未检测 · 点「检测更新」查看公开仓库；发现新版本会下载到更新目录';
+  }
+  function updHTML(st) {
+    if (st && st.desktop) return updHTMLDesktop(st);
+    if (st.state === 'checking') return '<i class="about-dot busy"></i>正在检测最新版本…';
+    if (st.state === 'latest') return '<i class="about-dot ok"></i>已是最新版本（' + esc(st.version || '') + '）';
+    if (st.state === 'downloading') return '<i class="about-dot busy"></i>正在下载安装包 <b>' +
+      esc(st.asset ? st.asset.name : '') + '</b>…' +
+      '<span class="small muted">浏览器会把安装包保存到默认下载目录</span>';
+    if (st.state === 'downloaded') return '<i class="about-dot ok"></i>新版本 <b>' + esc(st.tag || '') +
+      '</b> 的安装包已开始下载' +
+      '<div class="about-upd-tip ok">已发起下载：<b>' + esc(st.asset ? st.asset.name : '') +
+      '</b>。请到浏览器「下载」目录找到它，<b>双击安装包手动安装</b>；安装时系统会弹出提示（UAC），请点「是」。如果浏览器没有自动下载而是打开了新页面，请在新页面手动下载。应用不会自动运行或安装任何程序。</div>' +
+      (st.asset ? '<button type="button" class="btn sm" data-upd-act="download"><svg class="ic"><use href="#ic-save"/></svg>重新下载</button>' : '');
+    if (st.state === 'download_error') return '<i class="about-dot bad"></i>下载失败：' + esc(st.text || '未知原因') +
+      '<div class="about-upd-tip bad">可点「重新下载」重试，或手动打开下方仓库链接下载安装包。</div>' +
+      (st.asset ? '<button type="button" class="btn sm" data-upd-act="download"><svg class="ic"><use href="#ic-save"/></svg>重新下载</button>' : '');
+    if (st.state === 'new') {
+      var head = '<i class="about-dot new"></i>发现新版本 <b>' + esc(st.tag || '') + '</b>';
+      if (st.asset) return head + ' · 即将开始下载…';
+      return head + '<div class="about-upd-tip">仓库暂未提供可下载安装包，请手动打开下方仓库链接查看并下载。</div>';
+    }
+    if (st.state === 'error') return '<i class="about-dot bad"></i>' + esc(st.text || '检测失败');
+    return '<i class="about-dot idle"></i>尚未检测 · 点「检测更新」查看公开仓库；发现新版本会自动下载安装包';
+  }
+  function logStamp(t) {
+    var s = String(t || '');
+    return s.length >= 16 ? s.slice(0, 10) + ' ' + s.slice(11, 16) : s;
+  }
+  function logHTML(kind) {
+    var rows = S.runlog().filter(function (x) { return (kind === 'err') ? x.k === 'err' : x.k === 'op'; });
+    if (!rows.length) return '<div class="about-empty">' + (kind === 'err' ? '还没有错误记录，很好。' : '还没有操作记录。给花、签到、排班后会出现在这里。') + '</div>';
+    return rows.slice().reverse().map(function (x) {
+      return '<div class="log-row' + (x.k === 'err' ? ' err' : '') + '">' +
+        '<time datetime="' + esc(x.t || '') + '">' + esc(logStamp(x.t)) + '</time>' +
+        '<span class="log-msg">' + esc(x.m || '') + '</span></div>';
+    }).join('');
+  }
+
+  A.pages.about = function (root) {
+    var v = window.APP_VERSION || App.VERSION || 'v1.1';
+    if (!A.state.aboutUpdate) A.state.aboutUpdate = { state: 'idle' };
+    if (!A.state.aboutTab) A.state.aboutTab = 'op';
+    var tab = A.state.aboutTab, st = A.state.aboutUpdate;
+    var backIcon = A.role === 'parent' ? 'parent' : A.role === 'classroom' ? 'screen' : 'home';
+
+    root.innerHTML = head('关于拾光', '版本、作者与本机运行记录 · 这里不含任何孩子数据',
+      '<button class="btn ghost sm" id="aboutBack"><svg class="ic"><use href="#ic-' + backIcon + '"/></svg>返回</button>') +
+      '<div class="about-wrap">' +
+      '<section class="panel about-hero">' +
+      '<span class="about-brand"><svg class="ic"><use href="#ic-flowerBig"/></svg></span>' +
+      '<div><h2>拾光</h2><p>拾起每一次被肯定的光</p></div>' +
+      '<span class="chip about-ver">' + esc(v) + '</span></section>' +
+
+      '<div class="about-grid">' +
+      '<section class="panel about-card"><div class="p-h"><span class="ic"><svg class="ic"><use href="#ic-info"/></svg></span>' +
+      '<h3>作者与版本</h3></div><div class="p-b about-kv">' +
+      '<div><span>作者</span><b>李晓静&陈虎飞</b></div>' +
+      '<div><span>当前版本</span><b>' + esc(v) + '</b></div>' +
+      '<div><span>运行方式</span><span>' +
+      (isDesktop() ? '桌面版 · 数据只在本机' : '本机浏览器 · 数据只在本机') + '</span></div>' +
+      '</div></section>' +
+
+      '<section class="panel about-card"><div class="p-h"><span class="ic"><svg class="ic"><use href="#ic-refresh"/></svg></span>' +
+      '<h3>检测更新</h3></div><div class="p-b">' +
+      '<div class="about-upd-state" id="updState" role="status" aria-live="polite">' + updHTML(st) + '</div>' +
+      '<div class="row about-src">' +
+      '<button class="btn primary" id="updCheck"><svg class="ic"><use href="#ic-refresh"/></svg>检测更新</button>' +
+      '<a class="btn" href="' + UPDATE_SRC[0].repo + '" target="_blank" rel="noopener">GitHub 仓库</a>' +
+      '<a class="btn" href="' + UPDATE_SRC[1].repo + '" target="_blank" rel="noopener">Gitee 仓库</a></div>' +
+      '<div class="small muted mt8">' + (isDesktop()
+        ? '发现新版本后由桌面版在后台下载到更新目录，状态区显示真实进度；下载完成后需你点「立即安装」，安装时系统会弹出提示（UAC），请点「是」。应用不会自动运行或安装任何程序。优先查 GitHub，失败再查 Gitee；8 秒超时。离线环境请手动打开仓库查看。'
+        : '发现新版本会自动下载安装包到浏览器下载目录，下载后请手动双击安装（不会自动运行）。优先查 GitHub，失败再查 Gitee；8 秒超时。离线或 file:// 环境请手动打开仓库查看。') + '</div>' +
+      '</div></section></div>' +
+
+      '<section class="panel about-logs"><div class="p-h"><span class="ic"><svg class="ic"><use href="#ic-warn"/></svg></span>' +
+      '<h3>运行日志</h3><div class="right"><span class="small muted">本机保留最新 200 条</span>' +
+      '<button class="btn sm danger" id="logClear"><svg class="ic"><use href="#ic-trash"/></svg>清空日志</button></div></div>' +
+      '<div class="p-b"><div class="about-logtabs" id="logTabs">' +
+      '<button type="button" data-log="op"' + (tab === 'op' ? ' class="on"' : '') + '>操作日志</button>' +
+      '<button type="button" data-log="err"' + (tab === 'err' ? ' class="on"' : '') + '>错误日志</button>' +
+      '</div><div class="about-loglist" id="logList" role="log" aria-live="polite">' + logHTML(tab) + '</div>' +
+      '</div></section></div>';
+
+    $('#aboutBack').onclick = function () {
+      document.body.classList.remove('about-open');
+      if (window.Roles) {
+        if (A.role === 'classroom') Roles.start('classroom');
+        else if (A.role === 'parent') Roles.start('parent');
+        else Roles.start('teacher');
+      } else A.go('overview');
+    };
+    $$('#logTabs button', root).forEach(function (b) {
+      b.onclick = function () { A.state.aboutTab = b.dataset.log; A.go('about'); };
+    });
+    $('#logClear').onclick = function () {
+      U.confirm('清空运行日志', '操作日志和错误日志都会删除，且不可恢复。孩子与积分数据不受影响。', function () {
+        S.clearRunlog(); A.state.aboutTab = 'op';
+        A.go('about'); U.toast('运行日志已清空', 'ok');
+      }, '清空');
+    };
+    function bindUpd() {
+      var box = $('#updState'), cur = A.state.aboutUpdate;
+      if (!box || !cur || !cur.asset) return;
+      var again = box.querySelector('[data-upd-act="download"]');
+      if (again) again.onclick = function () { startDownload(cur.asset, cur.tag, cur.href); };
+      // 桌面壳下重试走 Rust 下载链路；安装 / 打开目录按钮只在桌面渲染出现。
+      if (again && isDesktop()) again.onclick = function () { startDesktopDownload(cur.asset, cur.tag, cur.href); };
+      var inst = box.querySelector('[data-upd-act="install"]');
+      if (inst) inst.onclick = function () { installDesktop(cur.path); };
+      var open = box.querySelector('[data-upd-act="open-dir"]');
+      if (open) open.onclick = function () { openDesktopDir(); };
+    }
+    function setState(next) {
+      A.state.aboutUpdate = next;
+      var box = $('#updState'), btn = $('#updCheck');
+      if (box) box.innerHTML = updHTML(next);
+      if (btn) btn.disabled = (next.state === 'checking' || next.state === 'downloading');
+      bindUpd();
+    }
+    // 桌面操作后当场刷新日志面板，让埋点可见（网页版链路不调用）
+    function refreshLog() {
+      var list = $('#logList');
+      if (list) list.innerHTML = logHTML(A.state.aboutTab || 'op');
+    }
+    // 浏览器沙箱不允许静默指定本地路径，也不允许自动运行 exe：
+    // 用 <a download> 把安装包交给浏览器默认下载目录；跨源 download 属性可能被忽略而打开新页，
+    // 因此 target=_blank 保证不覆盖当前应用界面，并在文案里提示手动下载。
+    function startDownload(asset, tag, href) {
+      setState({ state: 'downloading', tag: tag, href: href, asset: asset, src: asset.src });
+      S.logOp('在线更新 · 开始下载 ' + asset.name);
+      var a = document.createElement('a');
+      a.href = asset.url; a.download = asset.name; a.target = '_blank'; a.rel = 'noopener';
+      a.style.display = 'none';
+      (document.body || document.documentElement).appendChild(a);
+      var ok = true;
+      try {
+        if (typeof a.click === 'function') a.click();
+        else a.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+      } catch (e) { ok = false; }
+      setTimeout(function () { if (a.parentNode) a.parentNode.removeChild(a); }, 1500);
+      if (!ok) {
+        S.logOp('在线更新 · 下载失败 · 浏览器拒绝下载请求');
+        setState({ state: 'download_error', tag: tag, href: href, asset: asset,
+          text: '浏览器未能发起下载，请手动打开仓库下载' });
+        return;
+      }
+      // 原生下载由浏览器接管，页面无法读取完成事件；交给浏览器后即提示手动安装。
+      setTimeout(function () {
+        var cur = A.state.aboutUpdate;
+        if (cur && cur.state === 'downloading' && cur.asset && cur.asset.name === asset.name) {
+          S.logOp('在线更新 · 下载成功（已提交浏览器）' + asset.name);
+          setState({ state: 'downloaded', tag: tag, href: href, asset: asset, src: asset.src });
+        }
+      }, 900);
+    }
+
+    /* —— 桌面壳专属链路：Rust 后端下载到 update 目录，前端只读真实进度 ——
+       网页版永远不会进入这里；不自动安装，「立即安装」必须由用户点击。 */
+    function desktopFail(gen, text, asset, tag, href) {
+      if (gen !== updPoll.gen) return;
+      stopUpdPoll();
+      S.logOp('在线更新 · 下载失败 · ' + text);
+      refreshLog();
+      setState({ state: 'download_error', desktop: true, tag: tag, href: href,
+        asset: asset, src: asset.src, text: text });
+    }
+    function desktopPoll(gen, asset, tag, href) {
+      if (gen !== updPoll.gen || updPoll.busy) return;
+      if (Date.now() > updPoll.deadline) {
+        desktopFail(gen, '下载超时（超过 3 分钟未完成）', asset, tag, href);
+        return;
+      }
+      updPoll.busy = true;
+      tauriInvoke('download_status').then(function (s) {
+        updPoll.busy = false;
+        if (gen !== updPoll.gen) return;
+        s = s || {};
+        // 刚重新发起下载时后端可能残留上一次的 error，给一个短暂宽限期再判失败。
+        if (s.state === 'error') {
+          if (Date.now() - updPoll.startedAt < 1200) return;
+          desktopFail(gen, errText(s.error), asset, tag, href);
+          return;
+        }
+        if (s.state === 'done') {
+          stopUpdPoll();
+          S.logOp('在线更新 · 下载完成 ' + asset.name);
+          refreshLog();
+          setState({ state: 'downloaded', desktop: true, tag: tag, href: href, asset: asset,
+            src: asset.src, percent: 100, path: String(s.path || '') });
+          return;
+        }
+        var pct = Math.max(0, Math.min(100, Math.round(Number(s.percent) || 0)));
+        var cur = A.state.aboutUpdate;
+        if (!cur || cur.state !== 'downloading' || cur.percent !== pct) {
+          setState({ state: 'downloading', desktop: true, tag: tag, href: href,
+            asset: asset, src: asset.src, percent: pct });
+        }
+      }, function () {
+        updPoll.busy = false;   // 单次轮询失败不判死，由总超时兜底
+      });
+    }
+    function beginDesktopPoll(asset, tag, href) {
+      var gen = updPoll.gen;
+      updPoll.startedAt = Date.now();
+      updPoll.deadline = updPoll.startedAt + DESKTOP_POLL_MAX;
+      if (typeof MutationObserver === 'function') {
+        updPoll.obs = new MutationObserver(function () {
+          if (!document.getElementById('updState')) stopUpdPoll();
+        });
+        updPoll.obs.observe(document.body, { childList: true, subtree: true });
+      }
+      updPoll.timer = setInterval(function () { desktopPoll(gen, asset, tag, href); }, DESKTOP_POLL_MS);
+      desktopPoll(gen, asset, tag, href);
+    }
+    function startDesktopDownload(asset, tag, href) {
+      stopUpdPoll();
+      var gen = updPoll.gen;
+      setState({ state: 'downloading', desktop: true, tag: tag, href: href,
+        asset: asset, src: asset.src, percent: 0 });
+      S.logOp('在线更新 · 开始下载 ' + asset.name);
+      refreshLog();
+      tauriInvoke('download_update', { url: asset.url, filename: asset.name }).then(function (ok) {
+        if (gen !== updPoll.gen) return;
+        if (ok === false) { desktopFail(gen, '桌面版未能启动下载', asset, tag, href); return; }
+        beginDesktopPoll(asset, tag, href);
+      }, function (e) {
+        if (gen === updPoll.gen) desktopFail(gen, errText(e), asset, tag, href);
+      });
+    }
+    function installDesktop(path) {
+      if (!path) { U.toast('安装包路径不可用，请打开目录手动安装', 'bad'); return; }
+      tauriInvoke('install_update', { path: path }).then(function (ok) {
+        if (ok === false) { U.toast('安装程序启动失败，请打开目录手动运行', 'bad'); return; }
+        S.logOp('在线更新 · 已启动安装程序（等待 UAC 确认）');
+        refreshLog();
+        U.toast('安装程序已启动，请在 UAC 弹窗点「是」', 'ok');
+      }, function (e) {
+        S.logOp('在线更新 · 安装程序启动失败 · ' + errText(e));
+        refreshLog();
+        U.toast('安装程序启动失败，请打开目录手动运行', 'bad');
+      });
+    }
+    function openDesktopDir() {
+      tauriInvoke('open_update_dir').then(function (ok) {
+        if (ok === false) { U.toast('打开更新目录失败', 'bad'); return; }
+        S.logOp('在线更新 · 已打开更新目录');
+        refreshLog();
+        U.toast('已打开更新目录', 'ok');
+      }, function (e) {
+        S.logOp('在线更新 · 打开目录失败 · ' + errText(e));
+        refreshLog();
+        U.toast('打开更新目录失败', 'bad');
+      });
+    }
+
+    // 从其它页面返回关于页时若仍在下载，重启只读轮询，不重复发起下载。
+    if (isDesktop() && st && st.desktop && st.state === 'downloading' && st.asset && !updPoll.timer) {
+      beginDesktopPoll(st.asset, st.tag, st.href);
+    }
+    bindUpd();
+    $('#updCheck').onclick = function () {
+      var cur = A.state.aboutUpdate;
+      if (cur && (cur.state === 'checking' || cur.state === 'downloading')) return;
+      setState({ state: 'checking' });
+      tryUpdate(0).then(function (r) {
+        var rel = r.release;
+        if (verCmp(rel.tag, v) <= 0) {
+          S.logOp('检测更新 · 已是最新版本 ' + v);
+          setState({ state: 'latest', version: v });
+          return;
+        }
+        S.logOp('检测更新 · 发现新版本 ' + rel.tag);
+        if (!r.asset) {
+          S.logOp('在线更新 · 仓库暂未提供安装包 ' + rel.tag);
+          setState({ state: 'new', tag: rel.tag, href: rel.href, src: rel.src });
+          return;
+        }
+        setState({ state: 'new', tag: rel.tag, href: rel.href, src: r.asset.src, asset: r.asset });
+        setTimeout(function () {
+          var s = A.state.aboutUpdate;
+          if (s && s.state === 'new' && s.asset) {
+            if (isDesktop()) startDesktopDownload(r.asset, rel.tag, rel.href);
+            else startDownload(r.asset, rel.tag, rel.href);
+          }
+        }, 500);
+      }, function (err) {
+        var http = /^HTTP/.test((err && err.message) || '');
+        var text = http
+          ? '暂时取不到版本信息，请手动打开仓库查看'
+          : '当前环境不允许联网检测，请手动打开仓库查看';
+        S.logOp('检测更新失败 · ' + text);
+        setState({ state: 'error', text: text });
+      });
+    };
   };
 })();

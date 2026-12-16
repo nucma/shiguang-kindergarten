@@ -16,7 +16,7 @@
 
   var LABELS = {
     kidwall: '大家', attend: '签到', duty: '值日', careBoard: '保育看板',
-    pick: '抽人', tools: '喝水', cd: '倒计时'
+    pick: '抽人', tools: '工具', cd: '倒计时'
   };
 
   function readMode() {
@@ -142,6 +142,7 @@
           status: 'ok', at: S.nowTime(), method: 'manual',
           temp: '', throat: 'ok', hand: 'ok'
         });
+        S.logOp('互动签到（教室端）· ' + c.name + '（' + date + '）');
         speak(c.name + '，签到成功');
         kidAttend();
       };

@@ -23,6 +23,13 @@ tauri-build = { version = "2", features = [] }
 # features 留空：devUrl / frontendDist 由 ../tauri.conf.json 提供，CLI 会自动管理所需 feature。
 tauri = { version = "2", features = [] }
 
+# 在线更新（Rust 侧命令）：reqwest 0.13.5 已在 Cargo.lock（tauri 传递依赖），
+# 这里只提升为直接依赖，不引入新版本。default-features=false 避免拉入额外压缩/代理栈；
+# features=["native-tls"] 走 Windows Schannel（系统自带，避开需 C 工具链的 aws-lc）。
+# 流式下载用内建 Response::chunk()，无需 stream feature；DownloadState 用 serde 序列化。
+reqwest = { version = "0.13.5", default-features = false, features = ["native-tls"] }
+serde = { version = "1", features = ["derive"] }
+
 [features]
 # `tauri build` 时由 CLI 自动启用；本地 `cargo run` 走 devUrl，无需手动开。
 custom-protocol = ["tauri/custom-protocol"]

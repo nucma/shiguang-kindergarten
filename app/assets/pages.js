@@ -520,7 +520,7 @@
   }
 
   /* =========================================================
-     值日生
+     班级值日
      ========================================================= */
   A.pages.duty = function (root) {
     var date = A.state.date || S.today();
@@ -572,7 +572,18 @@
 
     var doneN = Object.keys(log).filter(function (k) { return log[k].status === 'done'; }).length;
 
-    root.innerHTML = head('值日生', U.cnDate(date) + ' ' + U.weekday(date) + ' · 完成 ' + doneN + '/' + duties.length + ' 项',
+    // 本周排班概览：岗位不足时明确告诉老师还剩几个孩子下周优先
+    var st = rosterStats(date);
+    var hint = st.slots < st.total
+      ? '<div class="small muted mt8">本周岗位 ' + st.slots + ' 个（' + st.duties + ' 项 × 5 天），' +
+        st.missing + ' 名小朋友下周优先；想全员轮到，可在设置里开放更多项目或年级。</div>'
+      : st.leave
+        ? '<div class="small muted mt8">本周 ' + st.leave + ' 名小朋友请假，不占位、不补排；已排 ' +
+          st.covered + '/' + st.total + ' 人。</div>'
+        : '<div class="small muted mt8">本周 ' + st.slots + ' 个岗位 / ' + st.total +
+          ' 人，每人轮一次，下周自动换岗。</div>';
+
+    root.innerHTML = head('班级值日', U.cnDate(date) + ' ' + U.weekday(date) + ' · 完成 ' + doneN + '/' + duties.length + ' 项',
       '<button class="btn ghost icon" id="dPrev"><svg class="ic"><use href="#ic-sort"/></svg></button>' +
       '<button class="btn ghost sm" id="dToday">今天</button>' +
       '<button class="btn ghost icon" id="dNext"><svg class="ic" style="transform:rotate(180deg)"><use href="#ic-sort"/></svg></button>' +
@@ -583,15 +594,15 @@
     root.innerHTML += '<div class="duty-cards">' + cards + '</div>' +
       '<div class="grid2 mt16">' +
       '<div class="panel"><div class="p-h"><span class="ic"><svg><use href="#ic-calendar"/></svg></span><h3>本周轮值</h3>' +
-      '<div class="right"><span class="small muted">请假自动顺延</span></div></div>' +
+      '<div class="right"><span class="small muted">每周轮换 · 尽量换岗</span></div></div>' +
       '<div class="p-b" style="padding:8px 8px"><table class="tbl"><thead><tr><th>项目</th>' +
       weekDays.map(function (d) { return '<th>' + U.weekday(d) + '</th>'; }).join('') + '</tr></thead>' +
-      '<tbody>' + wrows + '</tbody></table></div></div>' +
+      '<tbody>' + wrows + '</tbody></table>' + hint + '</div></div>' +
 
       '<div class="panel"><div class="p-h"><span class="ic"><svg><use href="#ic-flower"/></svg></span><h3>红花规则</h3></div>' +
       '<div class="p-b small" style="line-height:1.85">' +
       '<div class="row"><span class="chip">每项确认 +' + cfg.perTask + '</span><span class="chip">全部完成再 +' + cfg.allDoneBonus + '</span></div>' +
-      '<div class="muted mt8">今天的四项全做完的孩子，系统自动再加 ' + cfg.allDoneBonus + ' 朵。' +
+      '<div class="muted mt8">今天的值日项目全做完的孩子，系统自动再加 ' + cfg.allDoneBonus + ' 朵。' +
       '值日不给「表现分」，给的是「为班级做过事」——期末报告里会单独列出来，这是可以写进成长档案的一栏。</div>' +
       '<div class="mt12"><b>为什么扫地没给小班</b><br><span class="muted">小班开放 ' +
       duties.filter(function (d) { return (d.grades || []).indexOf('small') >= 0; }).map(function (d) { return d.name; }).join('、') +
@@ -603,7 +614,13 @@
     $('#dNext').onclick = function () { A.state.date = shift(date, 1); paint(); };
     $('#dToday').onclick = function () { A.state.date = S.today(); paint(); };
     $('#dAdd').onclick = function () { editDuty(null, paint); };
-    $('#dAuto').onclick = function () { autoRoster(date); paint(); };
+    $('#dAuto').onclick = function () {
+      var r = autoRoster(date);
+      U.toast(r.full
+        ? '已排本周 ' + r.covered + '/' + r.total + ' 人，全员轮到'
+        : '岗位不足：本周排了 ' + r.covered + '/' + r.total + ' 人，' + r.missing + ' 人下周优先');
+      paint();
+    };
     bseg(root, null, function (g) { A.grade = g; paint(); });
 
     $$('.duty-card', root).forEach(function (cd) {
@@ -614,11 +631,16 @@
           var d = S.duty(did);
           if (act === 'pick') {
             var can = S.activeChildren(A.grade).filter(function (k) { return (d.grades || []).indexOf(S.curLevel()) >= 0; });
-            pickOne('选谁做「' + d.name + '」', can, function (c) { S.setDuty(c.id, did, date); paint(); });
+            pickOne('选谁做「' + d.name + '」', can, function (c) {
+              S.setDuty(c.id, did, date);
+              S.logOp('安排值日 · ' + c.name + ' 做「' + d.name + '」（' + date + '）');
+              paint();
+            });
           } else if (act === 'ok') {
             var rec = S.dutyLogOf(date).filter(function (x) { return x.dutyId === did; })[0];
             if (!rec) return;
             S.confirmDuty(rec.id, true);
+            S.logOp('确认值日 · ' + ((S.child(rec.childId) || {}).name || '幼儿') + '「' + d.name + '」完成');
             A.give(rec.childId, cfg.perTask, '值日：' + d.name, [], function () {
               // 全部完成奖
               var all = S.db.duties.every(function (x) {
@@ -632,7 +654,11 @@
             });
           } else if (act === 'undo') {
             var r2 = S.dutyLogOf(date).filter(function (x) { return x.dutyId === did; })[0];
-            if (r2) S.confirmDuty(r2.id, false);
+            if (r2) {
+              S.confirmDuty(r2.id, false);
+              S.logOp('撤销值日 · ' + ((S.child(r2.childId) || {}).name || '幼儿') + '「' +
+                ((S.duty(r2.dutyId) || {}).name || '值日') + '」');
+            }
             paint();
           }
         };
@@ -674,25 +700,123 @@
     });
   }
 
-  function autoRoster(date) {
-    var duties = S.db.duties;
-    var kids = S.activeChildren();
-    var att = S.attOf(date);
-    var present = kids.filter(function (c) {
-      var a = att.filter(function (x) { return x.childId === c.id; })[0];
-      return !a || a.status !== 'leave';
-    });
-    duties.forEach(function (d) {
-      var can = present.filter(function (k) { return (d.grades || []).indexOf(S.curLevel()) >= 0; });
-      if (!can.length) return;
-      can.sort(function (a, b) { return S.dutyDoneCount(a.id, d.id) - S.dutyDoneCount(b.id, d.id); });
-      var min = S.dutyDoneCount(can[0].id, d.id);
-      var pool = can.filter(function (c) { return S.dutyDoneCount(c.id, d.id) === min; });
-      var pick = pool[Math.floor(Math.random() * pool.length)];
-      S.setDuty(pick.id, d.id, date);
-    });
-    U.toast('已按「做得最少的人先轮」自动排班');
+  /* ---------- 按周自动排班 ----------
+     一周 = 周一至周五。所有未请假的孩子先各轮一次，岗位有富余才进第二轮。
+     跨周换岗：上周做过同一项目的孩子降到最后才考虑。
+     seed = 周一日期串，同一周重复点击结果完全一致，可复现、可验收。        */
+  function seedHash(str) {
+    var h = 2166136261;
+    for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return h >>> 0;
   }
+  function seededShuffle(arr, seed) {
+    var a = arr.slice(), x = seedHash(seed || '');
+    function rnd() {
+      x |= 0; x = (x + 0x6D2B79F5) | 0;
+      var t = Math.imul(x ^ (x >>> 15), 1 | x);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    }
+    for (var i = a.length - 1; i > 0; i--) {
+      var j = Math.floor(rnd() * (i + 1)), t = a[i];
+      a[i] = a[j]; a[j] = t;
+    }
+    return a;
+  }
+  /** 目标周的周一至周五日期串 */
+  function weekDaysOf(date) {
+    var wk = S.weekKey(date), out = [];
+    for (var i = 0; i < 5; i++) out.push(S.today(S.dateAdd(i, new Date(wk + 'T00:00:00'))));
+    return out;
+  }
+  /** 本周任一工作日请假 → 本周不排、不占位 */
+  function leaveSetOfWeek(days) {
+    var set = {};
+    days.forEach(function (ds) {
+      S.attOf(ds).forEach(function (a) { if (a.status === 'leave') set[a.childId] = true; });
+    });
+    return set;
+  }
+  /** 上周（周一至周五）每个孩子做过的项目：{ childId: { dutyId: true } } */
+  function lastWeekDuties(date) {
+    var mon = S.today(S.dateAdd(-7, new Date(S.weekKey(date) + 'T00:00:00'))), m = {};
+    for (var i = 0; i < 5; i++) {
+      var ds = S.today(S.dateAdd(i, new Date(mon + 'T00:00:00')));
+      S.dutyLogOf(ds).forEach(function (r) { (m[r.childId] = m[r.childId] || {})[r.dutyId] = true; });
+    }
+    return m;
+  }
+  /** 当前年级开放的值日项目（沿用项目自带的 grades，支持老师自定义） */
+  function openDuties() {
+    var lv = S.curLevel();
+    return S.db.duties.filter(function (d) { return (d.grades || []).indexOf(lv) >= 0; })
+      .sort(function (a, b) { return (a.order || 0) - (b.order || 0); });
+  }
+  /** 从当前 dutyLog 实时算覆盖：页面提示与点击 toast 共用同一口径 */
+  function rosterStats(date) {
+    var days = weekDaysOf(date), dsSet = {}, ids = {};
+    days.forEach(function (d) { dsSet[d] = true; });
+    var duties = openDuties();
+    duties.forEach(function (d) { ids[d.id] = true; });
+    var leave = leaveSetOfWeek(days);
+    var pool = S.activeChildren().filter(function (c) { return !leave[c.id]; });
+    var covered = {};
+    S.db.dutyLog.forEach(function (r) {
+      if (dsSet[r.date] && ids[r.dutyId] && S.child(r.childId)) covered[r.childId] = true;
+    });
+    var n = Object.keys(covered).length;
+    return {
+      wk: days[0], slots: days.length * duties.length, duties: duties.length,
+      total: pool.length, covered: n, missing: Math.max(0, pool.length - n),
+      full: pool.length === 0 || n >= pool.length,
+      leave: Object.keys(leave).filter(function (id) { return S.child(id); }).length
+    };
+  }
+  function autoRoster(date) {
+    var days = weekDaysOf(date), wk = days[0];
+    var duties = openDuties();
+    var leave = leaveSetOfWeek(days);
+    var pool = S.activeChildren().filter(function (c) { return !leave[c.id]; });
+    var prev = lastWeekDuties(date);
+    var order = seededShuffle(pool, wk);   // 洗牌顺序 = 同分时的固定优先顺序
+    var cnt = {};
+    order.forEach(function (c) { cnt[c.id] = 0; });
+
+    // 已确认(done)的格子是已经落地的结果：锁定不覆盖，占用的孩子计入本周覆盖
+    var locked = {}, dset = {};
+    duties.forEach(function (d) { dset[d.id] = true; });
+    days.forEach(function (ds) {
+      S.dutyLogOf(ds).forEach(function (r) {
+        if (r.status === 'done' && dset[r.dutyId]) {
+          locked[r.dutyId + '|' + ds] = true;
+          if (cnt[r.childId] != null) cnt[r.childId]++;
+        }
+      });
+    });
+
+    var slots = [];
+    duties.forEach(function (d) {
+      days.forEach(function (ds) { if (!locked[d.id + '|' + ds]) slots.push({ d: d, ds: ds }); });
+    });
+
+    slots.forEach(function (s) {
+      if (!order.length) return;
+      var min = Infinity;
+      order.forEach(function (c) { if (cnt[c.id] < min) min = cnt[c.id]; });
+      var tier = order.filter(function (c) { return cnt[c.id] === min; });
+      // 优先上周没做过这一项的孩子；实在避不开才允许重复岗位
+      var fresh = tier.filter(function (c) { return !(prev[c.id] && prev[c.id][s.d.id]); });
+      var pick = (fresh.length ? fresh : tier)[0];
+      if (!pick) return;
+      cnt[pick.id]++;
+      S.setDuty(pick.id, s.d.id, s.ds);
+    });
+    var stat = rosterStats(date);
+    S.logOp('自动排班 · 本周 ' + stat.covered + '/' + stat.total + ' 人（' + weekDaysOf(date)[0] + ' 起）');
+    return stat;
+  }
+  A.autoRoster = autoRoster;
+  A.rosterStats = rosterStats;
 
   /* =========================================================
      随机选人
@@ -1244,21 +1368,21 @@
       '<ellipse class="wc-surface" cx="23" cy="6" rx="' + rx + '" ry="2.5"/></g></g>' +
       '<path class="wc-wall" d="M1 6 L3 48 Q3 58 23 58 Q43 58 43 48 L45 6"/>' +
       '<ellipse class="wc-rim" cx="23" cy="5" rx="22" ry="4"/></svg></div>' +
-      '<div class="wc-foot"><span class="wc-count"><span class="wc-pre">今日喝水</span><strong class="wc-num">' + n +
-      '</strong>/8 杯</span><span class="wc-badge">' +
+      '<div class="wc-foot"><span class="wc-count"><span class="wc-pre">今日喝水</span><strong class="wc-num t">' + n +
+      '/8 杯</strong></span><span class="wc-badge">' +
       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12 L10 18 L20 6"/></svg>' +
       '达标</span></div></div>';
   }
 
-  A.pages.tools = function (root) {
+  A.pages.water = function (root) {
     var date = S.today();
     var ui = S.db.ui || (S.db.ui = {});
     var water = ui.water && ui.water[date] ? ui.water[date] : {};
     var kids = S.activeChildren(A.grade);
 
-    function paint() { A.go('tools'); }
+    function paint() { A.go('water'); }
 
-    root.innerHTML = head('班级工具箱', '喝水给花，其余只观察不奖励 · ' + U.cnDate(date),
+    root.innerHTML = head('喝水打卡', '点卡片 +1 杯 · 右上角撤销钮可退回 · 喝满 8 杯 +1 朵 · ' + U.cnDate(date),
       gseg(A.grade) + '<button class="btn ghost" id="tReset"><svg class="ic"><use href="#ic-refresh"/></svg>清空今日</button>');
 
     /** 该孩子今天是否已因喝满水得过花（用于防重复发放 / 退回时撤销） */
@@ -1282,31 +1406,6 @@
         : '全班都喝够了。') + '</div></div></div>' +
 
 
-
-      '<div class="grid2 mt16">' +
-      '<div class="panel"><div class="p-h"><span class="ic"><svg><use href="#ic-timer"/></svg></span><h3>计时器</h3>' +
-      '<div class="right"><span class="small muted">选时长开始 · 可一键投影</span></div></div>' +
-      '<div class="p-b">' +
-      '<div class="tcard" id="tCard">' +
-      '<div class="tcard-main">' +
-      '<div class="tclock-face" id="tClock">' + UI.clockFace(72) + '</div>' +
-      '<div class="tnum-wrap"><div class="tnum" id="tnum">05:00</div><div class="tstate" id="tState">选个时长开始</div></div>' +
-      '</div>' +
-      '<div class="ttrack"><div class="ttrack-fill" id="tTrack"></div></div>' +
-      '<div class="t-group t-dur"><span class="t-label">时长</span><div class="t-btns">' +
-      [[1, '1 分钟'], [3, '3 分钟'], [5, '5 分钟'], [10, '10 分钟'], [15, '15 分钟']].map(function (t) {
-        return '<button class="btn sm" data-t="' + t[0] + '">' + t[1] + '</button>';
-      }).join('') + '</div></div>' +
-      '<div class="t-group t-scene"><span class="t-label">常用</span><div class="t-btns">' +
-      [[2, '洗手'], [5, '收玩具'], [10, '户外活动'], [15, '午睡安抚'], [30, '自由活动']].map(function (t) {
-        return '<button class="btn sm ghost" data-ft="' + t[0] + '">' + t[1] + ' ' + t[0] + '′</button>';
-      }).join('') + '</div></div>' +
-      '<div class="t-actions">' +
-      '<button class="btn sm ghost" id="tStop">停</button>' +
-      '<button class="btn sm primary" id="tFull"><svg class="ic"><use href="#ic-pc"/></svg>全屏倒计时</button>' +
-      '</div>' +
-      '<div class="t-tip">洗手、收玩具、排队都用它，结束会响铃。<b>全屏模式</b>给孩子看：大数字 + 小动物沿跑道跑，终点撒彩带；空格暂停 / Esc 退出 / 可临时加减 30 秒。</div>' +
-      '</div></div></div>' +
 
       '<div class="panel"><div class="p-h"><span class="ic"><svg><use href="#ic-info"/></svg></span><h3>为什么只有喝水给花</h3></div>' +
       '<div class="p-b small" style="line-height:1.85">' +
@@ -1341,7 +1440,7 @@
       var surf = cd.querySelector('.wc-surface'); if (surf) surf.setAttribute('rx', rx);
       var wave = cd.querySelector('.wc-wave'); if (wave) wave.setAttribute('rx', rx);
       cd.classList.toggle('full', n >= WATER_MAX);
-      var num = cd.querySelector('.wc-num'); if (num) num.textContent = String(n);
+      var num = cd.querySelector('.wc-num'); if (num) num.textContent = String(n) + '/' + WATER_MAX + ' 杯';
       var name = cd.querySelector('.wc-name');
       cd.setAttribute('aria-label', (name ? name.textContent : '') + '，' + n + '/' + WATER_MAX + ' 杯' +
         (n >= WATER_MAX ? '，已达标' : '') + (cd.querySelector('.wc-flower') ? '，今天已因喝水获得小红花' : '') +
@@ -1411,7 +1510,42 @@
       };
       b.onkeydown = function (e) { e.stopPropagation(); };
     });
+  };
 
+  /* =========================================================
+     班级工具箱（计时器等；喝水打卡已独立为 water 页）
+     ========================================================= */
+  A.pages.tools = function (root) {
+    var date = S.today();
+
+    root.innerHTML = head('班级工具箱', '计时器等课堂工具 · ' + U.cnDate(date), '');
+    root.innerHTML += '<div class="grid2">' +
+      '<div class="grid2 mt16">' +
+      '<div class="panel"><div class="p-h"><span class="ic"><svg><use href="#ic-timer"/></svg></span><h3>计时器</h3>' +
+      '<div class="right"><span class="small muted">选时长开始 · 可一键投影</span></div></div>' +
+      '<div class="p-b">' +
+      '<div class="tcard" id="tCard">' +
+      '<div class="tcard-main">' +
+      '<div class="tclock-face" id="tClock">' + UI.clockFace(72) + '</div>' +
+      '<div class="tnum-wrap"><div class="tnum" id="tnum">05:00</div><div class="tstate" id="tState">选个时长开始</div></div>' +
+      '</div>' +
+      '<div class="ttrack"><div class="ttrack-fill" id="tTrack"></div></div>' +
+      '<div class="t-group t-dur"><span class="t-label">时长</span><div class="t-btns">' +
+      [[1, '1 分钟'], [3, '3 分钟'], [5, '5 分钟'], [10, '10 分钟'], [15, '15 分钟']].map(function (t) {
+        return '<button class="btn sm" data-t="' + t[0] + '">' + t[1] + '</button>';
+      }).join('') + '</div></div>' +
+      '<div class="t-group t-scene"><span class="t-label">常用</span><div class="t-btns">' +
+      [[2, '洗手'], [5, '收玩具'], [10, '户外活动'], [15, '午睡安抚'], [30, '自由活动']].map(function (t) {
+        return '<button class="btn sm ghost" data-ft="' + t[0] + '">' + t[1] + ' ' + t[0] + '′</button>';
+      }).join('') + '</div></div>' +
+      '<div class="t-actions">' +
+      '<button class="btn sm ghost" id="tStop">停</button>' +
+      '<button class="btn sm primary" id="tFull"><svg class="ic"><use href="#ic-pc"/></svg>全屏倒计时</button>' +
+      '</div>' +
+      '<div class="t-tip">洗手、收玩具、排队都用它，结束会响铃。<b>全屏模式</b>给孩子看：大数字 + 小动物沿跑道跑，终点撒彩带；空格暂停 / Esc 退出 / 可临时加减 30 秒。</div>' +
+      '</div></div></div>' +
+
+      '</div>';
 
     /* 计时器：状态在模块级 toolsClock；A.go('tools') 重建 DOM 后只按状态重绘，不重置 */
     function paintClock(scope) {

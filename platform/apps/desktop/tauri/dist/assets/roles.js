@@ -1,7 +1,7 @@
 /* =========================================================
    roles.js · 三端入口与权限
    教师端：口令登录后才可见任何数据
-   教室端：必须是已授权的教室设备（6 位授权码，可设长期/180 天）
+   教室端：免授权码直接进大屏；首次选班级，之后可在顶栏切换（设备授权函数保留给设置页）
    家长端：口令只对应一个孩子，全程只读，不出现第二个孩子的任何信息
    身份来源：platform 自建 JWT（server /api/v1/auth/login 下发）由 Cloud.roleOfSession 读取；
    本文件的门禁分支与本地 PIN / 口令逻辑不参与身份判定，保持原样
@@ -34,9 +34,10 @@
 
   /** 三端在同一页面内切换：不重载页面，避免禁用存储的环境丢失数据 */
   function start(role) {
-    $$('.ctabs,.cdevtag,.petals-wrap').forEach(function (e) { e.remove(); });
+    $$('.ctabs,.cdevtag,.petals-wrap,#aboutCorner').forEach(function (e) { e.remove(); });
     UI.close && UI.close();
     hideNav(true);
+    document.body.classList.remove('about-open', 'cpick-open');
     var v = $('#view'); if (v) v.innerHTML = '';
     A.role = role;
     document.body.className = 'role-' + role;
@@ -120,7 +121,7 @@
     hideNav(true);
     $('#view').innerHTML =
       '<div class="gate">' +
-      '<div class="gate-logo"><svg class="ic"><use href="#ic-flowerBig"/></svg></div>' +
+      '<div class="gate-logo"><img src="assets/bloom.svg" class="gate-bloom" alt="小红花"></div>' +
       '<h1>拾光 · 班级工作台</h1>' +
       '<div class="small muted">' + esc(S.db.meta.school || '') + ' · ' + esc(S.db.meta.className || '') + '</div>' +
       '<div class="field mt16"><label>教师口令</label>' +
@@ -165,15 +166,132 @@
     };
   }
 
-  /* ================= 教室端 ================= */
-  function classroom() {
-    hideNav(true);
-    var d = S.deviceBound();
-    if (!d) { deviceGate(); return; }
-    buildTabs(d);
+  /* ================= 教室端（免授权码） ================= */
+  var CLASS_KEY = 'sg_classroom_class';
+  var LEVELS = ['tuo', 'small', 'mid', 'big'];
+  var LEVEL_FALLBACK = { tuo: '托班', small: '小班', mid: '中班', big: '大班' };
+
+  function levelLabel(k) {
+    var g = (S.db.config.grades || {})[k];
+    return g && g.label ? g.label : (LEVEL_FALLBACK[k] || k || '');
+  }
+  function classInfo() {
+    try {
+      var raw = S.LS.get(CLASS_KEY);
+      if (!raw) return null;
+      var o = JSON.parse(raw);
+      return (o && o.name && o.level) ? o : null;
+    } catch (e) { return null; }
+  }
+  function classLabel(c) {
+    return c ? c.name + ' · ' + levelLabel(c.level) : (S.db.meta.className || '教室大屏');
+  }
+  function openAbout() {
+    document.body.classList.add('about-open');
+    A.go('about');
+  }
+  function aboutCorner() {
+    if ($('#aboutCorner')) return;
+    var b = document.createElement('button');
+    b.id = 'aboutCorner'; b.className = 'about-corner'; b.type = 'button';
+    b.setAttribute('aria-label', '关于拾光');
+    b.innerHTML = '<svg class="ic"><use href="#ic-info"/></svg>关于';
+    b.onclick = openAbout;
+    document.body.appendChild(b);
+  }
+
+  /** 首次进入 / 手动切换共用的选班页；单机版只影响显示与年级口径，不做数据隔离 */
+  function classPick(done) {
+    var cur = classInfo() || { name: S.db.meta.className || '', level: S.db.config.classLevel || 'big' };
+    document.body.classList.add('cpick-open');
+    $('#view').innerHTML =
+      '<div class="gate cpick">' +
+      '<div class="gate-logo"><svg class="ic"><use href="#ic-screen"/></svg></div>' +
+      '<h1>选择班级</h1>' +
+      '<div class="small muted">教室大屏只需选一次，之后可在右上角「切换班级」修改。' +
+      '单机版只有一份班级数据，这里只改变显示与年级口径，不会隔离或改动积分数据。</div>' +
+      '<div class="field mt16"><label for="cpName">班级名称</label>' +
+      '<input class="inp" id="cpName" value="' + esc(cur.name) + '" placeholder="例：太阳花班" autocomplete="off"></div>' +
+      '<div class="field mt16"><label for="cpLevel">年级</label><select class="sel" id="cpLevel">' +
+      LEVELS.map(function (k) {
+        return '<option value="' + k + '"' + (cur.level === k ? ' selected' : '') + '>' + levelLabel(k) + '</option>';
+      }).join('') + '</select></div>' +
+      '<div class="cpick-actions">' +
+      '<button type="button" class="btn primary" id="cpOk">进入大屏</button>' +
+      (cur.chosenAt
+        ? '<button type="button" class="btn ghost" id="cpCancel">取消</button>'
+        : '<a class="btn ghost" href="#/">返回教师端</a>') +
+      '</div><div id="cpErr" class="small cp-err" role="status" aria-live="polite"></div>' +
+      '</div>';
+    function confirmPick() {
+      var name = $('#cpName').value.trim();
+      var level = $('#cpLevel').value;
+      if (!name) { $('#cpErr').textContent = '请填班级名称'; $('#cpName').focus(); return; }
+      try { S.LS.set(CLASS_KEY, JSON.stringify({ name: name, level: level, chosenAt: S.iso() })); }
+      catch (e) { $('#cpErr').textContent = '这台设备不能保存选择，请检查浏览器存储权限'; return; }
+      document.body.classList.remove('cpick-open');
+      U.toast('已选择 ' + name + ' · ' + levelLabel(level), 'ok');
+      setTimeout(function () { done && done(); }, 120);
+    }
+    $('#cpOk').onclick = confirmPick;
+    $('#cpLevel').onkeydown = function (e) { if (e.key === 'Enter') confirmPick(); };
+    $('#cpName').onkeydown = function (e) { if (e.key === 'Enter') confirmPick(); };
+    var cancel = $('#cpCancel');
+    if (cancel) cancel.onclick = function () { document.body.classList.remove('cpick-open'); done && done(); };
+    setTimeout(function () { $('#cpName').focus(); }, 60);
+  }
+
+  function enterClassroom() {
+    var c = classInfo() || { name: S.db.meta.className, level: S.db.config.classLevel };
+    buildTabs(classLabel(c));
     A.go(A.route || 'kidwall');
     // 教室端只读幼儿视图：点脸只庆祝播报，给花一律回教师端「积分明细」
-    setTimeout(function () { markReadonly(); }, 30);
+    setTimeout(function () { markReadonly(); injectLevelSwitch(); }, 30);
+  }
+
+  function bigscreenLevelGate() {
+    var cur = S.curLevel();
+    $('#view').innerHTML =
+      '<div class="gate bs-gate">' +
+      '<div class="gate-logo"><svg class="ic"><use href="#ic-screen"/></svg></div>' +
+      '<h1>选择班级</h1>' +
+      '<div class="small muted">数据大屏不需要验证，先选好本班年级段即可进入。</div>' +
+      '<div class="bs-levels">' + LEVELS.map(function (l) {
+        return '<button type="button" class="bs-level' + (cur === l[0] ? ' on' : '') + '" data-lv="' + l[0] + '">' +
+          '<span class="bs-level-ic"><svg class="ic"><use href="#ic-users"/></svg></span>' + l[1] + '</button>';
+      }).join('') + '</div>' +
+      '<div class="gate-note">只需首次选择；以后换班可点大屏右上角的「切换班级」。</div>' +
+      '</div>';
+    $$('.bs-level', $('#view')).forEach(function (b) {
+      b.onclick = function () {
+        var lv = b.dataset.lv;
+        try { localStorage.setItem(BS_LEVEL_KEY, lv); } catch (e) {}
+        S.setLevel(lv);
+        if (A.log) A.log('大屏', '选择班级 ' + lv);
+        classroom();
+      };
+    });
+  }
+
+  /* 大屏顶部注入「切换班级」按钮：手动换班入口 */
+  function injectLevelSwitch() {
+    var top = $('.kw-top'); if (!top || $('.bs-switch', top)) return;
+    var label = S.curLevel ? (LEVELS.filter(function (l) { return l[0] === S.curLevel(); })[0] || ['', '班级'])[1] : '班级';
+    var btn = document.createElement('button');
+    btn.type = 'button'; btn.className = 'bs-switch';
+    btn.innerHTML = '<svg class="ic"><use href="#ic-users"/></svg>' + esc(label);
+    btn.onclick = function () {
+      var lv = null; try { lv = localStorage.getItem(BS_LEVEL_KEY); } catch (e) {}
+      // 复用首次选择页，但标注为「切换班级」
+      bigscreenLevelGate();
+      var h = $('#view h1'); if (h) h.textContent = '切换班级';
+    };
+    top.appendChild(btn);
+  }
+  function classroom() {
+    hideNav(true);
+    if (!classInfo()) { classPick(enterClassroom); return; }
+    enterClassroom();
   }
 
   function markReadonly() {
@@ -214,11 +332,12 @@
     };
   }
 
-  function buildTabs(d) {
+  function buildTabs(label) {
     if ($('.ctabs')) return;
+    var dev = S.deviceBound();   // 设备授权记录仍保留给设置页，但教室端不再拿它当门禁
     var tabs = [['kidwall', '大家', 'users'], ['attend', '签到', 'calendar'],
     ['duty', '值日', 'broom'], ['careBoard', '保育看板', 'shield'],
-    ['pick', '抽人', 'wheel'], ['tools', '喝水', 'water'],
+    ['pick', '抽人', 'wheel'], ['tools', '工具', 'timer'],
     ['cd', '倒计时', 'timer']];
     var bar = document.createElement('div');
     bar.className = 'ctabs';
@@ -228,8 +347,13 @@
     document.body.appendChild(bar);
     var tag = document.createElement('div');
     tag.className = 'cdevtag';
-    tag.innerHTML = '<svg class="ic"><use href="#ic-device"/></svg> ' + esc(d.name) +
-      ' <a href="#" id="unbind">解除</a>';
+    tag.innerHTML = '<svg class="ic"><use href="#ic-device"/></svg> ' +
+      '<span class="cdev-label">' + esc(label) + '</span>' +
+      '<button type="button" class="cdev-act" id="classSwitch" aria-label="切换班级">' +
+      '<svg class="ic"><use href="#ic-users"/></svg>切换班级</button>' +
+      '<button type="button" class="cdev-act" id="aboutOpen" aria-label="关于拾光">' +
+      '<svg class="ic"><use href="#ic-info"/></svg>关于</button>' +
+      (dev && dev.id ? ' <a href="#" id="unbind">解除设备</a>' : '');
     document.body.appendChild(tag);
     $$('.ctabs button', bar).forEach(function (b) {
       b.onclick = function () {
@@ -240,16 +364,28 @@
         setTimeout(markReadonly, 20);
       };
     });
+    var sw = $('#classSwitch', tag);
+    if (sw) sw.onclick = function () {
+      classPick(function () {
+        var lbl = $('.cdev-label', tag);
+        if (lbl) lbl.textContent = classLabel(classInfo());
+        A.go('kidwall');
+        setTimeout(markReadonly, 20);
+      });
+    };
+    var ab = $('#aboutOpen', tag);
+    if (ab) ab.onclick = openAbout;
+
     var u = $('#unbind', tag);
     if (u) u.onclick = function (e) {
       e.preventDefault();
       U.form({
         title: '解除设备授权', icon: 'device',
         fields: [{ k: 'pin', label: '教师口令', type: 'password', req: true,
-                   help: '解除后这台设备需要重新输入授权码' }],
+                   help: '只清除这台设备的授权记录；教室端免验证，仍可直接进入' }],
         onSubmit: function (o) {
           if (o.pin.trim() !== S.db.auth.teacherPin) { U.toast('口令不对', 'bad'); return false; }
-          if (d && d.id) S.unbindDevice(d.id);
+          if (dev && dev.id) S.unbindDevice(dev.id);
           S.LS.del('sg_device');
           U.toast('已解除这台设备的授权', 'ok');
           start('classroom');
@@ -294,6 +430,7 @@
   /* ================= 家长端 ================= */
   function parent() {
     hideNav(true);
+    aboutCorner();   // 角落只读入口：无孩子数据时也能进关于页
     /* 云端家长标志同样来自 platform JWT claims（回退会话元数据），口令/本地孩子分支保持原样 */
     if (window.Cloud && Cloud.hasRoleSession('parent')) {
       var cloudKid = Cloud.boundChild() || S.parentKid();
@@ -447,12 +584,26 @@
 
       '<div class="grid2 mt16">' +
       '<div class="panel"><div class="p-h"><span class="ic"><svg><use href="#ic-sun"/></svg></span><h3>今天在园</h3></div>' +
-      '<div class="p-b">' + (dy.length ? '<div class="tl">' + dy.map(function (r) {
-        var m = { meal: '进餐', nap: '午睡', mood: '情绪', activity: '活动', water: '喝水', toilet: '如厕' };
-        return '<div class="it"><span class="tm">' + esc((r.at || '').slice(11, 16)) + '</span>' +
-          '<span class="bd"><div class="rs"><b>' + esc(m[r.category] || r.category) + '</b> ' + esc(r.value) + '</div>' +
-          (r.note ? '<div class="small muted">' + esc(r.note) + '</div>' : '') + '</span></div>';
-      }).join('') + '</div>' : '<div class="small muted">今天老师还没有记录</div>') + '</div></div>' +
+      '<div class="p-b">' + (function () {
+        var st = Care.dailyStatusOf(c.id, S.today());
+        var mealTxt = st && st.meal === 'yes' ? '吃好了' : st && st.meal === 'no' ? '没吃完' : '';
+        var napTxt = st && st.nap === 'yes' ? '午睡了' : st && st.nap === 'no' ? '没午睡' : '';
+        var hasNew = !!(mealTxt || napTxt || (st && st.note));
+        var out = '';
+        if (hasNew) {
+          out += '<div class="rs" style="padding:4px 0;font-size:13px">' +
+            (mealTxt ? '<b>吃饭</b> ' + mealTxt + '　' : '') +
+            (napTxt ? '<b>午睡</b> ' + napTxt : '') + '</div>';
+          if (st && st.note) out += '<div class="small muted" style="padding:2px 0 8px">' + esc(st.note) + '</div>';
+        }
+        if (dy.length) out += '<div class="tl">' + dy.map(function (r) {
+          var m = { meal: '进餐', nap: '午睡', activity: '活动', water: '喝水', toilet: '如厕' };
+          return '<div class="it"><span class="tm">' + esc((r.at || '').slice(11, 16)) + '</span>' +
+            '<span class="bd"><div class="rs"><b>' + esc(m[r.category] || r.category) + '</b> ' + esc(r.value) + '</div>' +
+            (r.note ? '<div class="small muted">' + esc(r.note) + '</div>' : '') + '</span></div>';
+        }).join('') + '</div>';
+        return out || '<div class="small muted">今天老师还没有记录</div>';
+      })() + '</div></div>' +
       '<div class="panel"><div class="p-h"><span class="ic"><svg><use href="#ic-pencil"/></svg></span><h3>老师看到了什么</h3></div>' +
       '<div class="p-b">' + (ob.length ? ob.map(function (r) {
         return '<div style="padding:8px 0;border-bottom:1px solid var(--line2)">' +

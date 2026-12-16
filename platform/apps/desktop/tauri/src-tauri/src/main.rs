@@ -1,20 +1,364 @@
-// 拾光 · 教室大屏 —— 最小 Tauri 2 启动骨架。
+// 拾光 · 教室大屏 —— Tauri 2 桌面壳：在线更新 Rust 后端命令。
 //
 // 硬事实（SPEC.md §1.2 / §8.3，platform/README.md）：
 // 1) Tauri 2 复用系统 Edge WebView2 运行时，**不自带也不打包 Chromium**；
 // 2) 前置：rustup 安装 Rust 工具链，系统已装 WebView2 运行时（缺失需 Evergreen Runtime）；
-// 3) 本机 rustc/cargo 实测未安装，本次只落源码，未尝试安装、未编译。
+// 3) 配置对应：tauri.conf.json 位于上一级，generate_context! 显式指向 ../tauri.conf.json。
 //
-// 配置对应：tauri.conf.json 位于上一级（apps/desktop/tauri/tauri.conf.json），
-// 不在 Cargo manifest 目录，因此 generate_context! 必须显式指向 ../tauri.conf.json。
-// 其中 build.devUrl = http://127.0.0.1:5173（开发态），
-// build.frontendDist = ../../web-teacher/dist（打包态，相对该 conf 所在目录解析）。
+// 本文件提供 5 个 #[tauri::command]，前端经 window.__TAURI_INTERNALS__.invoke 调用：
+//   update_dir / download_update / download_status / install_update / open_update_dir
+// 权限最小化：不启用 fs/shell/http 插件，只用 std + reqwest + Tauri 自带 command 机制；
+// 自定义 command 无需额外 capability（capabilities/default.json 保持不变）。
 
 // release 下隐藏 Windows 控制台窗口；debug 下保留以便看日志。
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+use std::fs::{self, File};
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::sync::{Mutex, OnceLock};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use reqwest::Url;
+use serde::Serialize;
+
+// ---------------------------------------------------------------------------
+// 下载状态（全局单例，前端轮询 download_status）
+// ---------------------------------------------------------------------------
+
+/// 前端按 state / percent / path / error 四个字段读取。
+#[derive(Clone, Serialize)]
+pub struct DownloadState {
+    pub state: String, // idle | downloading | done | error
+    pub percent: u8,   // 0..=100，未知长度保持 0
+    pub path: String,  // 完成时的安装包绝对路径
+    pub error: String, // 错误描述
+}
+
+impl Default for DownloadState {
+    fn default() -> Self {
+        Self {
+            state: "idle".into(),
+            percent: 0,
+            path: String::new(),
+            error: String::new(),
+        }
+    }
+}
+
+fn dl_state() -> &'static Mutex<DownloadState> {
+    static STATE: OnceLock<Mutex<DownloadState>> = OnceLock::new();
+    STATE.get_or_init(|| Mutex::new(DownloadState::default()))
+}
+
+/// 更新下载状态；Mutex 中毒时取回内部值继续，避免一个 panic 拖垮后续轮询。
+fn mutate_state(f: impl FnOnce(&mut DownloadState)) {
+    let mut guard = dl_state().lock().unwrap_or_else(|e| e.into_inner());
+    f(&mut guard);
+}
+
+// ---------------------------------------------------------------------------
+// 更新目录：优先 exe 旁 update/，不可写降级 %LOCALAPPDATA%\拾光\update\
+// ---------------------------------------------------------------------------
+
+/// 目录可写探测：创建目录 + 写探针文件 + 删除探针。
+fn is_writable_dir(dir: &Path) -> bool {
+    if fs::create_dir_all(dir).is_err() {
+        return false;
+    }
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    let probe = dir.join(format!(".__sg_probe_{}_{}", std::process::id(), nanos));
+    match fs::write(&probe, b"probe") {
+        Ok(_) => {
+            let _ = fs::remove_file(&probe);
+            true
+        }
+        Err(_) => false,
+    }
+}
+
+/// 计算实际使用的更新目录（每次调用重新探测，恰好是契约要求的行为）。
+fn resolve_update_dir() -> PathBuf {
+    // 方案 A：安装目录旁。admin 模式装到 Program Files 时普通权限不可写，探测会失败。
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(parent) = exe.parent() {
+            let beside = parent.join("update");
+            if is_writable_dir(&beside) {
+                return beside;
+            }
+        }
+    }
+
+    // 方案 B：用户 LOCALAPPDATA。普通权限必然可写。
+    let fallback = match std::env::var("LOCALAPPDATA") {
+        Ok(v) if !v.trim().is_empty() => PathBuf::from(v).join("拾光").join("update"),
+        _ => std::env::temp_dir().join("拾光").join("update"),
+    };
+    // 尽力创建；即使失败也返回该路径，由后续写入报错给出明确原因。
+    let _ = fs::create_dir_all(&fallback);
+    fallback
+}
+
+#[tauri::command]
+fn update_dir() -> String {
+    resolve_update_dir().to_string_lossy().into_owned()
+}
+
+// ---------------------------------------------------------------------------
+// 安全校验：URL 白名单 / 文件名 basename / 安装路径必须在 update 目录内
+// ---------------------------------------------------------------------------
+
+const ALLOWED_REPO_PATH: &str = "/nucma/shiguang-kindergarten";
+
+/// 只允许 https + github.com/gitee.com + 指定仓库路径。
+fn validate_url(raw: &str) -> Result<Url, String> {
+    let url = Url::parse(raw).map_err(|e| format!("URL 解析失败: {e}"))?;
+    if url.scheme() != "https" {
+        return Err(format!("仅允许 HTTPS 下载，实际 scheme={}", url.scheme()));
+    }
+    let host = url.host_str().unwrap_or("");
+    if !(host.eq_ignore_ascii_case("github.com") || host.eq_ignore_ascii_case("gitee.com")) {
+        return Err(format!("下载域名不在白名单: {host}"));
+    }
+    let path = url.path();
+    if !(path == ALLOWED_REPO_PATH || path.starts_with(&format!("{ALLOWED_REPO_PATH}/"))) {
+        return Err(format!("下载路径不在允许仓库内: {path}"));
+    }
+    Ok(url)
+}
+
+/// 文件名只允许 basename（无路径分隔符/无 .. /无盘符冒号），且 .exe/.msi 结尾。
+fn validate_filename(name: &str) -> Result<(), String> {
+    if name.is_empty() {
+        return Err("文件名不能为空".into());
+    }
+    if name.contains('/')
+        || name.contains('\\')
+        || name.contains("..")
+        || name.contains(':')
+        || name.contains('\0')
+    {
+        return Err(format!("文件名含非法路径字符: {name}"));
+    }
+    if Path::new(name).file_name().and_then(|s| s.to_str()) != Some(name) {
+        return Err(format!("文件名必须是 basename: {name}"));
+    }
+    let lower = name.to_ascii_lowercase();
+    if !(lower.ends_with(".exe") || lower.ends_with(".msi")) {
+        return Err(format!("安装包必须是 .exe 或 .msi 结尾: {name}"));
+    }
+    Ok(())
+}
+
+/// 安装路径校验：绝对路径 + basename 合法 + 经 canonicalize 后位于 update_dir 之内（防穿越）。
+fn validate_install_path(raw: &str) -> Result<PathBuf, String> {
+    let path = PathBuf::from(raw);
+    if !path.is_absolute() {
+        return Err(format!("安装路径必须是绝对路径: {raw}"));
+    }
+    let name = path.file_name().and_then(|s| s.to_str()).unwrap_or("");
+    validate_filename(name)?;
+
+    let root_raw = resolve_update_dir();
+    // 两边都 canonicalize：把 .. 与符号链接归一化后再比前缀，杜绝绕过。
+    let root = fs::canonicalize(&root_raw).unwrap_or(root_raw);
+    let target = fs::canonicalize(&path)
+        .map_err(|e| format!("安装包不存在或不可访问: {e}"))?;
+    if !target.starts_with(&root) {
+        return Err(format!("安装路径不在更新目录内: {raw}"));
+    }
+    Ok(target)
+}
+
+// ---------------------------------------------------------------------------
+// 命令：启动下载 / 查询状态
+// ---------------------------------------------------------------------------
+
+#[tauri::command]
+fn download_update(url: String, filename: String) -> Result<bool, String> {
+    let parsed = validate_url(&url)?;
+    validate_filename(&filename)?;
+
+    // 单例状态：若已有下载进行中则拒绝，避免两个任务写同一个 .part。
+    {
+        let guard = dl_state().lock().unwrap_or_else(|e| e.into_inner());
+        if guard.state == "downloading" {
+            return Err("已有下载任务进行中，请等待完成".into());
+        }
+    }
+
+    mutate_state(|s| {
+        s.state = "downloading".into();
+        s.percent = 0;
+        s.path.clear();
+        s.error.clear();
+    });
+
+    let dir = resolve_update_dir();
+    let part_name = format!("{filename}.part");
+    let final_name = filename.clone();
+
+    // 后台任务：不阻塞 UI，立即返回 Ok(true)。
+    tauri::async_runtime::spawn(async move {
+        run_download(parsed, dir, part_name, final_name).await;
+    });
+
+    Ok(true)
+}
+
+/// 流式下载到 .part，完成后 rename；全程更新全局状态。
+async fn run_download(url: Url, dir: PathBuf, part_name: String, final_name: String) {
+    let client = match reqwest::Client::builder().build() {
+        Ok(c) => c,
+        Err(e) => {
+            mutate_state(|s| {
+                s.state = "error".into();
+                s.error = format!("创建 HTTP 客户端失败: {e}");
+            });
+            return;
+        }
+    };
+
+    let mut resp = match client.get(url).send().await {
+        Ok(r) => r,
+        Err(e) => {
+            mutate_state(|s| {
+                s.state = "error".into();
+                s.error = format!("下载请求失败: {e}");
+            });
+            return;
+        }
+    };
+
+    if !resp.status().is_success() {
+        let status = resp.status();
+        mutate_state(|s| {
+            s.state = "error".into();
+            s.error = format!("下载返回非成功状态: {status}");
+        });
+        return;
+    }
+
+    let total = resp.content_length();
+    let part_path = dir.join(&part_name);
+    let final_path = dir.join(&final_name);
+
+    let mut file = match File::create(&part_path) {
+        Ok(f) => f,
+        Err(e) => {
+            mutate_state(|s| {
+                s.state = "error".into();
+                s.error = format!("创建临时文件失败: {e}");
+            });
+            return;
+        }
+    };
+
+    let mut downloaded: u64 = 0;
+    // reqwest 0.13 的 chunk().await 返回 Result<Option<Bytes>, Error>：
+    // Ok(Some)=数据块 / Ok(None)=流结束 / Err=中断，必须三态分别处理。
+    loop {
+        let bytes = match resp.chunk().await {
+            Ok(Some(b)) => b,
+            Ok(None) => break,
+            Err(e) => {
+                let _ = fs::remove_file(&part_path);
+                mutate_state(|s| {
+                    s.state = "error".into();
+                    s.error = format!("下载数据流中断: {e}");
+                });
+                return;
+            }
+        };
+        if let Err(e) = file.write_all(&bytes) {
+            let _ = fs::remove_file(&part_path);
+            mutate_state(|s| {
+                s.state = "error".into();
+                s.error = format!("写入临时文件失败: {e}");
+            });
+            return;
+        }
+        downloaded += bytes.len() as u64;
+        if let Some(total) = total {
+            if total > 0 {
+                let pct = ((downloaded as f64 / total as f64) * 100.0).min(100.0) as u8;
+                mutate_state(|s| s.percent = pct);
+            }
+        }
+    }
+
+    if let Err(e) = file.flush() {
+        let _ = fs::remove_file(&part_path);
+        mutate_state(|s| {
+            s.state = "error".into();
+            s.error = format!("刷新临时文件失败: {e}");
+        });
+        return;
+    }
+    drop(file); // Windows 上必须先关闭句柄才能 rename。
+
+    if let Err(e) = fs::rename(&part_path, &final_path) {
+        let _ = fs::remove_file(&part_path);
+        mutate_state(|s| {
+            s.state = "error".into();
+            s.error = format!("保存安装包失败: {e}");
+        });
+        return;
+    }
+
+    mutate_state(|s| {
+        s.state = "done".into();
+        s.percent = 100;
+        s.path = final_path.to_string_lossy().into_owned();
+        s.error.clear();
+    });
+}
+
+#[tauri::command]
+fn download_status() -> DownloadState {
+    let guard = dl_state().lock().unwrap_or_else(|e| e.into_inner());
+    guard.clone()
+}
+
+// ---------------------------------------------------------------------------
+// 命令：启动安装 / 打开更新目录
+// ---------------------------------------------------------------------------
+
+/// 校验通过后 spawn 安装程序并立即返回；不做静默参数、不自动清理。
+#[tauri::command]
+fn install_update(path: String) -> Result<bool, String> {
+    let target = validate_install_path(&path)?;
+    Command::new(&target)
+        .spawn()
+        .map_err(|e| format!("启动安装程序失败: {e}"))?;
+    // spawn 成功即返回，不等待安装进程结束（安装程序自行弹 UAC）。
+    Ok(true)
+}
+
+#[tauri::command]
+fn open_update_dir() -> Result<bool, String> {
+    let dir = resolve_update_dir();
+    // explorer.exe 即使返回非 0 退出码，通常也已打开窗口，故只看 spawn 是否成功。
+    Command::new("explorer.exe")
+        .arg(&dir)
+        .spawn()
+        .map_err(|e| format!("打开更新目录失败: {e}"))?;
+    Ok(true)
+}
+
 fn main() {
     tauri::Builder::default()
+        .invoke_handler(tauri::generate_handler![
+            update_dir,
+            download_update,
+            download_status,
+            install_update,
+            open_update_dir,
+        ])
         .run(tauri::generate_context!("../tauri.conf.json"))
         .expect("启动 Tauri 应用失败：请确认 WebView2 运行时与 tauri.conf.json 均可用");
 }

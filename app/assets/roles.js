@@ -1,7 +1,7 @@
 /* =========================================================
    roles.js · 三端入口与权限
    教师端：口令登录后才可见任何数据
-   教室端：必须是已授权的教室设备（6 位授权码，可设长期/180 天）
+   教室端：免授权码直接进大屏；首次选班级，之后可在顶栏切换（设备授权函数保留给设置页）
    家长端：口令只对应一个孩子，全程只读，不出现第二个孩子的任何信息
    身份来源：platform 自建 JWT（server /api/v1/auth/login 下发）由 Cloud.roleOfSession 读取；
    本文件的门禁分支与本地 PIN / 口令逻辑不参与身份判定，保持原样
@@ -34,9 +34,10 @@
 
   /** 三端在同一页面内切换：不重载页面，避免禁用存储的环境丢失数据 */
   function start(role) {
-    $$('.ctabs,.cdevtag,.petals-wrap').forEach(function (e) { e.remove(); });
+    $$('.ctabs,.cdevtag,.petals-wrap,#aboutCorner').forEach(function (e) { e.remove(); });
     UI.close && UI.close();
     hideNav(true);
+    document.body.classList.remove('about-open', 'cpick-open');
     var v = $('#view'); if (v) v.innerHTML = '';
     A.role = role;
     document.body.className = 'role-' + role;
@@ -165,20 +166,84 @@
     };
   }
 
-  /* ================= 教室端 ================= */
-  var BS_LEVEL_KEY = 'sg_bs_level';
-  var LEVELS = [['tuo', '托班'], ['small', '小班'], ['mid', '中班'], ['big', '大班']];
+  /* ================= 教室端（免授权码） ================= */
+  var CLASS_KEY = 'sg_classroom_class';
+  var LEVELS = ['tuo', 'small', 'mid', 'big'];
+  var LEVEL_FALLBACK = { tuo: '托班', small: '小班', mid: '中班', big: '大班' };
 
-  /* 数据大屏免验证：不再走 deviceGate 授权码闸。
-     首次进入选年级段（记本地），之后用大屏顶部「班级」按钮手动切换。 */
-  function classroom() {
-    hideNav(true);
-    var lv = null;
-    try { lv = localStorage.getItem(BS_LEVEL_KEY); } catch (e) {}
-    var valid = LEVELS.some(function (l) { return l[0] === lv; });
-    if (!valid) { bigscreenLevelGate(); return; }
-    S.setLevel(lv);
-    buildTabs({ name: '教室大屏' });
+  function levelLabel(k) {
+    var g = (S.db.config.grades || {})[k];
+    return g && g.label ? g.label : (LEVEL_FALLBACK[k] || k || '');
+  }
+  function classInfo() {
+    try {
+      var raw = S.LS.get(CLASS_KEY);
+      if (!raw) return null;
+      var o = JSON.parse(raw);
+      return (o && o.name && o.level) ? o : null;
+    } catch (e) { return null; }
+  }
+  function classLabel(c) {
+    return c ? c.name + ' · ' + levelLabel(c.level) : (S.db.meta.className || '教室大屏');
+  }
+  function openAbout() {
+    document.body.classList.add('about-open');
+    A.go('about');
+  }
+  function aboutCorner() {
+    if ($('#aboutCorner')) return;
+    var b = document.createElement('button');
+    b.id = 'aboutCorner'; b.className = 'about-corner'; b.type = 'button';
+    b.setAttribute('aria-label', '关于拾光');
+    b.innerHTML = '<svg class="ic"><use href="#ic-info"/></svg>关于';
+    b.onclick = openAbout;
+    document.body.appendChild(b);
+  }
+
+  /** 首次进入 / 手动切换共用的选班页；单机版只影响显示与年级口径，不做数据隔离 */
+  function classPick(done) {
+    var cur = classInfo() || { name: S.db.meta.className || '', level: S.db.config.classLevel || 'big' };
+    document.body.classList.add('cpick-open');
+    $('#view').innerHTML =
+      '<div class="gate cpick">' +
+      '<div class="gate-logo"><svg class="ic"><use href="#ic-screen"/></svg></div>' +
+      '<h1>选择班级</h1>' +
+      '<div class="small muted">教室大屏只需选一次，之后可在右上角「切换班级」修改。' +
+      '单机版只有一份班级数据，这里只改变显示与年级口径，不会隔离或改动积分数据。</div>' +
+      '<div class="field mt16"><label for="cpName">班级名称</label>' +
+      '<input class="inp" id="cpName" value="' + esc(cur.name) + '" placeholder="例：太阳花班" autocomplete="off"></div>' +
+      '<div class="field mt16"><label for="cpLevel">年级</label><select class="sel" id="cpLevel">' +
+      LEVELS.map(function (k) {
+        return '<option value="' + k + '"' + (cur.level === k ? ' selected' : '') + '>' + levelLabel(k) + '</option>';
+      }).join('') + '</select></div>' +
+      '<div class="cpick-actions">' +
+      '<button type="button" class="btn primary" id="cpOk">进入大屏</button>' +
+      (cur.chosenAt
+        ? '<button type="button" class="btn ghost" id="cpCancel">取消</button>'
+        : '<a class="btn ghost" href="#/">返回教师端</a>') +
+      '</div><div id="cpErr" class="small cp-err" role="status" aria-live="polite"></div>' +
+      '</div>';
+    function confirmPick() {
+      var name = $('#cpName').value.trim();
+      var level = $('#cpLevel').value;
+      if (!name) { $('#cpErr').textContent = '请填班级名称'; $('#cpName').focus(); return; }
+      try { S.LS.set(CLASS_KEY, JSON.stringify({ name: name, level: level, chosenAt: S.iso() })); }
+      catch (e) { $('#cpErr').textContent = '这台设备不能保存选择，请检查浏览器存储权限'; return; }
+      document.body.classList.remove('cpick-open');
+      U.toast('已选择 ' + name + ' · ' + levelLabel(level), 'ok');
+      setTimeout(function () { done && done(); }, 120);
+    }
+    $('#cpOk').onclick = confirmPick;
+    $('#cpLevel').onkeydown = function (e) { if (e.key === 'Enter') confirmPick(); };
+    $('#cpName').onkeydown = function (e) { if (e.key === 'Enter') confirmPick(); };
+    var cancel = $('#cpCancel');
+    if (cancel) cancel.onclick = function () { document.body.classList.remove('cpick-open'); done && done(); };
+    setTimeout(function () { $('#cpName').focus(); }, 60);
+  }
+
+  function enterClassroom() {
+    var c = classInfo() || { name: S.db.meta.className, level: S.db.config.classLevel };
+    buildTabs(classLabel(c));
     A.go(A.route || 'kidwall');
     // 教室端只读幼儿视图：点脸只庆祝播报，给花一律回教师端「积分明细」
     setTimeout(function () { markReadonly(); injectLevelSwitch(); }, 30);
@@ -223,6 +288,11 @@
     };
     top.appendChild(btn);
   }
+  function classroom() {
+    hideNav(true);
+    if (!classInfo()) { classPick(enterClassroom); return; }
+    enterClassroom();
+  }
 
   function markReadonly() {
     var b = $('#btnBatch'); if (b) b.remove();
@@ -262,11 +332,12 @@
     };
   }
 
-  function buildTabs(d) {
+  function buildTabs(label) {
     if ($('.ctabs')) return;
+    var dev = S.deviceBound();   // 设备授权记录仍保留给设置页，但教室端不再拿它当门禁
     var tabs = [['kidwall', '大家', 'users'], ['attend', '签到', 'calendar'],
     ['duty', '值日', 'broom'], ['careBoard', '保育看板', 'shield'],
-    ['pick', '抽人', 'wheel'], ['tools', '喝水', 'water'],
+    ['pick', '抽人', 'wheel'], ['tools', '工具', 'timer'],
     ['cd', '倒计时', 'timer']];
     var bar = document.createElement('div');
     bar.className = 'ctabs';
@@ -276,8 +347,13 @@
     document.body.appendChild(bar);
     var tag = document.createElement('div');
     tag.className = 'cdevtag';
-    tag.innerHTML = '<svg class="ic"><use href="#ic-device"/></svg> ' + esc(d.name) +
-      ' <a href="#" id="unbind">解除</a>';
+    tag.innerHTML = '<svg class="ic"><use href="#ic-device"/></svg> ' +
+      '<span class="cdev-label">' + esc(label) + '</span>' +
+      '<button type="button" class="cdev-act" id="classSwitch" aria-label="切换班级">' +
+      '<svg class="ic"><use href="#ic-users"/></svg>切换班级</button>' +
+      '<button type="button" class="cdev-act" id="aboutOpen" aria-label="关于拾光">' +
+      '<svg class="ic"><use href="#ic-info"/></svg>关于</button>' +
+      (dev && dev.id ? ' <a href="#" id="unbind">解除设备</a>' : '');
     document.body.appendChild(tag);
     $$('.ctabs button', bar).forEach(function (b) {
       b.onclick = function () {
@@ -288,16 +364,28 @@
         setTimeout(markReadonly, 20);
       };
     });
+    var sw = $('#classSwitch', tag);
+    if (sw) sw.onclick = function () {
+      classPick(function () {
+        var lbl = $('.cdev-label', tag);
+        if (lbl) lbl.textContent = classLabel(classInfo());
+        A.go('kidwall');
+        setTimeout(markReadonly, 20);
+      });
+    };
+    var ab = $('#aboutOpen', tag);
+    if (ab) ab.onclick = openAbout;
+
     var u = $('#unbind', tag);
     if (u) u.onclick = function (e) {
       e.preventDefault();
       U.form({
         title: '解除设备授权', icon: 'device',
         fields: [{ k: 'pin', label: '教师口令', type: 'password', req: true,
-                   help: '解除后这台设备需要重新输入授权码' }],
+                   help: '只清除这台设备的授权记录；教室端免验证，仍可直接进入' }],
         onSubmit: function (o) {
           if (o.pin.trim() !== S.db.auth.teacherPin) { U.toast('口令不对', 'bad'); return false; }
-          if (d && d.id) S.unbindDevice(d.id);
+          if (dev && dev.id) S.unbindDevice(dev.id);
           S.LS.del('sg_device');
           U.toast('已解除这台设备的授权', 'ok');
           start('classroom');
@@ -342,6 +430,7 @@
   /* ================= 家长端 ================= */
   function parent() {
     hideNav(true);
+    aboutCorner();   // 角落只读入口：无孩子数据时也能进关于页
     /* 云端家长标志同样来自 platform JWT claims（回退会话元数据），口令/本地孩子分支保持原样 */
     if (window.Cloud && Cloud.hasRoleSession('parent')) {
       var cloudKid = Cloud.boundChild() || S.parentKid();

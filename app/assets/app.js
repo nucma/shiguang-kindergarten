@@ -3,7 +3,11 @@
    ========================================================= */
 (function () {
   var S = Store, U = UI, esc = UI.esc, $ = UI.$, $$ = UI.$$;
+  /* 全端唯一版本号：侧栏、关于页、更新检测都读这一处，别再散落写死 */
+  var APP_VERSION = 'v1.1';
+  window.APP_VERSION = APP_VERSION;
   var App = {
+    VERSION: APP_VERSION,
     route: 'overview',
     grade: 'all',
     batch: false,
@@ -12,35 +16,34 @@
     pages: {},
     lastTap: {},
     nav: [
-      { sec: '班级' },
+      { sec: '班级日常' },
       { r: 'overview', n: '全班状态', i: 'users' },
       { r: 'score', n: '积分明细', i: 'flower' },
       { r: 'attend', n: '每日签到', i: 'calendar' },
-      { r: 'duty', n: '值日生', i: 'broom' },
-      { sec: '保育与安全' },
+      { r: 'water', n: '喝水打卡', i: 'water' },
+      { r: 'duty', n: '班级值日', i: 'broom' },
+      { r: 'observe', n: '观察速记', i: 'pencil' },
+      { r: 'pick', n: '随机选人', i: 'wheel' },
+      { r: 'group', n: '随机分组', i: 'group' },
+      { r: 'tools', n: '班级工具箱', i: 'timer' },
+      { sec: '保育与红花' },
       { r: 'health', n: '晨检与体温', i: 'heart' },
       { r: 'medicine', n: '服药委托', i: 'shield' },
       { r: 'absence', n: '缺勤追踪', i: 'calendar' },
       { r: 'daily', n: '在园动态', i: 'sun' },
-      { r: 'observe', n: '观察速记', i: 'pencil' },
-      { sec: '课堂工具' },
-      { r: 'pick', n: '随机选人', i: 'wheel' },
-      { r: 'group', n: '随机分组', i: 'group' },
-      { r: 'tools', n: '班级工具箱', i: 'timer' },
-      { sec: '红花' },
       { r: 'gift', n: '兑换台', i: 'gift' },
       { r: 'data', n: '班级数据', i: 'chart' },
       { sec: '管理' },
       { r: 'kids', n: '孩子名册', i: 'users' },
-      { r: 'setting', n: '设置', i: 'cog' },
-      { r: 'about', n: '关于', i: 'info' }
+      { r: 'about', n: '关于拾光', i: 'info' },
+      { r: 'setting', n: '设置', i: 'cog' }
     ]
   };
   window.App = App;
 
   /* ---- 应用元信息 + 轻量运行日志（本地 localStorage） ---- */
-  App.VERSION = '1.2.0';
-  App.BUILD_DATE = '2026-12-16';
+  App.VERSION = APP_VERSION;
+  App.BUILD_DATE = '2026-12-17';
   App.AUTHOR = '拾光工作室';
   var LOG_KEY = 'sg_runlog', LOG_MAX = 200;
   App.logs = function () {
@@ -60,7 +63,7 @@
   function renderNav() {
     var alertN = S.zeroAlert(3).length;
     var html = '<div class="brand"><span class="logo"><svg class="ic"><use href="#ic-flowerBig"/></svg></span>' +
-      '<div><b>' + esc(S.db.meta.className) + '</b><small>班级工作台 · v' + App.VERSION + '</small></div></div>';
+      '<div><b>' + esc(S.db.meta.className) + '</b><small>班级工作台 · ' + esc(APP_VERSION) + '</small></div></div>';
     App.nav.forEach(function (it) {
       if (it.sec) { html += '<div class="nav-sec">' + it.sec + '</div>'; return; }
       html += '<button class="nav-item' + (App.route === it.r ? ' on' : '') + '" data-r="' + it.r + '">' +
@@ -199,6 +202,10 @@
     var before = {};
     ids.forEach(function (id) { before[id] = S.bigOf(id); });
     var res = S.addPoints({ childId: ids, delta: delta || 1, reason: reason || '', tags: tags || [] });
+    var who = ids.map(function (id) { var c = S.child(id); return c ? c.name : '幼儿'; });
+    S.logOp((ids.length > 1 ? '批量给花 · ' : '给花 · ') +
+      (who.length > 3 ? who.slice(0, 3).join('、') + ' 等 ' + who.length + ' 人' : who.join('、')) +
+      ' +' + (delta || 1) + ' 朵' + (reason ? '（' + reason + '）' : ''));
     // 每日上限提醒
     ids.forEach(function (id) {
       var c = S.child(id), g = S.gradeOf(c), n = S.todayCount(id);
@@ -334,6 +341,7 @@
      ========================================================= */
   var WB_DIMS = [
     { k: 'att', d: '出勤', r: 'attend' },
+    { k: 'mood', d: '心情', r: 'daily' },
     { k: 'flower', d: '积分', r: 'score' },
     { k: 'duty', d: '值日', r: 'duty' },
     { k: 'health', d: '健康', r: 'health' },
@@ -341,10 +349,23 @@
     { k: 'daily', d: '在园动态', r: 'daily' },
     { k: 'observe', d: '观察', r: 'observe' }
   ];
-  var WB_ICON = { att: 'ic-check', flower: 'ic-flower', duty: 'ic-broom',
+  var WB_ICON = { att: 'ic-check', mood: 'ic-mood', flower: 'ic-flower', duty: 'ic-broom',
     health: 'ic-shield', medicine: 'ic-timer', daily: 'ic-sun', observe: 'ic-pencil' };
 
-  /** 唯一聚合入口：一次取表建索引，再逐孩子算 7 槽；返回名单顺序的卡片数组与 4 组关注名单。 */
+  function wbMoodLevel(rec) {
+    if (!rec) return null;
+    var v = rec.value || '', n = rec.note || '';
+    function lv(s) {
+      if (/想哭/.test(s)) return 'cry';
+      if (/低落|沮丧|难过|不开心|闹情绪/.test(s)) return 'sad';
+      if (/开心|愉快|高兴|快乐/.test(s)) return 'happy';
+      if (/平静|安稳|正常|稳定/.test(s)) return 'calm';
+      return null;
+    }
+    return lv(v) || lv(n) || 'calm';
+  }
+
+  /** 唯一聚合入口：一次取表建索引，再逐孩子算 8 槽；返回名单顺序的卡片数组与 4 组关注名单。 */
   function wbAggregate(date) {
     var kids = S.activeChildren();                    // 名册原序，绝不 sort
     var attMap = {}, dutyMap = {}, zeroMap = {}, healthMap = {}, healthToday = {}, medMap = {}, dailyMap = {}, obsMap = {};
@@ -355,18 +376,22 @@
     Care.list('health', function (h) { return h.date === date; }).forEach(function (h) { healthToday[h.childId] = 1; });
     Care.pendingMedicine(date).forEach(function (m) { medMap[m.childId] = m; });
     Care.dailyByDate(date).forEach(function (d) { (dailyMap[d.childId] = dailyMap[d.childId] || []).push(d); });
-    var dsMap = {};
-    Care.list('dailystatus', function (r) { return r.date === date; }).forEach(function (r) { dsMap[r.childId] = r; });
     Care.list('observations').forEach(function (o) { obsMap[o.childId] = (obsMap[o.childId] || 0) + 1; });
 
     var cards = kids.map(function (c) {
       var id = c.id, a = attMap[id], duty = dutyMap[id], daily = dailyMap[id] || [];
-      var got = S.todayCount(id), zero = zeroMap[id];
+      var moodRec = null;
+      for (var i = daily.length - 1; i >= 0; i--) if (daily[i].category === 'mood') { moodRec = daily[i]; break; }
+      var ml = wbMoodLevel(moodRec), got = S.todayCount(id), zero = zeroMap[id];
       var slots = {
         att: !a ? { tone: 'empty', icon: 'ic-clock', hollow: 1, text: '还没点名', label: '未点名' }
           : a.status === 'ok' ? { tone: 'ink', icon: 'ic-check', text: '到园', label: '到园' }
           : a.status === 'late' ? { tone: 'warn', icon: 'ic-clock', text: '迟到', label: '迟到' }
           : { tone: 'danger', icon: 'ic-close', text: '请假未到', label: '请假' },
+        mood: !moodRec ? { tone: 'empty', icon: 'ic-mood', hollow: 1, text: '今天还没记心情', label: '未记' }
+          : ml === 'cry' ? { tone: 'danger', icon: 'ic-mood', text: '心情想哭', label: '想哭' }
+          : ml === 'sad' ? { tone: 'warn', icon: 'ic-mood', text: '心情低落', label: '低落' }
+          : { tone: 'ink', icon: 'ic-mood', text: '心情正常', label: '平静' },
         flower: got > 0 ? { tone: 'gold', icon: 'ic-flower', text: '今天有红花', label: '有花' }
           : zero ? { tone: 'warn', icon: 'ic-flower', text: '3 天没收到红花', label: '3天未夸' }
           : { tone: 'empty', icon: 'ic-flower', hollow: 1, text: '今天还没有红花', label: '无花' },
@@ -378,16 +403,8 @@
           : { tone: 'empty', icon: 'ic-shield', hollow: 1, text: '今天还没晨检' },
         medicine: medMap[id] ? { tone: 'info', icon: 'ic-timer', text: '有待服药' }
           : { tone: 'dot', dot: 1, text: '今天没有服药委托' },
-        daily: (function () {
-          var st = dsMap[id], parts = [];
-          if (st && st.meal === 'yes') parts.push('吃好');
-          else if (st && st.meal === 'no') parts.push('没吃完');
-          if (st && st.nap === 'yes') parts.push('午睡');
-          else if (st && st.nap === 'no') parts.push('没午睡');
-          if (parts.length) return { tone: 'ink', icon: 'ic-sun', text: parts.join(' · ') };
-          if (daily.length) return { tone: 'ink', icon: 'ic-sun', text: '今天有在园记录' };
-          return { tone: 'empty', icon: 'ic-sun', hollow: 1, text: '今天还没有在园记录' };
-        })(),
+        daily: daily.length ? { tone: 'ink', icon: 'ic-sun', text: '今天有在园记录' }
+          : { tone: 'empty', icon: 'ic-sun', hollow: 1, text: '今天还没有在园记录' },
         observe: obsMap[id] ? { tone: 'ink', icon: 'ic-pencil', text: '有观察记录' }
           : { tone: 'empty', icon: 'ic-pencil', hollow: 1, text: '还没有观察记录' }
       };
@@ -429,7 +446,28 @@
       (hollow ? 'fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"'
               : 'fill="currentColor"') + '>' + inner + '</svg>';
   }
+  /* 幼儿趣味：心情表情脸（三档同族线描，与 Remix 描边一致；未记仍走空心 ic-mood，语义不变）
+     依据 .workbuddy/kid-friendly-design.md §2.3 —— 全部 aria-hidden，读屏仍读文字状态。 */
+  var FACE_SMILE = '<circle cx="12" cy="12" r="9.3"/>' +
+    '<circle cx="9.2" cy="9.9" r="1" fill="currentColor" stroke="none"/>' +
+    '<circle cx="14.8" cy="9.9" r="1" fill="currentColor" stroke="none"/>' +
+    '<path d="M8.4 13.6c1 2 2.3 3 3.6 3s2.6-1 3.6-3"/>';
+  var FACE_FLAT = '<circle cx="12" cy="12" r="9.3"/>' +
+    '<circle cx="9.2" cy="9.9" r="1" fill="currentColor" stroke="none"/>' +
+    '<circle cx="14.8" cy="9.9" r="1" fill="currentColor" stroke="none"/>' +
+    '<path d="M9 15h6"/>';
+  var FACE_CRY = '<circle cx="12" cy="12" r="9.3"/>' +
+    '<circle cx="9.2" cy="9.9" r="1" fill="currentColor" stroke="none"/>' +
+    '<circle cx="14.8" cy="9.9" r="1" fill="currentColor" stroke="none"/>' +
+    '<path d="M8.4 15.4c1-1.9 2.3-2.8 3.6-2.8s2.6.9 3.6 2.8"/>' +
+    '<path d="M16.4 12.4c0 .85-.62 1.5-1.4 1.5s-1.4-.65-1.4-1.5 1.4-2.1 1.4-2.1 1.4 1.25 1.4 2.1z" fill="currentColor" stroke="none"/>';
   var SPARK_PATH = '<path fill="currentColor" d="M12 1.5l2.1 8.4 8.4 2.1-8.4 2.1-2.1 8.4-2.1-8.4-8.4-2.1 8.4-2.1z"/>';
+  function wbMoodFaceHTML(slot) {
+    if (slot.hollow) return wbIconHTML(slot.icon, true);   // 未记：保留空心 ic-mood，语义不变
+    var d = slot.tone === 'danger' ? FACE_CRY : slot.tone === 'warn' ? FACE_FLAT : FACE_SMILE;
+    return '<svg class="ic wb-face" viewBox="0 0 24 24" aria-hidden="true" fill="none" ' +
+      'stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">' + d + '</svg>';
+  }
   function wbSlotHTML(slot, dim, cid) {
     if (slot.dot) return '<span class="wb-slot wb-tone-dot is-dot" data-dim="' + dim + '" data-cid="' + cid + '" aria-hidden="true"></span>';
     return '<span class="wb-slot wb-tone-' + slot.tone + (slot.hollow ? ' is-hollow' : '') +
@@ -440,6 +478,7 @@
   function wbInfoHTML(slot, dim, cid) {
     var ic = slot.dot
       ? '<span class="wb-dot"></span>'
+      : dim === 'mood' ? wbMoodFaceHTML(slot)               // 心情 → 表情脸（未记仍空心 ic-mood）
       : wbIconHTML(slot.icon, slot.hollow);
     // 有花庆祝：gold 格图标前加一枚静态星光（每卡至多一枚，不计数不排名）
     var spark = (dim === 'flower' && slot.tone === 'gold')
@@ -492,7 +531,7 @@
     function tile(d) {
       var s = row.slots[d.k];
       var glyph = s.dot ? '<span class="wb-dot"></span>'
-        : wbIconHTML(s.icon, s.hollow);
+        : d.k === 'mood' ? wbMoodFaceHTML(s) : wbIconHTML(s.icon, s.hollow);
       return '<button type="button" class="kc-tile wb-tone-' + s.tone + (s.hollow ? ' is-hollow' : '') +
         '" data-wb-dim="' + d.k + '" data-cid="' + cid + '">' +
         '<span class="kc-ic">' + glyph + '</span>' +
@@ -534,6 +573,7 @@
       return '<button type="button" class="wb-crow" data-wb-dim="' + d.k + '">' +
         '<span class="wb-crow-ic wb-tone-' + s.tone + '">' +
         (s.dot ? '<span class="wb-dot"></span>'
+          : d.k === 'mood' ? wbMoodFaceHTML(s)          // 心情 → 表情脸（未记仍空心 ic-mood）
           : wbIconHTML(s.icon, s.hollow)) + '</span>' +
         '<span class="wb-crow-nm">' + d.d + '</span><span class="wb-crow-st">' + esc(s.text) + '</span>' +
         '<svg class="ic wb-crow-next"><use href="#ic-next"/></svg></button>';
@@ -616,9 +656,9 @@
 
     var legendHTML = '<div class="wb-legend" aria-label="槽位图例">' +
       '<div class="wb-lg-group">' + legend([
-        { i: 'ic-check', n: '出勤' }, { i: 'ic-flower', n: '积分' }, { i: 'ic-broom', n: '值日' }, { i: 'ic-shield', n: '健康' }
+        { i: 'ic-check', n: '出勤' }, { i: 'ic-mood', n: '心情' }, { i: 'ic-flower', n: '积分' }, { i: 'ic-broom', n: '值日' }
       ]) + '</div><div class="wb-lg-group">' + legend([
-        { i: 'ic-timer', n: '待服药' }, { i: 'ic-sun', n: '在园动态' }, { i: 'ic-pencil', n: '观察' }
+        { i: 'ic-shield', n: '健康' }, { i: 'ic-timer', n: '待服药' }, { i: 'ic-sun', n: '在园动态' }, { i: 'ic-pencil', n: '观察' }
       ]) + '</div></div>';
     root.innerHTML = '<div class="wb-head"><h1>全班状态</h1>' +
       '<span class="wb-date">' + U.cnDate(agg.date) + ' ' + U.weekday(agg.date) + ' · ' + esc(S.db.meta.className) + ' · ' + agg.cards.length + ' 人</span>' +
@@ -663,6 +703,12 @@
      ========================================================= */
   var KW_GLYPHS = ['ic-star', 'ic-sun', 'ic-flower', 'ic-heart', 'ic-moon',
     'ic-cloud', 'ic-leaf', 'ic-sprout', 'ic-tree', 'ic-crown'];
+  var FACE_SAD = '<circle cx="12" cy="12" r="9.3"/>' +
+    '<circle cx="9.2" cy="9.9" r="1" fill="currentColor" stroke="none"/>' +
+    '<circle cx="14.8" cy="9.9" r="1" fill="currentColor" stroke="none"/>' +
+    '<path d="M8.4 15.4c1-1.9 2.3-2.8 3.6-2.8s2.6.9 3.6 2.8"/>';
+  var FACE_BLANK = '<circle cx="12" cy="12" r="9.3" stroke-dasharray="2 2"/>';
+
   /** 取 Remix sprite 的路径本体：线描身份牌与徽章同族，零新素材。 */
   function kwIconHTML(id, outline) {
     var host = document.getElementById('__remixSprite');
@@ -677,11 +723,23 @@
   /** 有照片用照片；无照片用「底色 + 固定图形」身份牌（色×形不撞），不用首字当身份物。 */
   function kwAvatar(c, idx, cls) {
     var src = S.img(c.photo);
-    return '<span class="kw-face ' + (cls || '') + '" style="background:' + esc(c.color || '#C97C7E') + '">' +
+    // 桌面壳的 CSP 会剥离 HTML 里的 style 属性，故用 data-bg + CSSOM 补设（见 kidwall 渲染后）
+    return '<span class="kw-face ' + (cls || '') + '" data-bg="' + esc(c.color || '#C97C7E') + '">' +
       (src ? '<img src="' + esc(src) + '" alt="">' : kwIconHTML(KW_GLYPHS[idx % KW_GLYPHS.length], true)) +
       '</span>';
   }
 
+  function kwMoodHTML(row) {
+    var s = row.slots.mood;
+    var face, tone;
+    if (s.hollow) { face = FACE_BLANK; tone = 'm-none'; }
+    else if (s.tone === 'danger') { face = FACE_CRY; tone = 'm-cry'; }
+    else if (s.tone === 'warn') { face = FACE_SAD; tone = 'm-sad'; }
+    else { face = FACE_SMILE; tone = 'm-happy'; }
+    return '<span class="kw-mood ' + tone + '" aria-hidden="true">' +
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" ' +
+      'stroke-linecap="round" stroke-linejoin="round">' + face + '</svg></span>';
+  }
   function kwFlowerHTML(cid) {
     var got = S.todayCount(cid) > 0;
     return '<span class="kw-badge b-flower' + (got ? '' : ' is-hollow') + '" aria-hidden="true">' +
@@ -706,17 +764,21 @@
   }
   function kwAria(row) {
     var c = row.child, s = row.slots;
+    var mood = s.mood.hollow ? '还没记心情' : s.mood.tone === 'danger' ? '心情想哭'
+      : s.mood.tone === 'warn' ? '心情低落' : '心情不错';
     var flower = S.todayCount(c.id) > 0 ? '今天有花' : '今天还没有花';
     var duty = s.duty.dot ? '没有值日' : s.duty.tone === 'success' ? '值日做完了' : '值日还没做完';
     var att = s.att.tone === 'danger' ? '今天没来' : s.att.tone === 'warn' ? '今天迟到了' : '到园了';
-    return c.name + '，' + flower + '，' + duty + '，' + att;
+    return c.name + '，' + mood + '，' + flower + '，' + duty + '，' + att;
   }
   function kwSpeech(row) {
     var c = row.child, s = row.slots;
+    var mood = s.mood.hollow ? '还没记心情' : s.mood.tone === 'danger' ? '想哭'
+      : s.mood.tone === 'warn' ? '有点难过' : '很开心';
     var flower = S.todayCount(c.id) > 0 ? '今天有花' : '今天还没有花';
     var duty = s.duty.dot ? '今天没有值日' : s.duty.tone === 'success' ? '值日做完了' : '值日还没做完';
     var att = s.att.tone === 'danger' ? '今天没来' : s.att.tone === 'warn' ? '今天迟到啦' : '到园啦';
-    return c.name + '，' + flower + '，' + duty + '，' + att;
+    return c.name + '，' + mood + '，' + flower + '，' + duty + '，' + att;
   }
   function viewSwitchHTML() {
     var kid = App.state.view === 'kid';
@@ -734,6 +796,8 @@
   }
   /** 点卡片只庆祝 + 播报：不下钻、不写入；无语音引擎时用 aria-live 文本兜底，不静默。 */
   function kwCelebrate(card, row) {
+    var badge = $('.kw-mood', card);
+    if (badge) { badge.classList.remove('pop'); void badge.offsetWidth; badge.classList.add('pop'); }
     var text = kwSpeech(row);
     App._lastSpeech = text;
     var live = $('.kw-live', $('#view'));
@@ -753,7 +817,7 @@
       var c = row.child, leave = row.slots.att.tone === 'danger';
       return '<div class="kw-card' + (leave ? ' is-leave' : '') + '" role="button" tabindex="0" data-cid="' + c.id +
         '" data-idx="' + i + '" aria-label="' + esc(kwAria(row)) + '">' +
-        '<span class="kw-face-wrap">' + kwAvatar(c, i) + '</span>' +
+        '<span class="kw-face-wrap">' + kwAvatar(c, i) + kwMoodHTML(row) + '</span>' +
         '<span class="kw-name">' + esc(c.name) + '</span>' +
         '<span class="kw-badges">' + kwFlowerHTML(c.id) + kwDutyHTML(row.slots.duty) + kwAttHTML(row.slots.att) + '</span>' +
         '</div>';
@@ -761,6 +825,10 @@
     root.innerHTML = '<div class="kw-shell">' + top +
       '<div class="kw-grid" id="kwGrid">' + cards + '</div>' +
       '<div class="kw-live" aria-live="polite"></div></div>';
+    // 桌面壳 CSP 剥离 HTML style 属性：用 CSSOM API 补设身份牌底色（CSSOM 设置不受 CSP 限制）
+    root.querySelectorAll('.kw-face[data-bg]').forEach(function (el) {
+      el.style.background = el.getAttribute('data-bg');
+    });
     if (teacher) bindViewSwitch(root);
     var grid = $('#kwGrid');
     function kidAt(el) {

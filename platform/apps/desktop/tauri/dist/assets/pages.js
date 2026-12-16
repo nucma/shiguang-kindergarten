@@ -17,67 +17,134 @@
 
     function paint() { A.go('attend'); }
 
-    var okN = kids.filter(function (c) { return recs[c.id] && recs[c.id].status !== 'leave'; }).length;
-    var lateN = kids.filter(function (c) { return recs[c.id] && recs[c.id].status === 'late'; }).length;
-    var leaveN = kids.filter(function (c) { return recs[c.id] && recs[c.id].status === 'leave'; }).length;
-    var faceN = kids.filter(function (c) { return recs[c.id] && recs[c.id].method === 'face'; }).length;
+    var THROAT = [['ok', '正常'], ['red', '咽红'], ['red2', '咽红已告知'], ['other', '其他']];
+    var HAND = [['ok', '正常'], ['rash', '有疹'], ['cut', '有破损']];
+    var STLABEL = { none: '未到', ok: '到园', late: '迟到', leave: '请假' };
+    var ORDER = { none: 0, late: 1, leave: 2, ok: 3 };
+    var CHEVRON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
 
-    var h = head('每日签到', U.cnDate(date) + ' ' + U.weekday(date) + ' · 在园 ' + okN + ' 人 · 迟到 ' + lateN + ' · 请假 ' + leaveN,
-      '<button class="btn ghost icon" id="dPrev"><svg class="ic"><use href="#ic-sort"/></svg></button>' +
+    function labelOf(list, v) {
+      for (var i = 0; i < list.length; i++) if (list[i][0] === v) return list[i][1];
+      return list[0][1];
+    }
+    function statusOf(r) {
+      var s = r && r.status;
+      return s === 'ok' || s === 'late' || s === 'leave' ? s : 'none';
+    }
+    function sub2Of(r, st) {
+      return st === 'none' ? '待签到 · 晨检待填'
+        : (r.method === 'face' ? '摄像头签到' : '手动签到') + (r.at ? ' · ' + r.at : '');
+    }
+    function setChipText(chip, text) {
+      var ns = chip.childNodes;
+      for (var i = 0; i < ns.length; i++) {
+        if (ns[i].nodeType === 3) { ns[i].nodeValue = text; return; }
+      }
+      chip.appendChild(document.createTextNode(text));
+    }
+    function tempBad(v) {
+      if (!v) return false;
+      var n = Number(v);
+      return !isFinite(n) || n < 35 || n > 42;
+    }
+
+    function subOf(c) {
+      var inClass = c.ok + c.late;
+      return U.cnDate(date) + ' ' + U.weekday(date) + ' · 在园 ' + inClass + ' 人 · 迟到 ' + c.late +
+        ' · 请假 ' + c.leave + ' · 未到 ' + c.none;
+    }
+    function toolbarOf(n) {
+      return '未到自动置顶 · 展开行可填晨检 · 摄像头签到 ' + n + ' 人';
+    }
+    var counts = { none: 0, ok: 0, late: 0, leave: 0 };
+    var faceN = 0;
+    kids.forEach(function (c) {
+      var r = recs[c.id];
+      counts[statusOf(r)]++;
+      if (r && r.method === 'face') faceN++;
+    });
+    var inClass = counts.ok + counts.late;
+    var sub = subOf(counts);
+
+    var h = head('每日签到', sub,
+      '<button class="btn ghost icon" id="dPrev" aria-label="前一天"><svg class="ic"><use href="#ic-sort"/></svg></button>' +
       '<button class="btn ghost sm" id="dToday">今天</button>' +
-      '<button class="btn ghost icon" id="dNext"><svg class="ic" style="transform:rotate(180deg)"><use href="#ic-sort"/></svg></button>' +
+      '<button class="btn ghost icon" id="dNext" aria-label="后一天"><svg class="ic" style="transform:rotate(180deg)"><use href="#ic-sort"/></svg></button>' +
       gseg(A.grade) +
       '<button class="btn gold" id="dSettle"><svg class="ic"><use href="#ic-flower"/></svg>结算今日奖励</button>' +
       '<button class="btn primary" id="dCam"><svg class="ic"><use href="#ic-camera"/></svg>摄像头签到</button>');
 
-    var cards = kids.map(function (c) {
-      var r = recs[c.id];
-      var st = r ? r.status : 'none';
-      var cls = st === 'leave' ? 'leave' : (st === 'late' ? 'late' : (st === 'ok' ? 'ok' : ''));
-      return '<div class="att-card ' + cls + '" data-cid="' + c.id + '">' +
-        (r && r.method === 'face' ? '<span class="m"><svg class="ic"><use href="#ic-scan"/></svg></span>' : '') +
-        (r && S.img(r.photo) ? '<span class="av" style="background:' + c.color + '"><img src="' + S.img(r.photo) + '" alt=""></span>'
-          : av(c)) +
-        '<div class="n">' + esc(c.name) + '</div>' +
-        '<div class="t">' + (st === 'ok' ? '到园 ' + (r.at || '') : st === 'late' ? '迟到 ' + (r.at || '')
-          : st === 'leave' ? '请假' : '未签到') + '</div>' +
-        '<div class="row tight" style="justify-content:center;margin-top:8px">' +
-        '<button class="btn sm" data-st="ok">到</button>' +
-        '<button class="btn sm ghost" data-st="late">迟</button>' +
-        '<button class="btn sm ghost" data-st="leave">假</button>' +
-        '</div></div>';
-    }).join('');
+    function pselectHTML(field, value, options, ariaLabel) {
+      return '<div class="pselect" data-field="' + field + '" data-value="' + esc(value) + '">' +
+        '<button type="button" class="pselect-trigger" aria-haspopup="listbox" aria-expanded="false">' +
+        '<span class="pselect-label">' + esc(labelOf(options, value)) + '</span>' + CHEVRON + '</button>' +
+        '<ul class="pselect-list" role="listbox" aria-label="' + esc(ariaLabel) + '">' +
+        options.map(function (o) {
+          return '<li role="presentation"><button type="button" role="option" data-value="' + o[0] + '" aria-selected="' +
+            (o[0] === value) + '">' + esc(o[1]) + '</button></li>';
+        }).join('') + '</ul></div>';
+    }
 
-    var rows = kids.map(function (c) {
-      var r = recs[c.id] || {};
-      return '<tr data-cid="' + c.id + '"><td><div class="row tight">' + av(c, 'sm') + '<span>' + esc(c.name) + '</span></div></td>' +
-        '<td><input class="inp sm2" data-f="temp" value="' + esc(r.temp || '') + '" placeholder="36.5" style="width:68px;min-height:28px;padding:4px 8px"></td>' +
-        '<td><select class="sel" data-f="throat" style="width:88px;min-height:28px;padding:4px 8px">' +
-        ['ok:正常', 'red:咽红', 'red2:咽红已告知', 'other:其他'].map(function (o) {
-          var p = o.split(':'); return '<option value="' + p[0] + '"' + (r.throat === p[0] ? ' selected' : '') + '>' + p[1] + '</option>';
-        }).join('') + '</select></td>' +
-        '<td><select class="sel" data-f="hand" style="width:80px;min-height:28px;padding:4px 8px">' +
-        ['ok:正常', 'rash:有疹', 'cut:有破损'].map(function (o) {
-          var p = o.split(':'); return '<option value="' + p[0] + '"' + (r.hand === p[0] ? ' selected' : '') + '>' + p[1] + '</option>';
-        }).join('') + '</select></td>' +
-        '<td><input class="inp" data-f="note" value="' + esc(r.note || '') + '" placeholder="—" style="min-height:28px;padding:4px 8px"></td>' +
-        '</tr>';
-    }).join('');
+    function rowHTML(c) {
+      var r = recs[c.id];
+      var st = statusOf(r);
+      var name = esc(c.name);
+      var sub2 = sub2Of(r, st);
+      var alerts = [];
+      if (r) {
+        if (tempBad(r.temp)) alerts.push('体温 ' + r.temp + '℃');
+        if (r.throat && r.throat !== 'ok') alerts.push(labelOf(THROAT, r.throat));
+        if (r.hand && r.hand !== 'ok') alerts.push(labelOf(HAND, r.hand));
+      }
+      var photo = r && S.img(r.photo);
+      var avatar = '<span class="av att-av" style="background:' + (c.color || 'var(--red)') + '">' +
+        (photo ? '<img src="' + photo + '" alt="">' : esc(c.name.slice(-1))) + '</span>' +
+        (r && r.method === 'face' ? '<span class="att-face" title="摄像头签到"><svg class="ic"><use href="#ic-scan"/></svg></span>' : '');
+      return '<section class="att-row" data-cid="' + c.id + '">' +
+        '<div class="att-main">' +
+        '<span class="att-avatar">' + avatar + '</span>' +
+        '<span class="att-name"><strong>' + name + '</strong><small>' + esc(sub2) + '</small></span>' +
+        '<span class="att-status s-' + st + '"><i class="att-dot"></i>' + STLABEL[st] + '</span>' +
+        '<span class="att-alert"' + (alerts.length ? '' : ' hidden') + '>' + esc(alerts.join(' · ')) + '</span>' +
+        '<span class="att-stamp">' + (r && r.at ? r.at : '—') + '</span>' +
+        '<span class="att-ops">' +
+        '<button type="button" class="att-op' + (st === 'ok' ? ' on' : '') + '" data-st="ok" aria-label="' + name + '到园">到</button>' +
+        '<button type="button" class="att-op late' + (st === 'late' ? ' on' : '') + '" data-st="late" aria-label="' + name + '迟到">迟</button>' +
+        '<button type="button" class="att-op leave' + (st === 'leave' ? ' on' : '') + '" data-st="leave" aria-label="' + name + '请假">假</button>' +
+        '</span>' +
+        '<button type="button" class="att-expand" aria-expanded="false" aria-label="展开' + name + '的晨检记录">' + CHEVRON + '</button>' +
+        '</div>' +
+        '<div class="att-detail"><div class="att-detail-inner">' +
+        '<div class="att-health">' +
+        '<div class="att-field"><label for="t-' + c.id + '">体温 ℃</label>' +
+        '<input id="t-' + c.id + '" class="att-inp" type="text" inputmode="decimal" data-f="temp" value="' + esc((r && r.temp) || '') + '" placeholder="36.5">' +
+        '<span class="att-flag" hidden>体温需 35–42℃</span></div>' +
+        '<div class="att-field"><label>咽部</label>' + pselectHTML('throat', (r && r.throat) || 'ok', THROAT, '咽部') + '</div>' +
+        '<div class="att-field"><label>手部</label>' + pselectHTML('hand', (r && r.hand) || 'ok', HAND, '手部') + '</div>' +
+        '</div>' +
+        '<div class="att-actions">' +
+        '<div class="att-field att-note"><label for="n-' + c.id + '">备注</label>' +
+        '<input id="n-' + c.id + '" class="att-inp" type="text" data-f="note" value="' + esc((r && r.note) || '') + '" placeholder="选填，例：已告知家长"></div>' +
+        '<button type="button" class="att-btn" data-act="normal">全部正常</button>' +
+        '<button type="button" class="att-btn primary att-save" data-act="save">保存</button>' +
+        '</div></div></div></section>';
+    }
+
+    var sorted = kids.slice().sort(function (a, b) {
+      return ORDER[statusOf(recs[a.id])] - ORDER[statusOf(recs[b.id])] || a.name.localeCompare(b.name, 'zh');
+    });
 
     root.innerHTML = h +
-      '<div class="grid2" style="grid-template-columns:1.15fr .85fr">' +
-      '<div class="panel"><div class="p-h"><span class="ic"><svg><use href="#ic-users"/></svg></span><h3>点名</h3>' +
-      '<div class="right"><span class="small muted">摄像头签到 ' + faceN + ' 人 · 点一下"到"即签到</span></div></div>' +
-      '<div class="p-b"><div class="att-grid">' + cards + '</div></div></div>' +
-
-      '<div class="panel"><div class="p-h"><span class="ic"><svg><use href="#ic-heart"/></svg></span><h3>晨检记录</h3>' +
-      '<div class="right"><span class="small muted">' + kids.length + ' 条</span></div></div>' +
-      '<div class="p-b" style="padding:8px 8px;max-height:520px;overflow:auto">' +
-      '<table class="tbl"><thead><tr><th>孩子</th><th>体温</th><th>咽部</th><th>手</th><th>备注</th></tr></thead>' +
-      '<tbody>' + rows + '</tbody></table></div></div>' +
+      '<div class="att-overview" aria-label="签到概览">' +
+      '<div class="att-stat s-none"><b>' + counts.none + '</b><span>未到（优先处理）</span></div>' +
+      '<div class="att-stat s-ok"><b>' + inClass + '</b><span>在园</span></div>' +
+      '<div class="att-stat s-late"><b>' + counts.late + '</b><span>迟到</span></div>' +
+      '<div class="att-stat s-leave"><b>' + counts.leave + '</b><span>请假</span></div>' +
       '</div>' +
-
-      '<div class="panel"><div class="p-b tight small muted">' +
+      '<div class="att-toolbar"><h2>点名名册</h2>' +
+      '<span>' + toolbarOf(faceN) + '</span></div>' +
+      '<div class="att-roster">' + sorted.map(rowHTML).join('') + '</div>' +
+      '<details class="att-rules"><summary>签到与奖励规则</summary><div class="att-rules-body">' +
       '<b>规则</b>：' + acfg.earlyBefore + ' 前到园 +' + acfg.earlyPoints +
       ' · 连续到园 ' + Object.keys(acfg.streak || {}).filter(function (k) { return acfg.streak[k] > 0; })
         .map(function (k) { return k + ' 天 +' + acfg.streak[k]; }).join('、') +
@@ -85,7 +152,7 @@
       ' · 迟到和请假<b>不扣花</b>，只在签到表上如实记录 · 晨检异常不进红花系统，走保健室流程。<br>' +
       '这些花由系统结算，<b>不需要老师手动加</b>；同一项同一天不会重复发。点右上角「结算今日奖励」立即结算，' +
       '也可以等打开页面时自动补结算昨天。' +
-      '</div></div>';
+      '</div></details>';
 
     $('#dPrev').onclick = function () { A.state.date = shift(date, -1); paint(); };
     $('#dNext').onclick = function () { A.state.date = shift(date, 1); paint(); };
@@ -118,9 +185,125 @@
     }
     bseg(root, null, function (g) { A.grade = g; paint(); });
 
-    $$('.att-card', root).forEach(function (cd) {
-      var cid = cd.dataset.cid;
-      $$('[data-st]', cd).forEach(function (b) {
+    function readRow(row) {
+      return {
+        temp: row.querySelector('[data-f="temp"]').value.trim(),
+        throat: row.querySelector('.pselect[data-field="throat"]').dataset.value,
+        hand: row.querySelector('.pselect[data-field="hand"]').dataset.value,
+        note: row.querySelector('[data-f="note"]').value
+      };
+    }
+    function refreshRow(row) {
+      var v = readRow(row), alerts = [];
+      if (tempBad(v.temp)) alerts.push('体温 ' + v.temp + '℃');
+      if (v.throat !== 'ok') alerts.push(labelOf(THROAT, v.throat));
+      if (v.hand !== 'ok') alerts.push(labelOf(HAND, v.hand));
+      var chip = row.querySelector('.att-alert');
+      chip.textContent = alerts.join(' · ');
+      chip.hidden = !alerts.length;
+      row.querySelector('.att-flag').hidden = !tempBad(v.temp);
+    }
+    // 状态按钮点击后的局部更新：只改变化的部分，不重建行、不动展开态
+    function applyStatus(row, r) {
+      var st = statusOf(r);
+      var chip = row.querySelector('.att-status');
+      chip.className = 'att-status s-' + st;
+      setChipText(chip, STLABEL[st]);
+      $$('[data-st]', row).forEach(function (b) {
+        b.classList.toggle('on', b.dataset.st === st);
+      });
+      row.querySelector('.att-stamp').textContent = (r && r.at) ? r.at : '—';
+      row.querySelector('.att-name small').textContent = sub2Of(r, st);
+      var wrap = row.querySelector('.att-avatar');
+      var face = wrap.querySelector('.att-face');
+      if (r && r.method === 'face') {
+        if (!face) {
+          face = document.createElement('span');
+          face.className = 'att-face';
+          face.title = '摄像头签到';
+          face.innerHTML = '<svg class="ic"><use href="#ic-scan"/></svg>';
+          wrap.appendChild(face);
+        }
+      } else if (face) {
+        face.parentNode.removeChild(face);
+      }
+      // 与 paint() 重建后的表单值保持一致，refreshRow 才能反映新的晨检数据
+      row.querySelector('[data-f="temp"]').value = (r && r.temp) || '';
+      $$('.pselect', row).forEach(function (box) {
+        var field = box.dataset.field;
+        var val = (r && r[field]) || 'ok';
+        var opt = box.querySelector('[role="option"][data-value="' + val + '"]') ||
+          box.querySelector('[role="option"][data-value="ok"]');
+        if (opt) chooseOption(box, opt);
+      });
+      refreshRow(row);
+    }
+    function recalcStats() {
+      counts = { none: 0, ok: 0, late: 0, leave: 0 };
+      faceN = 0;
+      kids.forEach(function (c) {
+        var r = recs[c.id];
+        counts[statusOf(r)]++;
+        if (r && r.method === 'face') faceN++;
+      });
+      inClass = counts.ok + counts.late;
+      sub = subOf(counts);
+      root.querySelector('.att-stat.s-none b').textContent = counts.none;
+      root.querySelector('.att-stat.s-ok b').textContent = inClass;
+      root.querySelector('.att-stat.s-late b').textContent = counts.late;
+      root.querySelector('.att-stat.s-leave b').textContent = counts.leave;
+      root.querySelector('.phead .sub').textContent = sub;
+      root.querySelector('.att-toolbar span').textContent = toolbarOf(faceN);
+    }
+    function reorderRoster() {
+      var roster = root.querySelector('.att-roster');
+      var byCid = {};
+      $$('.att-row', roster).forEach(function (row) { byCid[row.dataset.cid] = row; });
+      var want = kids.slice().sort(function (a, b) {
+        return ORDER[statusOf(recs[a.id])] - ORDER[statusOf(recs[b.id])] || a.name.localeCompare(b.name, 'zh');
+      });
+      var anchor = null;
+      for (var i = want.length - 1; i >= 0; i--) {
+        var row = byCid[want[i].id];
+        if (!row) continue;
+        roster.insertBefore(row, anchor);
+        anchor = row;
+      }
+    }
+    function closeSelects(scope) {
+      $$('.pselect.open', scope).forEach(function (box) {
+        box.classList.remove('open');
+        box.querySelector('.pselect-trigger').setAttribute('aria-expanded', 'false');
+      });
+    }
+    function toggleSelect(box, scope) {
+      var willOpen = !box.classList.contains('open');
+      closeSelects(scope);
+      box.classList.toggle('open', willOpen);
+      box.querySelector('.pselect-trigger').setAttribute('aria-expanded', String(willOpen));
+      return willOpen;
+    }
+    function chooseOption(box, opt) {
+      box.dataset.value = opt.dataset.value;
+      box.querySelector('.pselect-label').textContent = opt.textContent;
+      $$('[role="option"]', box).forEach(function (b) { b.setAttribute('aria-selected', String(b === opt)); });
+      box.classList.remove('open');
+      box.querySelector('.pselect-trigger').setAttribute('aria-expanded', 'false');
+    }
+    function briefSaved(btn) {
+      if (btn.dataset.saving) return;
+      btn.dataset.saving = '1';
+      btn.textContent = '已保存'; btn.classList.add('is-saved');
+      setTimeout(function () {
+        btn.textContent = '保存'; btn.classList.remove('is-saved'); delete btn.dataset.saving;
+      }, 1600);
+    }
+
+    $$('.att-row', root).forEach(function (row) {
+      var cid = row.dataset.cid;
+      var name = (S.child(cid) || {}).name || '';
+
+      $$('[data-st]', row).forEach(function (b) {
         b.onclick = function () {
           var st = b.dataset.st;
           if (st === 'leave') { S.setAtt(cid, date, { status: 'leave', at: '', method: 'manual' }); }
@@ -130,18 +313,104 @@
               temp: (S.attOne(cid, date) || {}).temp || '', throat: 'ok', hand: 'ok'
             });
           }
-          paint();
+          recs[cid] = S.attOne(cid, date);
+          applyStatus(row, recs[cid]);
+          recalcStats();
+          reorderRoster();
         };
       });
-      A.press(cd, null, function () { A.openKid(cid, paint); });
-    });
+      A.press(row.querySelector('.att-main'), null, function () { A.openKid(cid, paint); });
 
-    $$('tr[data-cid]', root).forEach(function (tr) {
-      var cid = tr.dataset.cid;
-      $$('[data-f]', tr).forEach(function (inp) {
-        inp.onchange = function () {
-          var d = {}; d[inp.dataset.f] = inp.value;
-          S.setAtt(cid, date, d);
+      var expand = row.querySelector('.att-expand');
+      var detail = row.querySelector('.att-detail');
+      var readyTimer = null;
+      function onDetailReady(e) {
+        if (e.target !== detail || e.propertyName !== 'grid-template-rows') return;
+        if (!row.classList.contains('open')) return;
+        row.classList.add('detail-ready');
+        if (readyTimer) { clearTimeout(readyTimer); readyTimer = null; }
+        detail.removeEventListener('transitionend', onDetailReady);
+      }
+      expand.onclick = function () {
+        var open = row.classList.toggle('open');
+        expand.setAttribute('aria-expanded', String(open));
+        expand.setAttribute('aria-label', (open ? '收起' : '展开') + esc(name) + '的晨检记录');
+        if (readyTimer) { clearTimeout(readyTimer); readyTimer = null; }
+        detail.removeEventListener('transitionend', onDetailReady);
+        if (!open) { row.classList.remove('detail-ready'); return; }
+        row.classList.remove('detail-ready');
+        detail.addEventListener('transitionend', onDetailReady);
+        if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          row.classList.add('detail-ready');
+        } else {
+          readyTimer = setTimeout(function () {
+            readyTimer = null;
+            if (row.classList.contains('open')) row.classList.add('detail-ready');
+          }, 320);
+        }
+      };
+
+      var temp = row.querySelector('[data-f="temp"]');
+      temp.onblur = function () {
+        var v = temp.value.trim(); temp.value = v;
+        S.setAtt(cid, date, { temp: v });
+        refreshRow(row);
+      };
+      var note = row.querySelector('[data-f="note"]');
+      note.onchange = function () { S.setAtt(cid, date, { note: note.value }); };
+
+      $$('.pselect', row).forEach(function (box) {
+        var trigger = box.querySelector('.pselect-trigger');
+        var opts = $$('[role="option"]', box);
+        trigger.onclick = function () { toggleSelect(box, root); };
+        trigger.onkeydown = function (e) {
+          if (e.key === 'Escape') { closeSelects(root); return; }
+          if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            if (!box.classList.contains('open')) toggleSelect(box, root);
+            var current = opts.filter(function (o) { return o.getAttribute('aria-selected') === 'true'; })[0] || opts[0];
+            var target = e.key === 'ArrowUp' ? opts[opts.length - 1] : current;
+            target.focus();
+          }
+        };
+        opts.forEach(function (opt, i) {
+          opt.onclick = function () {
+            var field = box.dataset.field, d = {};
+            chooseOption(box, opt);
+            d[field] = box.dataset.value;
+            S.setAtt(cid, date, d);
+            refreshRow(row);
+          };
+          opt.onkeydown = function (e) {
+            if (e.key === 'Escape') { e.preventDefault(); closeSelects(root); trigger.focus(); }
+            else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+              e.preventDefault();
+              var step = e.key === 'ArrowDown' ? 1 : opts.length - 1;
+              opts[(i + step) % opts.length].focus();
+            } else if (e.key === 'Home' || e.key === 'End') {
+              e.preventDefault(); opts[e.key === 'Home' ? 0 : opts.length - 1].focus();
+            } else if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault(); opt.click();
+            }
+          };
+        });
+      });
+
+      $$('[data-act]', row).forEach(function (b) {
+        b.onclick = function () {
+          if (b.dataset.act === 'normal') {
+            temp.value = '36.5'; note.value = '';
+            $$('.pselect', row).forEach(function (box) {
+              var okOpt = box.querySelector('[role="option"][data-value="ok"]');
+              if (okOpt) chooseOption(box, okOpt);
+            });
+            S.setAtt(cid, date, { temp: '36.5', throat: 'ok', hand: 'ok', note: '' });
+            refreshRow(row);
+          } else if (b.dataset.act === 'save') {
+            S.setAtt(cid, date, readRow(row));
+            refreshRow(row);
+            briefSaved(b);
+          }
         };
       });
     });
@@ -251,7 +520,7 @@
   }
 
   /* =========================================================
-     值日生
+     班级值日
      ========================================================= */
   A.pages.duty = function (root) {
     var date = A.state.date || S.today();
@@ -281,7 +550,7 @@
         '<div class="row tight">' +
         '<button class="btn sm ghost" data-act="pick">换人</button>' +
         (c && !done ? '<button class="btn sm primary" data-act="ok">确认</button>' : '') +
-        (done ? '<button class="btn sm ghost" data-act="undo"><svg class="ic"><use href="#ic-undo"/></svg></button>' : '') +
+        (done ? '<button class="btn sm ghost" data-act="undo"><svg class="ic"><use href="#ic-undo"/></svg>撤销</button>' : '') +
         '</div></div>' +
         '<div class="p-b tight small muted" style="border-top:1px solid var(--line2)">' +
         (d.grades || []).map(function (g) { return (S.db.config.grades[g] || {}).label || g; }).join(' · ') +
@@ -303,7 +572,18 @@
 
     var doneN = Object.keys(log).filter(function (k) { return log[k].status === 'done'; }).length;
 
-    root.innerHTML = head('值日生', U.cnDate(date) + ' ' + U.weekday(date) + ' · 完成 ' + doneN + '/' + duties.length + ' 项',
+    // 本周排班概览：岗位不足时明确告诉老师还剩几个孩子下周优先
+    var st = rosterStats(date);
+    var hint = st.slots < st.total
+      ? '<div class="small muted mt8">本周岗位 ' + st.slots + ' 个（' + st.duties + ' 项 × 5 天），' +
+        st.missing + ' 名小朋友下周优先；想全员轮到，可在设置里开放更多项目或年级。</div>'
+      : st.leave
+        ? '<div class="small muted mt8">本周 ' + st.leave + ' 名小朋友请假，不占位、不补排；已排 ' +
+          st.covered + '/' + st.total + ' 人。</div>'
+        : '<div class="small muted mt8">本周 ' + st.slots + ' 个岗位 / ' + st.total +
+          ' 人，每人轮一次，下周自动换岗。</div>';
+
+    root.innerHTML = head('班级值日', U.cnDate(date) + ' ' + U.weekday(date) + ' · 完成 ' + doneN + '/' + duties.length + ' 项',
       '<button class="btn ghost icon" id="dPrev"><svg class="ic"><use href="#ic-sort"/></svg></button>' +
       '<button class="btn ghost sm" id="dToday">今天</button>' +
       '<button class="btn ghost icon" id="dNext"><svg class="ic" style="transform:rotate(180deg)"><use href="#ic-sort"/></svg></button>' +
@@ -314,15 +594,15 @@
     root.innerHTML += '<div class="duty-cards">' + cards + '</div>' +
       '<div class="grid2 mt16">' +
       '<div class="panel"><div class="p-h"><span class="ic"><svg><use href="#ic-calendar"/></svg></span><h3>本周轮值</h3>' +
-      '<div class="right"><span class="small muted">请假自动顺延</span></div></div>' +
+      '<div class="right"><span class="small muted">每周轮换 · 尽量换岗</span></div></div>' +
       '<div class="p-b" style="padding:8px 8px"><table class="tbl"><thead><tr><th>项目</th>' +
       weekDays.map(function (d) { return '<th>' + U.weekday(d) + '</th>'; }).join('') + '</tr></thead>' +
-      '<tbody>' + wrows + '</tbody></table></div></div>' +
+      '<tbody>' + wrows + '</tbody></table>' + hint + '</div></div>' +
 
       '<div class="panel"><div class="p-h"><span class="ic"><svg><use href="#ic-flower"/></svg></span><h3>红花规则</h3></div>' +
       '<div class="p-b small" style="line-height:1.85">' +
       '<div class="row"><span class="chip">每项确认 +' + cfg.perTask + '</span><span class="chip">全部完成再 +' + cfg.allDoneBonus + '</span></div>' +
-      '<div class="muted mt8">今天的四项全做完的孩子，系统自动再加 ' + cfg.allDoneBonus + ' 朵。' +
+      '<div class="muted mt8">今天的值日项目全做完的孩子，系统自动再加 ' + cfg.allDoneBonus + ' 朵。' +
       '值日不给「表现分」，给的是「为班级做过事」——期末报告里会单独列出来，这是可以写进成长档案的一栏。</div>' +
       '<div class="mt12"><b>为什么扫地没给小班</b><br><span class="muted">小班开放 ' +
       duties.filter(function (d) { return (d.grades || []).indexOf('small') >= 0; }).map(function (d) { return d.name; }).join('、') +
@@ -334,7 +614,13 @@
     $('#dNext').onclick = function () { A.state.date = shift(date, 1); paint(); };
     $('#dToday').onclick = function () { A.state.date = S.today(); paint(); };
     $('#dAdd').onclick = function () { editDuty(null, paint); };
-    $('#dAuto').onclick = function () { autoRoster(date); paint(); };
+    $('#dAuto').onclick = function () {
+      var r = autoRoster(date);
+      U.toast(r.full
+        ? '已排本周 ' + r.covered + '/' + r.total + ' 人，全员轮到'
+        : '岗位不足：本周排了 ' + r.covered + '/' + r.total + ' 人，' + r.missing + ' 人下周优先');
+      paint();
+    };
     bseg(root, null, function (g) { A.grade = g; paint(); });
 
     $$('.duty-card', root).forEach(function (cd) {
@@ -345,11 +631,16 @@
           var d = S.duty(did);
           if (act === 'pick') {
             var can = S.activeChildren(A.grade).filter(function (k) { return (d.grades || []).indexOf(S.curLevel()) >= 0; });
-            pickOne('选谁做「' + d.name + '」', can, function (c) { S.setDuty(c.id, did, date); paint(); });
+            pickOne('选谁做「' + d.name + '」', can, function (c) {
+              S.setDuty(c.id, did, date);
+              S.logOp('安排值日 · ' + c.name + ' 做「' + d.name + '」（' + date + '）');
+              paint();
+            });
           } else if (act === 'ok') {
             var rec = S.dutyLogOf(date).filter(function (x) { return x.dutyId === did; })[0];
             if (!rec) return;
             S.confirmDuty(rec.id, true);
+            S.logOp('确认值日 · ' + ((S.child(rec.childId) || {}).name || '幼儿') + '「' + d.name + '」完成');
             A.give(rec.childId, cfg.perTask, '值日：' + d.name, [], function () {
               // 全部完成奖
               var all = S.db.duties.every(function (x) {
@@ -363,7 +654,11 @@
             });
           } else if (act === 'undo') {
             var r2 = S.dutyLogOf(date).filter(function (x) { return x.dutyId === did; })[0];
-            if (r2) S.confirmDuty(r2.id, false);
+            if (r2) {
+              S.confirmDuty(r2.id, false);
+              S.logOp('撤销值日 · ' + ((S.child(r2.childId) || {}).name || '幼儿') + '「' +
+                ((S.duty(r2.dutyId) || {}).name || '值日') + '」');
+            }
             paint();
           }
         };
@@ -405,25 +700,123 @@
     });
   }
 
-  function autoRoster(date) {
-    var duties = S.db.duties;
-    var kids = S.activeChildren();
-    var att = S.attOf(date);
-    var present = kids.filter(function (c) {
-      var a = att.filter(function (x) { return x.childId === c.id; })[0];
-      return !a || a.status !== 'leave';
-    });
-    duties.forEach(function (d) {
-      var can = present.filter(function (k) { return (d.grades || []).indexOf(S.curLevel()) >= 0; });
-      if (!can.length) return;
-      can.sort(function (a, b) { return S.dutyDoneCount(a.id, d.id) - S.dutyDoneCount(b.id, d.id); });
-      var min = S.dutyDoneCount(can[0].id, d.id);
-      var pool = can.filter(function (c) { return S.dutyDoneCount(c.id, d.id) === min; });
-      var pick = pool[Math.floor(Math.random() * pool.length)];
-      S.setDuty(pick.id, d.id, date);
-    });
-    U.toast('已按「做得最少的人先轮」自动排班');
+  /* ---------- 按周自动排班 ----------
+     一周 = 周一至周五。所有未请假的孩子先各轮一次，岗位有富余才进第二轮。
+     跨周换岗：上周做过同一项目的孩子降到最后才考虑。
+     seed = 周一日期串，同一周重复点击结果完全一致，可复现、可验收。        */
+  function seedHash(str) {
+    var h = 2166136261;
+    for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return h >>> 0;
   }
+  function seededShuffle(arr, seed) {
+    var a = arr.slice(), x = seedHash(seed || '');
+    function rnd() {
+      x |= 0; x = (x + 0x6D2B79F5) | 0;
+      var t = Math.imul(x ^ (x >>> 15), 1 | x);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    }
+    for (var i = a.length - 1; i > 0; i--) {
+      var j = Math.floor(rnd() * (i + 1)), t = a[i];
+      a[i] = a[j]; a[j] = t;
+    }
+    return a;
+  }
+  /** 目标周的周一至周五日期串 */
+  function weekDaysOf(date) {
+    var wk = S.weekKey(date), out = [];
+    for (var i = 0; i < 5; i++) out.push(S.today(S.dateAdd(i, new Date(wk + 'T00:00:00'))));
+    return out;
+  }
+  /** 本周任一工作日请假 → 本周不排、不占位 */
+  function leaveSetOfWeek(days) {
+    var set = {};
+    days.forEach(function (ds) {
+      S.attOf(ds).forEach(function (a) { if (a.status === 'leave') set[a.childId] = true; });
+    });
+    return set;
+  }
+  /** 上周（周一至周五）每个孩子做过的项目：{ childId: { dutyId: true } } */
+  function lastWeekDuties(date) {
+    var mon = S.today(S.dateAdd(-7, new Date(S.weekKey(date) + 'T00:00:00'))), m = {};
+    for (var i = 0; i < 5; i++) {
+      var ds = S.today(S.dateAdd(i, new Date(mon + 'T00:00:00')));
+      S.dutyLogOf(ds).forEach(function (r) { (m[r.childId] = m[r.childId] || {})[r.dutyId] = true; });
+    }
+    return m;
+  }
+  /** 当前年级开放的值日项目（沿用项目自带的 grades，支持老师自定义） */
+  function openDuties() {
+    var lv = S.curLevel();
+    return S.db.duties.filter(function (d) { return (d.grades || []).indexOf(lv) >= 0; })
+      .sort(function (a, b) { return (a.order || 0) - (b.order || 0); });
+  }
+  /** 从当前 dutyLog 实时算覆盖：页面提示与点击 toast 共用同一口径 */
+  function rosterStats(date) {
+    var days = weekDaysOf(date), dsSet = {}, ids = {};
+    days.forEach(function (d) { dsSet[d] = true; });
+    var duties = openDuties();
+    duties.forEach(function (d) { ids[d.id] = true; });
+    var leave = leaveSetOfWeek(days);
+    var pool = S.activeChildren().filter(function (c) { return !leave[c.id]; });
+    var covered = {};
+    S.db.dutyLog.forEach(function (r) {
+      if (dsSet[r.date] && ids[r.dutyId] && S.child(r.childId)) covered[r.childId] = true;
+    });
+    var n = Object.keys(covered).length;
+    return {
+      wk: days[0], slots: days.length * duties.length, duties: duties.length,
+      total: pool.length, covered: n, missing: Math.max(0, pool.length - n),
+      full: pool.length === 0 || n >= pool.length,
+      leave: Object.keys(leave).filter(function (id) { return S.child(id); }).length
+    };
+  }
+  function autoRoster(date) {
+    var days = weekDaysOf(date), wk = days[0];
+    var duties = openDuties();
+    var leave = leaveSetOfWeek(days);
+    var pool = S.activeChildren().filter(function (c) { return !leave[c.id]; });
+    var prev = lastWeekDuties(date);
+    var order = seededShuffle(pool, wk);   // 洗牌顺序 = 同分时的固定优先顺序
+    var cnt = {};
+    order.forEach(function (c) { cnt[c.id] = 0; });
+
+    // 已确认(done)的格子是已经落地的结果：锁定不覆盖，占用的孩子计入本周覆盖
+    var locked = {}, dset = {};
+    duties.forEach(function (d) { dset[d.id] = true; });
+    days.forEach(function (ds) {
+      S.dutyLogOf(ds).forEach(function (r) {
+        if (r.status === 'done' && dset[r.dutyId]) {
+          locked[r.dutyId + '|' + ds] = true;
+          if (cnt[r.childId] != null) cnt[r.childId]++;
+        }
+      });
+    });
+
+    var slots = [];
+    duties.forEach(function (d) {
+      days.forEach(function (ds) { if (!locked[d.id + '|' + ds]) slots.push({ d: d, ds: ds }); });
+    });
+
+    slots.forEach(function (s) {
+      if (!order.length) return;
+      var min = Infinity;
+      order.forEach(function (c) { if (cnt[c.id] < min) min = cnt[c.id]; });
+      var tier = order.filter(function (c) { return cnt[c.id] === min; });
+      // 优先上周没做过这一项的孩子；实在避不开才允许重复岗位
+      var fresh = tier.filter(function (c) { return !(prev[c.id] && prev[c.id][s.d.id]); });
+      var pick = (fresh.length ? fresh : tier)[0];
+      if (!pick) return;
+      cnt[pick.id]++;
+      S.setDuty(pick.id, s.d.id, s.ds);
+    });
+    var stat = rosterStats(date);
+    S.logOp('自动排班 · 本周 ' + stat.covered + '/' + stat.total + ' 人（' + weekDaysOf(date)[0] + ' 起）');
+    return stat;
+  }
+  A.autoRoster = autoRoster;
+  A.rosterStats = rosterStats;
 
   /* =========================================================
      随机选人
@@ -440,11 +833,10 @@
 
     function paint() { A.go('pick'); }
 
-    var show = avail.slice(0, 10);
-    var wheel = wheelSVG(show, A.state.angle || 0);
+    var show = avail.slice();  // 矩阵覆盖全部可用孩子
 
     root.innerHTML = head('随机选人',
-      '池里还有 ' + avail.length + ' 人 · 转盘放前 ' + show.length + ' 位，抽卡模式覆盖全部 · 抽过自动退出',
+      '池里还有 ' + avail.length + ' 人 · 名字矩阵覆盖全部 · 抽过自动退出',
       gseg(A.grade) +
       '<button class="btn ghost" id="wReset"><svg class="ic"><use href="#ic-refresh"/></svg>重置</button>' +
       '<button class="btn ghost" id="wMode">' + (A.state.pmode === 'card' ? '转盘模式' : '抽卡模式') + '</button>');
@@ -452,10 +844,15 @@
     root.innerHTML += '<div class="grid2" style="grid-template-columns:1fr .8fr">' +
       '<div class="panel"><div class="p-b">' +
       (A.state.pmode === 'card' ? cardArea(show) :
-        '<div class="wheel-wrap"><span class="wheel-pin"><svg class="ic"><use href="#ic-flowerBig"/></svg></span>' +
-        wheel + '</div>' +
+        '<div class="pick-grid" id="pickGrid">' + show.map(function (id) {
+          var c = S.child(id); if (!c) return '';
+          return '<div class="pick-cell" data-pid="' + id + '">' +
+            '<span class="pick-av">' + av(c) + '</span>' +
+            '<span class="pick-nm">' + esc(c.name) + '</span></div>';
+        }).join('') + '</div>' +
         '<div class="row mt16" style="justify-content:center">' +
-        '<button class="btn primary big" id="go">开始转</button></div>') +
+        '<button class="btn primary big" id="go">' +
+        '<svg class="ic"><use href="#ic-wheel"/></svg>随机抽人</button></div>') +
       '<div id="winner" class="mt16"></div>' +
       '</div></div>' +
 
@@ -502,19 +899,35 @@
         $('#again').onclick = paint;
         $('#keep').onclick = function () { land(idc); };
       } else {
-        // 关键：索引必须取自转盘上真实存在的格子（show），否则指针会指向别人
-        var step = 360 / show.length;
-        var idx = Math.floor(Math.random() * show.length);
-        var id = show[idx];
-        var turn = 360 * (5 + Math.floor(Math.random() * 2));
-        A.state.angle = (A.state.angle || 0) + turn - (idx + 0.5) * step;
-        A.state.spin = id;
-        var svg = $('.wheel-wrap svg', root);
-        if (svg) {
-          svg.style.transition = 'transform 3.2s cubic-bezier(.16,.86,.24,1)';
-          svg.style.transform = 'rotate(' + A.state.angle + 'deg)';
+        // 矩阵滚动抽人：随机高亮在格子间跳动，逐渐减速，最后停在选中者
+        var target = avail[Math.floor(Math.random() * avail.length)];
+        var cells = $$('.pick-cell', root);
+        var goBtn = $('#go', root); if (goBtn) goBtn.disabled = true;
+        var rounds = 2, ticks = 0, total = rounds * show.length + show.indexOf(target);
+        if (total < 0) total = rounds * show.length;
+        var seq = [];
+        for (var t = 0; t < total; t++) seq.push(show[t % show.length]);
+        seq.push(target); // 最后定格
+        var i = 0;
+        function stepHighlight() {
+          $$('.pick-cell.on', root).forEach(function (x) { x.classList.remove('on'); });
+          var idNow = seq[i];
+          var cell = $('.pick-cell[data-pid="' + idNow + '"]', root);
+          if (cell) cell.classList.add('on');
+          i++;
+          if (i < seq.length) {
+            // 先快后慢：间隔从 30ms 递增到 130ms（总时长约 2.6 秒）
+            var p = i / seq.length;
+            var delay = 30 + p * p * 100;
+            setTimeout(stepHighlight, delay);
+          } else {
+            // 定格庆祝
+            if (cell) { cell.classList.add('picked'); cell.classList.remove('on'); }
+            A.state.winner = target;
+            setTimeout(function () { land(target); }, 550);
+          }
         }
-        setTimeout(function () { land(id); }, 3250);
+        stepHighlight();
       }
     };
 
@@ -679,26 +1092,49 @@
   }
   function shuffle(a) { for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } }
 
-  /* ---- 全屏倒计时（也可由教室端直接调用 App.fullCountdown(秒, 标题)） ---- */
+  /* ---- 全屏倒计时：跑道上的十二生肖（小动物随剩余时间向前跑） ---- */
+  var ZODIAC = [
+    ['rat', '鼠'], ['ox', '牛'], ['tiger', '虎'], ['rabbit', '兔'],
+    ['dragon', '龙'], ['snake', '蛇'], ['horse', '马'], ['goat', '羊'],
+    ['monkey', '猴'], ['rooster', '鸡'], ['dog', '狗'], ['pig', '猪']
+  ];
+  function zodiacSrc(k) { return 'assets/zodiac/' + k + '.png'; }
+  function zodiacSaved() {
+    var k = null; try { k = localStorage.getItem('sg_zodiac_anim'); } catch (e) { }
+    for (var i = 0; i < ZODIAC.length; i++) if (ZODIAC[i][0] === k) return k;
+    return 'rabbit';
+  }
+
   function fullscreenCountdown(total, label, io) {
     if (!total || total <= 0) { if (window.UI) UI.toast('先选一个时长'); return; }
     io = io || { beep: beep, chime: chime };
-    var left = total, tmr = null, paused = false, ended = false;
-    var R = 150, C = 2 * Math.PI * R;
+    var left = total, tmr = null, paused = false, ended = false, cur = zodiacSaved();
     var box = document.createElement('div');
     box.className = 'fsd';
+    var flowers = '', fcols = ['#F7A9A0', '#FFD45E', '#C9A7E8', '#FFFFFF'];
+    for (var fi = 0; fi < 22; fi++) {
+      flowers += '<i style="left:' + (2 + fi * 4.4) + '%;bottom:' + ((fi * 37) % 17) + 'px;--fc:' + fcols[fi % 4] + '"></i>';
+    }
     box.innerHTML =
-      '<div class="fsd-label">' + UI.esc(label || '倒计时') + '</div>' +
-      '<div class="fsd-center">' +
-      '<svg class="fsd-ring" viewBox="0 0 340 340" style="width:min(50vw,400px)">' +
-      '<circle cx="170" cy="170" r="' + R + '" fill="none" stroke="rgba(150,120,90,.16)" stroke-width="12"/>' +
-      '<circle id="fsdArc" cx="170" cy="170" r="' + R + '" fill="none" stroke="#C9502F" stroke-width="12"' +
-      ' stroke-linecap="round" stroke-dasharray="' + C.toFixed(1) + '" stroke-dashoffset="0"' +
-      ' transform="rotate(-90 170 170)"/></svg>' +
-      '<div class="fsd-num" id="fsdNum"></div>' +
-      '<div class="fsd-clock" id="fsdClock">' + UI.clockFace(88) + '</div>' +
+      '<div class="fsd-scene" aria-hidden="true">' +
+      '<div class="fsd-sun"></div>' +
+      '<div class="fsd-cloud f1"></div><div class="fsd-cloud f2"></div><div class="fsd-cloud f3"></div>' +
+      '<div class="fsd-far"></div><div class="fsd-hill h1"></div><div class="fsd-hill h2"></div>' +
+      '<div class="fsd-ground"></div><div class="fsd-flowers">' + flowers + '</div>' +
       '</div>' +
-      '<div class="fsd-track"><div class="fsd-track-fill" id="fsdTrack"></div></div>' +
+      '<div class="fsd-head">' +
+      '<div class="fsd-label">' + UI.esc(label || '倒计时') + '</div>' +
+      '<div class="fsd-num" id="fsdNum"></div>' +
+      '</div>' +
+      '<div class="fsd-lane">' +
+      '<div class="fsd-track">' +
+      '<div class="fsd-track-fill" id="fsdTrack"></div>' +
+      '<div class="fsd-finish"></div>' +
+      '<div class="fsd-runner" id="fsdRunner"><div class="fsd-run-shadow"></div><img id="fsdSprite" alt="" draggable="false"></div>' +
+      '</div>' +
+      '<div class="fsd-burst" id="fsdBurst"></div>' +
+      '</div>' +
+      '<div class="fsd-pick" id="fsdPick"></div>' +
       '<div class="fsd-bar">' +
       '<button class="btn" id="fsdPause">暂停</button>' +
       '<button class="btn ghost" data-add="30">+30 秒</button>' +
@@ -706,37 +1142,103 @@
       '<button class="btn ghost" id="fsdTheme">暗色</button>' +
       '<button class="btn ghost" id="fsdExit">退出</button>' +
       '</div>' +
-      '<div class="fsd-hint">空格 暂停 / 继续　·　Esc 退出</div>';
+      '<div class="fsd-hint">空格 暂停 / 继续　·　Esc 退出　·　点小动物换一只跑</div>' +
+      '<div class="fsd-confetti" id="fsdConfetti" aria-hidden="true"></div>';
     document.body.appendChild(box);
     requestFS(box);
+
+    var numEl = box.querySelector('#fsdNum'), barEl = box.querySelector('#fsdTrack'),
+      runEl = box.querySelector('#fsdRunner'), spriteEl = box.querySelector('#fsdSprite'),
+      burstEl = box.querySelector('#fsdBurst'), confEl = box.querySelector('#fsdConfetti'),
+      pickEl = box.querySelector('#fsdPick');
+
+    function drawPick() {
+      pickEl.innerHTML = ZODIAC.map(function (z) {
+        return '<button type="button" data-z="' + z[0] + '"' + (z[0] === cur ? ' class="on"' : '') +
+          ' title="' + z[1] + '"><img src="' + zodiacSrc(z[0]) + '" alt="' + z[1] + '" draggable="false"><span>' + z[1] + '</span></button>';
+      }).join('');
+      UI.$$('[data-z]', pickEl).forEach(function (b) {
+        b.onclick = function () {
+          cur = b.dataset.z;
+          try { localStorage.setItem('sg_zodiac_anim', cur); } catch (e) { }
+          spriteEl.src = zodiacSrc(cur);
+          UI.$$('[data-z]', pickEl).forEach(function (x) { x.classList.toggle('on', x.dataset.z === cur); });
+        };
+      });
+    }
+    drawPick();
+    spriteEl.src = zodiacSrc(cur);
 
     function fmt(s) {
       return (s < 0 ? '-' : '') + pad(Math.floor(Math.abs(s) / 60)) + ':' + pad(Math.abs(s) % 60);
     }
     function pad(n) { return n < 10 ? '0' + n : '' + n; }
     function draw() {
-      var n = document.getElementById('fsdNum');
-      if (n) {
-        n.textContent = fmt(left);
-        n.className = 'fsd-num' + (left <= 10 && left > 0 ? ' flash' : '');
+      var s = fmt(left);
+      if (s !== numEl.getAttribute('data-s')) {
+        // 分位翻入：DawnUI number-scrub 思路，每位的个位变化时重播翻入
+        var prev = (numEl.getAttribute('data-s') || '').split('');
+        numEl.innerHTML = s.split('').map(function (ch, i) {
+          if (ch === ':') return '<span class="fsd-sep">:</span>';
+          return '<span class="fsd-digit' + (prev[i] !== ch ? ' flip' : '') + '">' + ch + '</span>';
+        }).join('');
+        numEl.setAttribute('data-s', s);
       }
-      var arc = document.getElementById('fsdArc');
-      if (arc) arc.setAttribute('stroke-dashoffset', String(C * (1 - Math.max(0, left) / total)));
-      UI.setClock(document.getElementById('fsdClock'), left, total);
-      var bar = document.getElementById('fsdTrack');
-      if (bar) bar.style.width = (Math.max(0, Math.min(1, left / total)) * 100) + '%';
+      var warn = left <= 30 && left > 0;
+      numEl.classList.toggle('warn', warn);
+      numEl.classList.toggle('flash', left <= 10 && left > 0);
+      box.classList.toggle('warn', warn);
+      var p = Math.max(0, Math.min(1, 1 - left / total));
+      var pos = 5 + p * 95;                       // 进度 → 跑道上的百分比位置：起点 5%，到 00:00 正好抵达终点旗
+      runEl.style.left = pos + '%';
+      barEl.style.width = pos + '%';
     }
     function tick() {
       if (paused || ended) return;
       left--; draw();
       if (left <= 0) end();
     }
+    function burst() {
+      // 从动物当前位置向上喷：短纸屑 + 长飘带 + 扩散光圈
+      burstEl.style.left = runEl.style.left;
+      var cols = ['#F0454B', '#FFD45E', '#6FC169', '#5BB8E8', '#C9A7E8', '#F7A9A0', '#FFFFFF'];
+      function piece(pick) {
+        var ang = (-168 + Math.random() * 156) * Math.PI / 180;   // 全部朝上
+        var dist = 90 + Math.random() * 190;
+        return '--dx:' + (Math.cos(ang) * dist).toFixed(0) + 'px;' +
+               '--dy:' + (Math.sin(ang) * dist).toFixed(0) + 'px;' +
+               '--rot:' + ((Math.random() * 900 - 450) | 0) + 'deg;' +
+               '--c:' + cols[(Math.random() * cols.length) | 0] + ';' +
+               'animation-delay:' + (Math.random() * 160).toFixed(0) + 'ms;' +
+               'animation-duration:' + (1.2 + Math.random() * .7).toFixed(2) + 's;';
+      }
+      var h = '<span class="fsd-burst-ring"></span>';
+      for (var i = 0; i < 38; i++) h += '<i style="' + piece() + '"></i>';
+      for (var j = 0; j < 16; j++) h += '<b style="' + piece() + '"></b>';
+      burstEl.innerHTML = h;
+      setTimeout(function () { if (burstEl) burstEl.innerHTML = ''; }, 2400);
+
+      // 满屏彩带：从屏幕上方随机位置落下，纸屑 + 飘带
+      var rain = '';
+      for (var k = 0; k < 90; k++) {
+        rain += '<i style="left:' + (Math.random() * 100).toFixed(2) + '%;--c:' + cols[(Math.random() * cols.length) | 0] +
+          ';--sz:' + (6 + Math.random() * 6).toFixed(0) + 'px;--sway:' + ((Math.random() * 180 - 90) | 0) + 'px;' +
+          '--rot:' + ((Math.random() * 1080 - 540) | 0) + 'deg;--delay:' + (Math.random() * 900).toFixed(0) + 'ms;' +
+          '--dur:' + (2.4 + Math.random() * 1.7).toFixed(2) + 's"></i>';
+      }
+      for (var m = 0; m < 30; m++) {
+        rain += '<b style="left:' + (Math.random() * 100).toFixed(2) + '%;--c:' + cols[(Math.random() * cols.length) | 0] +
+          ';--sway:' + ((Math.random() * 180 - 90) | 0) + 'px;' +
+          '--rot:' + ((Math.random() * 1080 - 540) | 0) + 'deg;--delay:' + (Math.random() * 900).toFixed(0) + 'ms;' +
+          '--dur:' + (2.6 + Math.random() * 1.8).toFixed(2) + 's"></b>';
+      }
+      confEl.innerHTML = rain;
+      setTimeout(function () { if (confEl) confEl.innerHTML = ''; }, 5200);
+    }
     function end() {
       if (ended) return;
       ended = true; clearInterval(tmr); tmr = null;
-      box.classList.add('done'); draw();
-      var n = document.getElementById('fsdNum');
-      if (n) { n.textContent = '00:00'; n.classList.add('flash'); }
+      box.classList.add('done'); draw(); burst();
       io.chime(); setTimeout(function () { io.chime(); }, 1700);
     }
     draw(); tmr = setInterval(tick, 1000);
@@ -753,6 +1255,7 @@
     document.getElementById('fsdExit').onclick = stopAll;
     document.getElementById('fsdPause').onclick = function () {
       paused = !paused;
+      box.classList.toggle('paused', paused);
       this.textContent = paused ? '继续' : '暂停';
       this.className = paused ? 'btn primary' : 'btn';
     };
@@ -766,8 +1269,8 @@
         if (left > total) total = left;
         if (left < 0) left = 0;
         if (ended && left > 0) {
-          ended = false; box.classList.remove('done');
-          var n = document.getElementById('fsdNum'); if (n) n.classList.remove('flash');
+          ended = false; box.classList.remove('done'); burstEl.innerHTML = ''; confEl.innerHTML = '';
+          numEl.classList.remove('flash'); numEl.removeAttribute('data-s');
           tmr = setInterval(tick, 1000);
         }
         draw();
@@ -775,6 +1278,7 @@
     });
     document.addEventListener('keydown', onKey);
   }
+
   function requestFS(el) {
     try {
       if (el.requestFullscreen) el.requestFullscreen().catch(function () { });
@@ -814,121 +1318,180 @@
 
   A.fullCountdown = function (sec, label) { fullscreenCountdown(sec, label, { beep: beep, chime: chime }); };
 
-  A.pages.tools = function (root) {
+  var toolsTmr = null;               // 工具箱计时器：全程唯一，页面重建（给花/撤销后 A.go('tools')）不清零
+  /* 计时器状态提升到模块级：paint() 重建 DOM 时只按这里重绘，不重置 left/total */
+  var toolsClock = { left: 300, total: 300, running: false, done: false, label: '', min: 0 };
+  var WATER_MAX = 8;
+  var WATER_REASON = '今天喝够了 8 杯水';
+
+  /** 水位对应的 translateY：0 杯在杯底外（opacity 0），满杯再抬 4px 与杯口对齐 */
+  function waterTy(n) {
+    var h = Math.max(0, Math.min(WATER_MAX, n)) / WATER_MAX;
+    return (1 - h) * 52 - (n >= WATER_MAX ? 4 : 0);
+  }
+  /** 当前水位处的杯内半宽，仅用于椭圆水面宽度；真正裁切由 clipPath 兜底 */
+  function waterHalf(n) {
+    var y = 58 - (Math.max(0, Math.min(WATER_MAX, n)) / WATER_MAX) * 52;
+    if (y <= 48) return Math.max(0, 22 - (y - 6) / 21);
+    return Math.max(0, 20 * Math.sqrt(Math.max(0, (58 - y) / 10)));
+  }
+  /** 胶囊旁的小花标识；flying=飞行动画期间的隐藏态 */
+  function wcFlowerHTML(flying) {
+    return '<span class="wc-flower' + (flying ? ' wc-flower-flying' : '') +
+      '" title="今天已因喝水获得小红花" aria-label="今天已因喝水获得小红花">' +
+      '<svg class="ic" aria-hidden="true"><use href="#ic-bloom"/></svg></span>';
+  }
+  /** 喝水卡：独立结构和类名，不套签到卡的 .att-card / .ok 天蓝顶条 */
+  function waterCard(c, n, gotFlower) {
+    var key = String(c.id).replace(/[^\w-]/g, '');
+    var rx = (waterHalf(n) + 0.4).toFixed(2);
+    return '<div class="water-card' + (n >= WATER_MAX ? ' full' : '') + '" data-w="' + esc(c.id) +
+      '" role="button" tabindex="0" aria-label="' + esc(c.name) + '，' + n + '/' + WATER_MAX + ' 杯' +
+      (n >= WATER_MAX ? '，已达标' : '') + (gotFlower ? '，今天已因喝水获得小红花' : '') +
+      '，点击记一杯水，按回车或空格也可以">' +
+      '<div class="wc-head"><span class="wc-head-left">' +
+      '<span class="wc-who">' + av(c, 'sm') + '<span class="wc-name">' + esc(c.name) + '</span></span>' +
+      (gotFlower ? wcFlowerHTML(!!(A.waterFlyFrom && String(A.waterFlyFrom.id) === String(c.id))) : '') +
+      '</span>' +
+      '<button class="wc-undo" type="button" data-wm="' + esc(c.id) + '" aria-label="撤销一杯水" title="撤销一杯">' +
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+      '<path d="M9 8 L5 12 L9 16"/><path d="M5 12 H14 a5 5 0 0 1 5 5"/></svg></button>' +
+      '</div>' +
+      '<div class="wc-cup"><svg class="wc-svg" viewBox="0 0 46 62" aria-hidden="true">' +
+      '<defs><clipPath id="wclip-' + key + '"><path d="M1 6 L3 48 Q3 58 23 58 Q43 58 43 48 L45 6 A22 4 0 0 0 1 6 Z"/></clipPath>' +
+      '<linearGradient class="wc-grad" id="wgrad-' + key + '" x1="0" y1="0" x2="0" y2="1">' +
+      '<stop offset="0%"/><stop offset="45%"/><stop offset="100%"/></linearGradient></defs>' +
+      '<g clip-path="url(#wclip-' + key + ')"><g class="wc-water" style="transform:translateY(' + waterTy(n).toFixed(2) +
+      'px);opacity:' + (n === 0 ? '0' : '1') + '">' +
+      '<rect x="0" y="6" width="46" height="64" fill="url(#wgrad-' + key + ')"/>' +
+      '<ellipse class="wc-wave" cx="19" cy="7" rx="' + rx + '" ry="2.6"/>' +
+      '<ellipse class="wc-surface" cx="23" cy="6" rx="' + rx + '" ry="2.5"/></g></g>' +
+      '<path class="wc-wall" d="M1 6 L3 48 Q3 58 23 58 Q43 58 43 48 L45 6"/>' +
+      '<ellipse class="wc-rim" cx="23" cy="5" rx="22" ry="4"/></svg></div>' +
+      '<div class="wc-foot"><span class="wc-count"><span class="wc-pre">今日喝水</span><strong class="wc-num t">' + n +
+      '/8 杯</strong></span><span class="wc-badge">' +
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12 L10 18 L20 6"/></svg>' +
+      '达标</span></div></div>';
+  }
+
+  A.pages.water = function (root) {
     var date = S.today();
     var ui = S.db.ui || (S.db.ui = {});
     var water = ui.water && ui.water[date] ? ui.water[date] : {};
-    var mood = ui.mood && ui.mood[date] ? ui.mood[date] : {};
     var kids = S.activeChildren(A.grade);
-    var MOODS = [['happy', '开心', '#D9A441'], ['calm', '平静', '#8AA6BE'], ['sad', '低落', '#B08BB5'], ['cry', '想哭', '#C97C7E']];
 
-    function paint() { A.go('tools'); }
+    function paint() { A.go('water'); }
 
-    root.innerHTML = head('班级工具箱', '喝水给花，其余只观察不奖励 · ' + U.cnDate(date),
+    root.innerHTML = head('喝水打卡', '点卡片 +1 杯 · 右上角撤销钮可退回 · 喝满 8 杯 +1 朵 · ' + U.cnDate(date),
       gseg(A.grade) + '<button class="btn ghost" id="tReset"><svg class="ic"><use href="#ic-refresh"/></svg>清空今日</button>');
 
-    var WATER_REASON = '今天喝够了 8 杯水';
     /** 该孩子今天是否已因喝满水得过花（用于防重复发放 / 退回时撤销） */
     function todayWaterEntry(id) {
       return S.ledgerOf(id).filter(function (l) {
-        return !l.voided && l.reason === WATER_REASON && (l.at || '').slice(0, 10) === date;
+        return !l.void && !l.voided && l.reason === WATER_REASON && (l.at || '').slice(0, 10) === date;
       })[0] || null;
     }
     var wcards = kids.map(function (c) {
-      var n = water[c.id] || 0;
-      return '<div class="att-card' + (n >= 8 ? ' ok' : '') + '" data-w="' + c.id + '">' + av(c) +
-        '<button class="wminus" data-wm="' + c.id + '" title="撤一杯" ' + (n > 0 ? '' : 'disabled') + '>−</button>' +
-        '<div class="n">' + esc(c.name) + '</div>' +
-        '<div class="row tight" style="justify-content:center;margin-top:8px">' +
-        Array.from({ length: 8 }, function (_, i) {
-          return '<span style="width:8px;height:12px;border-radius:2px;background:' + (i < n ? '#8AA6BE' : '#E9E1D6') + '"></span>';
-        }).join('') + '</div>' +
-        '<div class="t">' + n + '/8 杯</div></div>';
-    }).join('');
-
-    var mcards = kids.map(function (c) {
-      var m = mood[c.id];
-      return '<div class="att-card" data-m="' + c.id + '">' + av(c, 'sm') +
-        '<div class="n">' + esc(c.name) + '</div>' +
-        '<div class="row tight" style="justify-content:center;margin-top:4px">' +
-        MOODS.map(function (mm) {
-          return '<button class="btn sm ghost" data-v="' + mm[0] + '" style="min-width:0;padding:0 8px;color:' +
-            (m === mm[0] ? mm[2] : 'var(--ink3)') + ';border-color:' + (m === mm[0] ? mm[2] : 'transparent') + '">' +
-            mm[1] + '</button>';
-        }).join('') + '</div></div>';
+      return waterCard(c, water[c.id] || 0, !!todayWaterEntry(c.id));
     }).join('');
 
     var lowWater = kids.filter(function (c) { return (water[c.id] || 0) < 3; }).length;
 
-    root.innerHTML += '<div class="grid2">' +
-      '<div class="panel"><div class="p-h"><span class="ic"><svg><use href="#ic-water"/></svg></span><h3>喝水打卡</h3>' +
-      '<div class="right"><span class="small muted">点卡片 +1 杯 · 右上角 − 可退回 · 喝满 8 杯 +1 朵</span></div></div>' +
-      '<div class="p-b"><div class="att-grid">' + wcards + '</div>' +
+    root.innerHTML += '<div class="tools-stack">' +
+      '<div class="panel tools-water"><div class="p-h"><span class="ic"><svg><use href="#ic-water"/></svg></span><h3>喝水打卡</h3>' +
+      '<div class="right"><span class="small muted">点卡片 +1 杯 · 右上角撤销钮可退回 · 喝满 8 杯 +1 朵</span></div></div>' +
+      '<div class="p-b"><div class="water-grid">' + wcards + '</div>' +
       '<div class="small muted mt12">' + (lowWater ? '少于 3 杯的有 <b>' + lowWater + '</b> 人，' +
         kids.filter(function (c) { return (water[c.id] || 0) < 3; }).slice(0, 4).map(function (c) { return esc(c.name); }).join('、') + '。'
         : '全班都喝够了。') + '</div></div></div>' +
 
-      '<div class="panel"><div class="p-h"><span class="ic"><svg><use href="#ic-mood"/></svg></span><h3>今天心情</h3>' +
-      '<div class="right"><span class="small muted">只记录，不进红花</span></div></div>' +
-      '<div class="p-b"><div class="att-grid">' + mcards + '</div></div></div>' +
-      '</div>' +
 
-      '<div class="grid2 mt16">' +
-      '<div class="panel"><div class="p-h"><span class="ic"><svg><use href="#ic-timer"/></svg></span><h3>计时器</h3></div>' +
-      '<div class="p-b">' +
-      '<div class="tclock-wrap">' +
-      '<div class="tclock-face" id="tClock">' + UI.clockFace(72) + '</div>' +
-      '<div id="tnum" style="font-family:var(--title);font-size:52px;line-height:1.1">05:00</div>' +
-      '</div>' +
-      '<div class="ttrack"><div class="ttrack-fill" id="tTrack"></div></div>' +
-      '<div class="row mt12" style="justify-content:center;flex-wrap:wrap">' +
-      [[1, '1 分钟'], [3, '3 分钟'], [5, '5 分钟'], [10, '10 分钟'], [15, '15 分钟']].map(function (t) {
-        return '<button class="btn sm" data-t="' + t[0] + '">' + t[1] + '</button>';
-      }).join('') + '<button class="btn sm ghost" id="tStop">停</button>' +
-      '<button class="btn sm primary" id="tFull"><svg class="ic"><use href="#ic-pc"/></svg>全屏倒计时</button></div>' +
-      '<div class="row mt12" style="justify-content:center;flex-wrap:wrap">' +
-      [[2, '洗手'], [5, '收玩具'], [10, '户外活动'], [15, '午睡安抚'], [30, '自由活动']].map(function (t) {
-        return '<button class="btn sm ghost" data-ft="' + t[0] + '">' + t[1] + ' ' + t[0] + '′</button>';
-      }).join('') + '</div>' +
-      '<div class="small muted mt12" style="text-align:center;line-height:1.8">' +
-      '洗手、收拾玩具、排队都用它。倒计时结束会响铃。<br>' +
-      '<b>全屏倒计时</b>投影到白板上给孩子看：巨大数字 + 进度圆环，最后 10 秒会闪，' +
-      '空格暂停 / Esc 退出 / 可临时加减 30 秒。</div></div></div>' +
 
       '<div class="panel"><div class="p-h"><span class="ic"><svg><use href="#ic-info"/></svg></span><h3>为什么只有喝水给花</h3></div>' +
       '<div class="p-b small" style="line-height:1.85">' +
       '喝水是能靠自己完成的事，也最容易被忽略，所以给了 1 朵。<br>' +
-      '心情、计时、座位都<b>不产生红花</b>：心情是老师观察用的，不该让孩子为了得花去演"开心"；' +
+      '计时、座位都<b>不产生红花</b>：' +
       '排队快、收拾快属于常规，如果什么都给花，红花就贬值了——孩子很快会发现"老师给花不值钱"。<br>' +
       '<span class="muted">这条原则在设置里可以改，但建议别改。</span></div></div>' +
       '</div>';
 
     bseg(root, null, function (g) { A.grade = g; paint(); });
     $('#tReset').onclick = function () {
-      U.confirm('清空今日', '清空今天所有喝水与心情记录？', function () {
+      U.confirm('清空今日', '清空今天的喝水记录？同时撤销今天因喝满水发出的花', function () {
+        /* 先撤花：否则水记录清了、红花还留在账上 */
+        (S.db.ledger || []).filter(function (l) {
+          return !l.void && !l.voided && l.reason === WATER_REASON && (l.at || '').slice(0, 10) === date;
+        }).forEach(function (l) { S.voidEntry(l.id); });
         if (S.db.ui.water) delete S.db.ui.water[date];
-        if (S.db.ui.mood) delete S.db.ui.mood[date];
         S.save(); paint();
       }, '清空');
     };
 
-    $$('[data-w]', root).forEach(function (cd) {
+    /* 局部更新单个水杯：不重建整页，水位按 420ms 缓动涨到位；clipPath 保证不越界 */
+    function updateCup(cd, n, instant) {
+      n = Math.max(0, Math.min(WATER_MAX, n));
+      var w = cd.querySelector('.wc-water');
+      var rx = (waterHalf(n) + 0.4).toFixed(2);
+      if (instant && w) w.style.transition = 'none';
+      if (w) {
+        w.style.transform = 'translateY(' + waterTy(n).toFixed(2) + 'px)';
+        w.style.opacity = n === 0 ? '0' : '1';
+      }
+      var surf = cd.querySelector('.wc-surface'); if (surf) surf.setAttribute('rx', rx);
+      var wave = cd.querySelector('.wc-wave'); if (wave) wave.setAttribute('rx', rx);
+      cd.classList.toggle('full', n >= WATER_MAX);
+      var num = cd.querySelector('.wc-num'); if (num) num.textContent = String(n) + '/' + WATER_MAX + ' 杯';
+      var name = cd.querySelector('.wc-name');
+      cd.setAttribute('aria-label', (name ? name.textContent : '') + '，' + n + '/' + WATER_MAX + ' 杯' +
+        (n >= WATER_MAX ? '，已达标' : '') + (cd.querySelector('.wc-flower') ? '，今天已因喝水获得小红花' : '') +
+        '，点击记一杯水，按回车或空格也可以');
+      var undo = cd.querySelector('.wc-undo'); if (undo) undo.disabled = n <= 0;
+      if (instant && w) { void w.getBoundingClientRect(); w.style.transition = ''; }
+    }
+    /** 只在当前卡片上增删小花标识，不重建页面 */
+    function refreshFlower(cd, has, flying) {
+      var head = cd && cd.querySelector('.wc-head-left'); if (!head) return;
+      var old = cd.querySelector('.wc-flower');
+      if (has && !old) head.insertAdjacentHTML('beforeend', wcFlowerHTML(!!flying));
+      if (!has && old) old.remove();
+    }
+    function ripple(cd) {
+      var w = cd.querySelector('.wc-water'); if (!w) return;
+      w.classList.remove('ripple'); void w.getBoundingClientRect(); w.classList.add('ripple');
+      clearTimeout(cd._waveTimer);
+      cd._waveTimer = setTimeout(function () { w.classList.remove('ripple'); }, 700);
+    }
+    function addOne(cd) {
+      var id = cd.dataset.w;
+      ui.water = ui.water || {}; ui.water[date] = ui.water[date] || {};
+      var n = (ui.water[date][id] || 0) + 1;
+      if (n > WATER_MAX) n = 0;
+      ui.water[date][id] = n;
+      // 同一天只发一次：否则 8 杯归零后可以反复刷一朵
+      var already = todayWaterEntry(id);
+      if (n === WATER_MAX && !already) {
+        var cupRect = cd.querySelector('.wc-cup').getBoundingClientRect();
+        A.waterFlyFrom = { id: id, x: cupRect.left + cupRect.width / 2, y: cupRect.top + cupRect.height / 2 };
+        updateCup(cd, n); ripple(cd);
+        A.give(id, 1, WATER_REASON, [], function () {
+          S.save(); refreshFlower(cd, true, true); updateCup(cd, n);
+        });
+      } else { S.save(); updateCup(cd, n); ripple(cd); }
+    }
+    $$('.water-grid [data-w]', root).forEach(function (cd) {
       cd.onclick = function (e) {
-        if (e.target.closest('[data-wm]')) return;   // 点减号不算加水
-        var id = cd.dataset.w;
-        ui.water = ui.water || {}; ui.water[date] = ui.water[date] || {};
-        var n = (ui.water[date][id] || 0) + 1;
-        if (n > 8) n = 0;
-        ui.water[date][id] = n;
-        // 同一天只发一次：否则 8 杯归零后可以反复刷一朵
-        var already = todayWaterEntry(id);
-        if (n === 8 && !already) {
-          A.give(id, 1, WATER_REASON, [], function () { S.save(); paint(); });
-        } else { S.save(); paint(); }
+        if (e.target.closest('.wc-undo')) return;   // 撤销钮不冒泡到卡片
+        addOne(cd);
+      };
+      cd.onkeydown = function (e) {
+        if (e.target !== cd) return;                // 撤销钮上的按键不触发加杯
+        if (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar') {
+          e.preventDefault(); addOne(cd);
+        }
       };
     });
     /* 撤回一杯：误点两次可以退回；退回后已发的那朵花自动撤销 */
-    $$('[data-wm]', root).forEach(function (b) {
+    $$('.water-grid .wc-undo', root).forEach(function (b) {
       b.onclick = function (e) {
         e.stopPropagation();
         var id = b.dataset.wm;
@@ -939,49 +1502,105 @@
         // 退回后条件不成立 → 撤销今天发出去的那朵；每天最多一朵，不会误撤
         var got = todayWaterEntry(id);
         if (got) S.voidEntry(got.id);
-        S.save(); paint();
+        S.save();
+        var cd = b.closest('[data-w]');
+        updateCup(cd, n); ripple(cd);
+        refreshFlower(cd, false); updateCup(cd, n);
         if (got) U.toast('已退回一杯，同时撤销了那朵花');
       };
+      b.onkeydown = function (e) { e.stopPropagation(); };
     });
-    $$('[data-m]', root).forEach(function (cd) {
-      var id = cd.dataset.m;
-      $$('[data-v]', cd).forEach(function (b) {
-        b.onclick = function (e) {
-          e.stopPropagation();
-          ui.mood = ui.mood || {}; ui.mood[date] = ui.mood[date] || {};
-          ui.mood[date][id] = b.dataset.v; S.save(); paint();
-        };
-      });
-    });
+  };
 
-    var tmr = null, left = 300, total = 300;
-    function paintClock() {
-      var el = $('#tnum', root);
-      if (el) el.textContent = S.pad(Math.floor(Math.max(0, left) / 60)) + ':' + S.pad(Math.max(0, left) % 60);
-      UI.setClock($('#tClock', root), left, total);
-      var bar = $('#tTrack', root);
+  /* =========================================================
+     班级工具箱（计时器等；喝水打卡已独立为 water 页）
+     ========================================================= */
+  A.pages.tools = function (root) {
+    var date = S.today();
+
+    root.innerHTML = head('班级工具箱', '计时器等课堂工具 · ' + U.cnDate(date), '');
+    root.innerHTML += '<div class="grid2">' +
+      '<div class="grid2 mt16">' +
+      '<div class="panel"><div class="p-h"><span class="ic"><svg><use href="#ic-timer"/></svg></span><h3>计时器</h3>' +
+      '<div class="right"><span class="small muted">选时长开始 · 可一键投影</span></div></div>' +
+      '<div class="p-b">' +
+      '<div class="tcard" id="tCard">' +
+      '<div class="tcard-main">' +
+      '<div class="tclock-face" id="tClock">' + UI.clockFace(72) + '</div>' +
+      '<div class="tnum-wrap"><div class="tnum" id="tnum">05:00</div><div class="tstate" id="tState">选个时长开始</div></div>' +
+      '</div>' +
+      '<div class="ttrack"><div class="ttrack-fill" id="tTrack"></div></div>' +
+      '<div class="t-group t-dur"><span class="t-label">时长</span><div class="t-btns">' +
+      [[1, '1 分钟'], [3, '3 分钟'], [5, '5 分钟'], [10, '10 分钟'], [15, '15 分钟']].map(function (t) {
+        return '<button class="btn sm" data-t="' + t[0] + '">' + t[1] + '</button>';
+      }).join('') + '</div></div>' +
+      '<div class="t-group t-scene"><span class="t-label">常用</span><div class="t-btns">' +
+      [[2, '洗手'], [5, '收玩具'], [10, '户外活动'], [15, '午睡安抚'], [30, '自由活动']].map(function (t) {
+        return '<button class="btn sm ghost" data-ft="' + t[0] + '">' + t[1] + ' ' + t[0] + '′</button>';
+      }).join('') + '</div></div>' +
+      '<div class="t-actions">' +
+      '<button class="btn sm ghost" id="tStop">停</button>' +
+      '<button class="btn sm primary" id="tFull"><svg class="ic"><use href="#ic-pc"/></svg>全屏倒计时</button>' +
+      '</div>' +
+      '<div class="t-tip">洗手、收玩具、排队都用它，结束会响铃。<b>全屏模式</b>给孩子看：大数字 + 小动物沿跑道跑，终点撒彩带；空格暂停 / Esc 退出 / 可临时加减 30 秒。</div>' +
+      '</div></div></div>' +
+
+      '</div>';
+
+    /* 计时器：状态在模块级 toolsClock；A.go('tools') 重建 DOM 后只按状态重绘，不重置 */
+    function paintClock(scope) {
+      scope = scope || document;
+      var left = Math.max(0, toolsClock.left), total = toolsClock.total;
+      var el = scope.querySelector('#tnum');
+      if (el) el.textContent = S.pad(Math.floor(left / 60)) + ':' + S.pad(left % 60);
+      UI.setClock(scope.querySelector('#tClock'), left, total);
+      var bar = scope.querySelector('#tTrack');
       if (bar) bar.style.width = (total > 0 ? Math.max(0, Math.min(1, left / total)) * 100 : 0) + '%';
+      var card = scope.querySelector('#tCard');
+      if (card) card.classList.toggle('warn', left <= 30 && left > 0);
     }
-    paintClock();
-    $$('[data-t]', root).forEach(function (b) {
+    function paintState(scope) {
+      scope = scope || document;
+      var state = scope.querySelector('#tState'), card = scope.querySelector('#tCard');
+      if (card) card.classList.toggle('running', !!toolsClock.running);
+      if (state) state.textContent = toolsClock.done ? '时间到'
+        : toolsClock.running ? '计时中 · ' + toolsClock.label
+          : (toolsClock.left > 0 && toolsClock.left < toolsClock.total ? '已暂停' : '选个时长开始');
+      $$('#tCard [data-t]', scope).forEach(function (x) {
+        x.classList.toggle('on', +x.dataset.t === toolsClock.min && toolsClock.running);
+      });
+    }
+    function tick() {
+      toolsClock.left--;
+      if (toolsClock.left <= 0) {
+        clearInterval(toolsTmr); toolsTmr = null;
+        toolsClock.left = 0; toolsClock.running = false; toolsClock.done = true;
+      }
+      paintClock(); paintState();          // document 级选择器：不绑定旧 root
+      if (toolsClock.done) { beep(); U.toast('时间到'); }
+    }
+    paintClock(root); paintState(root);
+    $$('#tCard [data-t]', root).forEach(function (b) {
       b.onclick = function () {
-        total = +b.dataset.t * 60; left = total;
-        clearInterval(tmr);
-        paintClock();
-        tmr = setInterval(function () {
-          left--;
-          paintClock();
-          if (left <= 0) { clearInterval(tmr); beep(); U.toast('时间到'); }
-        }, 1000);
+        toolsClock.total = +b.dataset.t * 60; toolsClock.left = toolsClock.total;
+        toolsClock.running = true; toolsClock.done = false;
+        toolsClock.label = b.textContent.trim(); toolsClock.min = +b.dataset.t;
+        clearInterval(toolsTmr);
+        toolsTmr = setInterval(tick, 1000);
+        paintClock(root); paintState(root);
       };
     });
-    var st = $('#tStop', root); if (st) st.onclick = function () { clearInterval(tmr); };
+    var st = $('#tStop', root); if (st) st.onclick = function () {
+      clearInterval(toolsTmr); toolsTmr = null;
+      toolsClock.running = false;
+      paintState(root);
+    };
 
     /* 全屏倒计时：上面选好时长后点这里投影到白板 */
     if ($('#tFull', root)) $('#tFull').onclick = function () {
-      fullscreenCountdown(left, '时间到', { beep: beep, chime: chime });
+      fullscreenCountdown(toolsClock.left, '时间到', { beep: beep, chime: chime });
     };
-    $$('[data-ft]', root).forEach(function (b) {
+    $$('#tCard [data-ft]', root).forEach(function (b) {
       b.onclick = function () {
         fullscreenCountdown(+b.dataset.ft * 60, b.textContent.replace(/\s*\d+′$/, '').trim(),
           { beep: beep, chime: chime });
