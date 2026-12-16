@@ -749,13 +749,15 @@
       '<button class="btn ghost" id="fsdTheme">暗色</button>' +
       '<button class="btn ghost" id="fsdExit">退出</button>' +
       '</div>' +
-      '<div class="fsd-hint">空格 暂停 / 继续　·　Esc 退出　·　点小动物换一只跑</div>';
+      '<div class="fsd-hint">空格 暂停 / 继续　·　Esc 退出　·　点小动物换一只跑</div>' +
+      '<div class="fsd-confetti" id="fsdConfetti" aria-hidden="true"></div>';
     document.body.appendChild(box);
     requestFS(box);
 
     var numEl = box.querySelector('#fsdNum'), barEl = box.querySelector('#fsdTrack'),
       runEl = box.querySelector('#fsdRunner'), spriteEl = box.querySelector('#fsdSprite'),
-      burstEl = box.querySelector('#fsdBurst'), pickEl = box.querySelector('#fsdPick');
+      burstEl = box.querySelector('#fsdBurst'), confEl = box.querySelector('#fsdConfetti'),
+      pickEl = box.querySelector('#fsdPick');
 
     function drawPick() {
       pickEl.innerHTML = ZODIAC.map(function (z) {
@@ -822,6 +824,23 @@
       for (var j = 0; j < 16; j++) h += '<b style="' + piece() + '"></b>';
       burstEl.innerHTML = h;
       setTimeout(function () { if (burstEl) burstEl.innerHTML = ''; }, 2400);
+
+      // 满屏彩带：从屏幕上方随机位置落下，纸屑 + 飘带
+      var rain = '';
+      for (var k = 0; k < 90; k++) {
+        rain += '<i style="left:' + (Math.random() * 100).toFixed(2) + '%;--c:' + cols[(Math.random() * cols.length) | 0] +
+          ';--sz:' + (6 + Math.random() * 6).toFixed(0) + 'px;--sway:' + ((Math.random() * 180 - 90) | 0) + 'px;' +
+          '--rot:' + ((Math.random() * 1080 - 540) | 0) + 'deg;--delay:' + (Math.random() * 900).toFixed(0) + 'ms;' +
+          '--dur:' + (2.4 + Math.random() * 1.7).toFixed(2) + 's"></i>';
+      }
+      for (var m = 0; m < 30; m++) {
+        rain += '<b style="left:' + (Math.random() * 100).toFixed(2) + '%;--c:' + cols[(Math.random() * cols.length) | 0] +
+          ';--sway:' + ((Math.random() * 180 - 90) | 0) + 'px;' +
+          '--rot:' + ((Math.random() * 1080 - 540) | 0) + 'deg;--delay:' + (Math.random() * 900).toFixed(0) + 'ms;' +
+          '--dur:' + (2.6 + Math.random() * 1.8).toFixed(2) + 's"></b>';
+      }
+      confEl.innerHTML = rain;
+      setTimeout(function () { if (confEl) confEl.innerHTML = ''; }, 5200);
     }
     function end() {
       if (ended) return;
@@ -857,7 +876,7 @@
         if (left > total) total = left;
         if (left < 0) left = 0;
         if (ended && left > 0) {
-          ended = false; box.classList.remove('done'); burstEl.innerHTML = '';
+          ended = false; box.classList.remove('done'); burstEl.innerHTML = ''; confEl.innerHTML = '';
           numEl.classList.remove('flash'); numEl.removeAttribute('data-s');
           tmr = setInterval(tick, 1000);
         }

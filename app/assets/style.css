@@ -917,6 +917,25 @@ body.role-parent .main { padding: 20px 16px 40px; }
   100% { transform: translate(var(--dx), calc(var(--dy) + 190px)) rotate(var(--rot)) scaleY(.8); opacity: 0; }
 }
 @keyframes fsdRing { 0% { transform: translate(-50%,-50%) scale(.15); opacity: .9; } 100% { transform: translate(-50%,-50%) scale(3.4); opacity: 0; } }
+/* 满屏彩带雨（终点） */
+.fsd-confetti { position: fixed; inset: 0; z-index: 6; pointer-events: none; overflow: hidden; }
+.fsd-confetti i, .fsd-confetti b { position: absolute; top: -14%; left: 0; opacity: 0; will-change: transform, opacity; }
+.fsd-confetti i { width: var(--sz, 9px); height: var(--sz, 9px); border-radius: 2px; background: var(--c, #fff);
+  box-shadow: 0 1px 2px rgba(0,0,0,.12); animation: fsdRain var(--dur, 3s) linear var(--delay, 0ms) forwards; }
+.fsd-confetti b { width: 6px; height: 22px; border-radius: 3px; background: var(--c, #fff);
+  box-shadow: 0 1px 2px rgba(0,0,0,.12); animation: fsdRibbonRain var(--dur, 3.4s) linear var(--delay, 0ms) forwards; }
+@keyframes fsdRain {
+  0% { transform: translate3d(0,-12vh,0) rotate(0); opacity: 0; }
+  6% { opacity: 1; }
+  86% { opacity: 1; }
+  100% { transform: translate3d(var(--sway,0px),116vh,0) rotate(var(--rot,360deg)); opacity: 0; }
+}
+@keyframes fsdRibbonRain {
+  0% { transform: translate3d(0,-12vh,0) rotate(0) scaleY(.55); opacity: 0; }
+  6% { opacity: 1; }
+  86% { opacity: 1; }
+  100% { transform: translate3d(var(--sway,0px),116vh,0) rotate(var(--rot,360deg)) scaleY(.85); opacity: 0; }
+}
 /* 生肖选择条 */
 .fsd-pick {
   position: relative; z-index: 5; display: flex; flex-wrap: wrap; gap: clamp(4px, .5vw, 8px); justify-content: center;
@@ -1325,7 +1344,7 @@ html.sg-desktop body.role-classroom.kids-mode .tree-stage { min-height: calc(100
 @media (prefers-reduced-motion: reduce) {
   .sg-clock-hour, .sg-clock-min, .sg-clock-arc, .ttrack-fill, .fsd-track-fill, .fsd-runner { transition: none; }
   .fsd-runner img, .fsd-run-shadow, .fsd-digit.flip, .fsd-num.flash, .fsd-burst i, .fsd-burst b, .fsd-burst-ring { animation: none !important; }
-  .fsd-burst { display: none; }
+  .fsd-burst, .fsd-confetti { display: none; }
 }
 
 /* =========================================================
