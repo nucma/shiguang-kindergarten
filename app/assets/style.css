@@ -681,6 +681,18 @@ body.role-teacher.page-tree #treeStats .tl .it { padding: 4px 0; }
   .main { padding: 0; }
   .panel { border: 0; box-shadow: none; }
 }
+/* 弹窗打开时（兑换券等）只打印最上层弹窗本身：隐藏页面主体、去掉遮罩底色与入场动效，
+   否则 fixed 遮罩会在每一页重复一份、且 .mb 的 88vh 限高会把内容裁掉 */
+@media print {
+  body:has(#modalRoot .mask) .app { display: none !important; }
+  body:has(#modalRoot .mask) #modalRoot .mask {
+    position: static; display: block; padding: 0; background: none;
+    -webkit-backdrop-filter: none; backdrop-filter: none; animation: none;
+  }
+  body:has(#modalRoot .mask) #modalRoot .mask:not(:last-child) { display: none; }
+  body:has(#modalRoot .mask) #modalRoot .modal { max-height: none; margin: 0 auto; box-shadow: none; animation: none; }
+  body:has(#modalRoot .mask) #modalRoot .mf { display: none; }
+}
 
 /* =========================================================
    三端：教师端 / 教室端 / 家长端

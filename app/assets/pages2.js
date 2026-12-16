@@ -153,6 +153,15 @@
     });
   }
 
+  /* 兑换券底部的大红花：直接内联路径 + 明确宽高，不靠 <use> 引 sprite / 父级 font-size：
+     <use> 在打印、另存 PDF 或部分内核里会被裁掉半朵，内联后各端尺寸一致 */
+  function couponFlower(size) {
+    var p = (window.ICONS && window.ICONS.flowerBig) || '';
+    var open = '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" aria-hidden="true" style="display:block;overflow:visible">';
+    if (!p) return open + '<use href="#ic-flowerBig"/></svg>';
+    return open + p + '</svg>';
+  }
+
   function coupon(c, g, rec) {
     U.modal({
       title: '兑换券', icon: 'gift',
@@ -162,7 +171,7 @@
         '<div class="cgift">' + esc(g.name) + '</div>' +
         '<div class="small muted" style="margin-top:8px">用 ' + rec.costBig + ' 朵大红花（' + rec.costSmall + ' 朵小红花）换来的</div>' +
         '<div class="small muted">' + U.cnDate((rec.at || '').slice(0, 10)) + ' · ' + (S.db.teachers[0] || {}).name + '</div>' +
-        '<div style="margin-top:12px;font-size:40px;color:var(--red)"><svg class="ic"><use href="#ic-flowerBig"/></svg></div>' +
+        '<div style="margin-top:14px;display:flex;justify-content:center;color:var(--red)">' + couponFlower(42) + '</div>' +
         '</div>' +
         '<div class="small muted mt12" style="text-align:center">' +
         (g.fulfill === 'later' ? '兑现后请在「待兑现」里点已兑现。' : '当场兑现。') + '</div>',
