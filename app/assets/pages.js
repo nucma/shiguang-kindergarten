@@ -925,7 +925,9 @@
 
   A.fullCountdown = function (sec, label) { fullscreenCountdown(sec, label, { beep: beep, chime: chime }); };
 
+  var toolsTmr = null;               // 工具箱计时器：切页/换年级时清掉旧 interval，避免重复走时
   A.pages.tools = function (root) {
+    if (toolsTmr) { clearInterval(toolsTmr); toolsTmr = null; }
     var date = S.today();
     var ui = S.db.ui || (S.db.ui = {});
     var water = ui.water && ui.water[date] ? ui.water[date] : {};
@@ -1067,16 +1069,16 @@
     $$('#tCard [data-t]', root).forEach(function (b) {
       b.onclick = function () {
         total = +b.dataset.t * 60; left = total;
-        clearInterval(tmr);
+        clearInterval(tmr); clearInterval(toolsTmr); toolsTmr = null;
         $$('#tCard [data-t]', root).forEach(function (x) { x.classList.toggle('on', x === b); });
         if (tcard) tcard.classList.add('running');
         setState('计时中 · ' + b.textContent.trim());
         paintClock();
-        tmr = setInterval(function () {
+        toolsTmr = tmr = setInterval(function () {
           left--;
           paintClock();
           if (left <= 0) {
-            clearInterval(tmr);
+            clearInterval(tmr); toolsTmr = null;
             if (tcard) tcard.classList.remove('running');
             setState('时间到');
             beep(); U.toast('时间到');
@@ -1085,7 +1087,7 @@
       };
     });
     var st = $('#tStop', root); if (st) st.onclick = function () {
-      clearInterval(tmr);
+      clearInterval(tmr); toolsTmr = null;
       if (tcard) tcard.classList.remove('running');
       setState(left > 0 && left < total ? '已暂停' : '已停止');
     };

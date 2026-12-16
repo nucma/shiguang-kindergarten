@@ -1355,6 +1355,12 @@ html.sg-desktop body.role-classroom.kids-mode .tree-stage { min-height: calc(100
   box-shadow: 0 6px 16px rgba(220,110,90,.14), inset 0 1px 0 rgba(255,255,255,.9);
 }
 .tclock-face svg { width: 64px; height: 64px; }
+/* 小表盘只保留剩余进度环：指针按剩余秒倒走容易和数字对不上，隐藏指针与刻度 */
+.tclock-face .sg-clock line,
+.tclock-face .sg-clock > circle:last-of-type { display: none; }
+.tclock-face .sg-clock > circle:nth-of-type(1) { stroke: #EADCCF; stroke-width: 6; opacity: 1; }
+.tclock-face .sg-clock-arc { stroke: #6FC169; stroke-width: 7; }
+.tcard.warn .sg-clock-arc { stroke: #E8453F; }
 .tnum-wrap { min-width: 0; }
 .tnum {
   font-family: var(--title); font-size: clamp(40px, 5vw, 58px); font-weight: 800; line-height: 1;
