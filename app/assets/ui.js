@@ -321,7 +321,7 @@
     var mn = host.querySelector('.sg-clock-min');
     var C = 295.3;
     var p = total > 0 ? Math.max(0, Math.min(1, left / total)) : 0;
-    if (arc) arc.setAttribute('stroke-dashoffset', String(C * (1 - p)));
+    if (arc) arc.setAttribute('stroke-dashoffset', String(-C * (1 - p)));   // 负偏移：缺口自 12 点顺时针扩大
     // 分针：每秒走 6°，剩余越少越接近 12 点；时针随分钟联动
     if (mn) mn.setAttribute('transform', 'rotate(' + (left % 60) * 6 + ' 50 50)');
     if (hr) hr.setAttribute('transform', 'rotate(' + (left % 720) * 0.5 + ' 50 50)');
