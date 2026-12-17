@@ -15,8 +15,8 @@
   var attached = false;
 
   var LABELS = {
-    kidwall: '大家', attend: '签到', duty: '值日', careBoard: '保育看板',
-    pick: '抽人', tools: '工具', cd: '倒计时'
+    kidwall: '总览', attend: '签到', duty: '值日', careBoard: '保育看板',
+    pick: '抽人', cd: '倒计时'
   };
 
   function readMode() {
@@ -30,17 +30,70 @@
     try { sessionStorage.setItem(KEY, mode); } catch (e) { /* 忽略 */ }
   }
 
-  /** 中文语音播报；不支持或失败时静默 */
+  /* ---------- 中文语音播报（唯一出口）----------
+     B 活泼雀跃童趣声：rate 1.02 / pitch 1.30 / 段间 160ms。
+     只认中文 voice，挑不到就静音（绝不让孩子听英文声念中文乱码），
+     aria-live 文字兜底由调用方负责。多段串行 + token 防叠音。 */
+  var voiceCache = null;
+  var voiceTimer = null;
+  var voiceSeq = 0;
+  try {
+    if ('speechSynthesis' in window && window.speechSynthesis.addEventListener) {
+      window.speechSynthesis.addEventListener('voiceschanged', function () { voiceCache = null; });
+    }
+  } catch (e) { /* 事件不可用则退化为首次取值 */ }
+
+  function pickVoice() {
+    if (voiceCache) return voiceCache;
+    if (!('speechSynthesis' in window)) return null;
+    var vs;
+    try { vs = window.speechSynthesis.getVoices() || []; } catch (e) { return null; }
+    var best = null, bestScore = -Infinity;
+    for (var i = 0; i < vs.length; i++) {
+      var v = vs[i], lang = String(v.lang || '').toLowerCase();
+      if (lang.indexOf('zh') !== 0 && lang.indexOf('zh-cn') < 0 && lang.indexOf('zh_cn') < 0) continue;
+      var nm = String(v.name || '');
+      var score = 0;
+      if (/xiaoxiao|huihui|yaoyao|tingting|meijia|晓晓|慧慧|瑶瑶|婷婷/i.test(nm)) score += 10;
+      if (/yunxi|kangkang|云希|康康/i.test(nm)) score -= 10;
+      if (v.localService) score += 3;
+      if (score > bestScore) { bestScore = score; best = v; }
+    }
+    voiceCache = best;   // 可能为 null；voiceschanged 会让它重算
+    return best;
+  }
+
   function speak(text) {
     if (!text) return;
     try {
-      if (!('speechSynthesis' in window)) return;
-      window.speechSynthesis.cancel();
-      var u = new SpeechSynthesisUtterance(text);
-      u.lang = 'zh-CN';
-      u.rate = 0.9;
-      u.pitch = 1.05;
-      window.speechSynthesis.speak(u);
+      if (!('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') return;
+      var voice = pickVoice();
+      if (!voice) return;   // 无中文声：静音，交给 aria-live
+      var syn = window.speechSynthesis;
+      syn.cancel();
+      if (voiceTimer) { clearTimeout(voiceTimer); voiceTimer = null; }
+      var token = ++voiceSeq;
+      var parts = String(text).split(/[｜|]/).filter(function (p) { return p && p.trim(); });
+      if (!parts.length) return;
+      var i = 0;
+      function next() {
+        if (token !== voiceSeq) return;   // 被新播报取代，旧回调作废
+        if (i >= parts.length) return;
+        var u = new SpeechSynthesisUtterance(parts[i]);
+        u.lang = 'zh-CN'; u.rate = 1.02; u.pitch = 1.30; u.volume = 1.0; u.voice = voice;
+        u.onend = function () {
+          if (token !== voiceSeq) return;
+          i++;
+          if (i < parts.length) voiceTimer = setTimeout(next, 160);
+        };
+        u.onerror = function () {
+          if (token !== voiceSeq) return;
+          try { syn.cancel(); } catch (e2) { }
+          if (voiceTimer) { clearTimeout(voiceTimer); voiceTimer = null; }
+        };
+        try { syn.speak(u); } catch (e3) { /* 兜底：不阻断 */ }
+      }
+      next();
     } catch (e) { /* 语音不可用时不影响操作 */ }
   }
 
@@ -59,7 +112,7 @@
     remember();
     closeKidLayer();
     if (mode === 'show') closePanel();
-    if (announce) speak(mode === 'kids' ? '互动模式，点图标开始' : '展示模式');
+    if (announce) speak(mode === 'kids' ? '我们来一起点一点吧！' : '大屏准备好啦！');
   }
 
   function openPanel() {
@@ -136,14 +189,14 @@
         var c = S.child(cell.dataset.cid);
         if (!c) return;
         var old = S.attOne(c.id, date);
-        if (old && old.status === 'ok') { speak(c.name + '，你已经签到啦'); return; }
-        if (old && old.status === 'leave') { speak(c.name + '，今天请假了，请老师帮忙'); return; }
+        if (old && old.status === 'ok') { speak(c.name + '，你已经签到啦，真棒！'); return; }
+        if (old && old.status === 'leave') { speak(c.name + '，今天在家休息，我们等你回来'); return; }
         S.setAtt(c.id, date, {
           status: 'ok', at: S.nowTime(), method: 'manual',
           temp: '', throat: 'ok', hand: 'ok'
         });
         S.logOp('互动签到（教室端）· ' + c.name + '（' + date + '）');
-        speak(c.name + '，签到成功');
+        speak(c.name + '，你来啦！｜小名字贴上墙，今天一起玩吧。');
         kidAttend();
       };
     });
@@ -172,7 +225,7 @@
       $$('.kcell', layer).forEach(function (cell) {
         cell.onclick = function () {
           chosen.childId = cell.dataset.cid;
-          speak('好，' + S.child(chosen.childId).name + '，选一项值日');
+          speak('好呀，' + S.child(chosen.childId).name + '，选一项值日吧');
           stepWhat();
         };
       });
@@ -190,7 +243,7 @@
       $$('.kcell', layer).forEach(function (cell) {
         cell.onclick = function () {
           chosen.dutyId = cell.dataset.did;
-          speak('选好了，' + S.duty(chosen.dutyId).name + '，再选星期几');
+          speak('选好啦，再选星期几');
           stepWhen();
         };
       });
@@ -218,7 +271,7 @@
           var c = S.child(chosen.childId);
           var idx = $$('.kcell', layer).indexOf(cell);
           S.setDuty(chosen.childId, chosen.dutyId, cell.dataset.date);
-          speak(c.name + '，' + DAYS[idx][1] + '值日，排好啦');
+          speak(c.name + '，' + DAYS[idx][1] + '值日排好啦｜你是整理小能手，我们等你哦。');
           closeKidLayer();
         };
       });
@@ -231,9 +284,157 @@
   /** 互动模式点底部图标时：签到/值日走儿童面板，其余语音报功能名 */
   function handleKidTab(b) {
     var r = b.dataset.r;
-    if (r === 'attend') { kidAttend(); speak('签到'); return true; }
-    if (r === 'duty') { kidDuty(); speak('选值日'); return true; }
+    if (r === 'attend') { kidAttend(); speak('我们来签到啦'); return true; }
+    if (r === 'duty') { kidDuty(); speak('来选值日吧'); return true; }
     return false;
+  }
+
+
+  /* ---------- 大屏长按解锁编辑（600ms）----------
+     短按 (<600ms) 完全交给 App.pages.kidwall 的庆祝播报，零写入；
+     长按走一圈红色环形进度，走完才解锁编辑卡；互动模式另需老师二次确认。 */
+  var LONG_PRESS_MS = 600;
+  var lpTimer = null, lpCard = null, lpCid = null, lpX = 0, lpY = 0, lpFired = false, lpFiredAt = 0,
+      lpSuppressCard = null, lpBound = false;
+
+  function lpClear() {
+    if (lpTimer) { clearTimeout(lpTimer); lpTimer = null; }
+    if (lpCard) lpCard.classList.remove('is-holding');
+    lpCard = null; lpCid = null;
+  }
+  function lpTarget(e) {
+    if (!document.body.classList.contains('role-classroom')) return null;
+    if (window.App && window.App.route !== 'kidwall') return null;
+    if (kidLayer && kidLayer.classList.contains('open')) return null;
+    if (e.target && e.target.closest && e.target.closest('.mask')) return null;
+    return e.target && e.target.closest ? e.target.closest('.kw-card') : null;
+  }
+  function lpStart(e) {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    lpFired = false;
+    var card = lpTarget(e);
+    if (!card) return;
+    lpClear();
+    lpCard = card; lpCid = card.dataset.cid;
+    lpX = e.clientX || 0; lpY = e.clientY || 0;
+    card.classList.add('is-holding');
+    lpTimer = setTimeout(function () {
+      lpTimer = null;
+      lpFired = true; lpFiredAt = Date.now(); lpSuppressCard = card;
+      card.classList.remove('is-holding');
+      openKidEdit(lpCid);
+    }, LONG_PRESS_MS);
+  }
+  function bindLongPress() {
+    if (lpBound) return;
+    lpBound = true;
+    document.addEventListener('pointerdown', function (e) { lpStart(e); }, true);
+    document.addEventListener('pointermove', function (e) {
+      if (lpTimer && (Math.abs((e.clientX || 0) - lpX) > 10 || Math.abs((e.clientY || 0) - lpY) > 10)) lpClear();
+    }, true);
+    document.addEventListener('pointerup', function () { lpClear(); }, true);
+    document.addEventListener('pointercancel', function () { lpClear(); }, true);
+    document.addEventListener('keydown', function (e) {
+      if (e.key !== 'Enter' && e.key !== ' ' || e.repeat) return;
+      var card = lpTarget(e);
+      if (!card) return;
+      // 键盘不原生发 click：先挡住页面的即时庆祝，松手时再按短按/长按分流
+      e.stopPropagation();
+      lpStart({ target: e.target, clientX: 0, clientY: 0 });
+    }, true);
+    document.addEventListener('keyup', function (e) {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      var card = lpTarget(e), short = !!lpTimer;
+      lpClear();
+      if (short && card) card.click();   // 短按：走既有 kwCelebrate，行为不变
+    }, true);
+    // 长按结束的那次 click 不能顺带触发庆祝（零副作用承诺）；只拦同一张卡、1.2 秒内
+    document.addEventListener('click', function (e) {
+      if (!lpFired) return;
+      var card = e.target && e.target.closest ? e.target.closest('.kw-card') : null;
+      var stale = Date.now() - lpFiredAt > 1200;
+      if (stale || card !== lpSuppressCard) { lpFired = false; return; }
+      lpFired = false; lpSuppressCard = null;
+      e.preventDefault(); e.stopPropagation();
+    }, true);
+  }
+
+  function openKidEdit(cid) {
+    var S = window.Store, A = window.App;
+    var c = S && S.child(cid);
+    if (!c) return;
+    function refreshWall() {
+      closeKidLayer();
+      if (A) A.go('kidwall');
+      speak('新照片真好看！');
+    }
+    function inlineFail(msg, retry) {
+      var layer = ensureKidLayer();
+      var tip = $('.ke-msg', layer);
+      if (!tip) {
+        tip = document.createElement('div');
+        tip.className = 'ke-msg';
+        var body = $('.ke-body', layer) || layer;
+        body.appendChild(tip);
+      }
+      tip.textContent = msg + ' ';
+      var btn = document.createElement('button');
+      btn.type = 'button'; btn.className = 'ke-retry'; btn.textContent = '重试';
+      btn.onclick = retry;
+      tip.appendChild(btn);
+    }
+    function showEdit() {
+      var layer = ensureKidLayer();
+      layer.innerHTML = kidHead('给 ' + c.name + ' 换一换', '大按钮，点一下就行') +
+        '<div class="ke-body">' +
+        '<span class="kav ke-av" id="keAv" aria-hidden="true"></span>' +
+        '<button type="button" class="ke-btn ke-main" id="kePhoto">' +
+        '<svg class="ic"><use href="#ic-camera"/></svg>拍照 / 上传头像</button>' +
+        '<button type="button" class="ke-btn" id="keColor">' +
+        '<svg class="ic"><use href="#ic-edit"/></svg>换颜色牌</button>' +
+        '<button type="button" class="ke-btn" id="keLock">' +
+        '<svg class="ic"><use href="#ic-lock"/></svg>姓名请老师改</button>' +
+        '</div>';
+      layer.classList.add('open');
+      var avHost = $('#keAv', layer);
+      if (avHost) {
+        if (c.color) avHost.style.background = c.color;
+        var src = S.img(c.photo);
+        if (src) { var im = document.createElement('img'); im.src = src; im.alt = ''; avHost.appendChild(im); }
+        else avHost.textContent = (c.name || '').slice(-1);
+      }
+      bindBack(function () { closeKidLayer(); });
+      $('#kePhoto', layer).onclick = function () {
+        if (!A || typeof A.openAvatarEditor !== 'function') { inlineFail('照片改不了，原头像还在', showEdit); return; }
+        try { A.openAvatarEditor(cid, refreshWall); }
+        catch (e) { inlineFail('照片改不了，原头像还在', showEdit); }
+      };
+      $('#keColor', layer).onclick = function () {
+        var colors = S.COLORS || [];
+        if (!colors.length) return;
+        var idx = colors.indexOf(c.color);
+        c.color = colors[(idx + 1 + colors.length) % colors.length];
+        var r = S.save();
+        if (r && r.ok === false) { inlineFail('颜色没存上，原来的还在', showEdit); return; }
+        refreshWall(); speak('换颜色啦，真好看！');
+      };
+      $('#keLock', layer).onclick = function () {
+        inlineFail('姓名由老师在孩子名册里修改', showEdit);
+        speak('名字请老师来改哦');
+      };
+    }
+    if (mode === 'kids') {
+      var layer = ensureKidLayer();
+      layer.innerHTML = kidHead('请老师确认', '孩子长按了 ' + c.name + ' 的头像') +
+        '<div class="ke-body">' +
+        '<button type="button" class="ke-btn ke-main" id="keYes">老师已到位</button>' +
+        '<button type="button" class="ke-btn" id="keNo">取消</button>' +
+        '</div>';
+      layer.classList.add('open');
+      bindBack(function () { closeKidLayer(); });
+      $('#keYes', layer).onclick = function () { speak('老师来啦！'); showEdit(); };
+      $('#keNo', layer).onclick = function () { closeKidLayer(); };
+    } else showEdit();
   }
 
   function closePanel() {
@@ -284,6 +485,7 @@
 
     /* 旧的「点花只读播报」拦截已随红花树删除：大屏上不再有给花入口，
        幼儿视图点脸的庆祝播报由 App.pages.kidwall 统一处理。 */
+    bindLongPress();
   }
 
   window.ClassroomMode = {

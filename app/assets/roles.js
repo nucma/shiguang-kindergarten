@@ -8,15 +8,17 @@
    ========================================================= */
 (function () {
   var S = Store, U = UI, A = App, esc = UI.esc, $ = UI.$, $$ = UI.$$;
-  var av = A.avatar;
+  var av = A.avatar, fullBound = false;
 
-  /* hash 路由优先（#/classroom、#/parent）：静态预览服务会把 ?mode= 当成路径导致 404，
-     hash 不会发给服务端。旧的 ?mode= 写法仍兼容。 */
+  /* hash 路由优先（#/classroom、#/parent、#/teacher）：静态预览服务会把 ?mode= 当成路径导致 404，
+     hash 不会发给服务端。旧的 ?mode= 写法仍兼容。
+     无参启动 = 班级大屏（主操作界面）；教师后台必须显式 #/teacher 或 mode=teacher 才进。 */
   function detectRole() {
     var h = location.hash || '', q = location.search || '';
     if (/#\/?(classroom|教室)/.test(h) || /mode=classroom/.test(q)) return 'classroom';
     if (/#\/?(parent|家长)/.test(h) || /mode=parent/.test(q)) return 'parent';
-    return 'teacher';
+    if (/#\/?(teacher|教师)/.test(h) || /mode=teacher/.test(q)) return 'teacher';
+    return 'classroom';
   }
 
   function boot() {
@@ -335,10 +337,9 @@
   function buildTabs(label) {
     if ($('.ctabs')) return;
     var dev = S.deviceBound();   // 设备授权记录仍保留给设置页，但教室端不再拿它当门禁
-    var tabs = [['kidwall', '大家', 'users'], ['attend', '签到', 'calendar'],
+    var tabs = [['kidwall', '总览', 'users'], ['attend', '签到', 'calendar'],
     ['duty', '值日', 'broom'], ['careBoard', '保育看板', 'shield'],
-    ['pick', '抽人', 'wheel'], ['tools', '工具', 'timer'],
-    ['cd', '倒计时', 'timer']];
+    ['pick', '抽人', 'wheel'], ['cd', '倒计时', 'timer']];
     var bar = document.createElement('div');
     bar.className = 'ctabs';
     bar.innerHTML = tabs.map(function (t) {
@@ -353,12 +354,15 @@
       '<svg class="ic"><use href="#ic-users"/></svg>切换班级</button>' +
       '<button type="button" class="cdev-act" id="aboutOpen" aria-label="关于拾光">' +
       '<svg class="ic"><use href="#ic-info"/></svg>关于</button>' +
+      '<button type="button" class="cdev-act cdev-full" id="fullToggle" aria-label="切换全屏">' +
+      '<svg class="ic"><use href="#ic-screen"/></svg><span id="fullLabel">全屏</span></button>' +
       (dev && dev.id ? ' <a href="#" id="unbind">解除设备</a>' : '');
     document.body.appendChild(tag);
     $$('.ctabs button', bar).forEach(function (b) {
       b.onclick = function () {
         if (b.dataset.r === 'cd') { countdownBoard(); return; }
-        A.go(b.dataset.r);
+        // 抽签在教室大屏走幼儿向版本；教师端仍是原「随机选人」
+        A.go(A.role === 'classroom' && b.dataset.r === 'pick' && A.pages.kidPick ? 'kidPick' : b.dataset.r);
         $$('.ctabs button').forEach(function (x) { x.classList.remove('on'); });
         b.classList.add('on');
         setTimeout(markReadonly, 20);
@@ -375,6 +379,38 @@
     };
     var ab = $('#aboutOpen', tag);
     if (ab) ab.onclick = openAbout;
+
+    /* 大屏全屏切换：只挂在教室端顶栏；失败给友好提示，不阻断教学操作。
+       desktop-shell.js 的 fullscreenchange 隐藏自绘标题栏与本按钮互不干扰。 */
+    var fsb = $('#fullToggle', tag);
+    function syncFullLabel() {
+      var b = $('#fullToggle'), l = $('#fullLabel');
+      if (!b || !l) return;
+      var on = !!document.fullscreenElement;
+      b.classList.toggle('is-on', on);
+      b.setAttribute('aria-label', on ? '退出全屏' : '全屏');
+      b.title = on ? '退出全屏' : '全屏';
+      l.textContent = on ? '退出全屏' : '全屏';
+    }
+    if (fsb) {
+      fsb.onclick = function () {
+        try {
+          var p = document.fullscreenElement
+            ? (document.exitFullscreen && document.exitFullscreen())
+            : (document.documentElement.requestFullscreen && document.documentElement.requestFullscreen());
+          if (p && typeof p.catch === 'function') {
+            p.catch(function () { U.toast('浏览器不允许全屏，可试试 F11', 'bad'); });
+          } else if (!p) {
+            U.toast('浏览器不支持全屏，可试试 F11', 'bad');
+          }
+        } catch (e) { U.toast('浏览器不允许全屏，可试试 F11', 'bad'); }
+      };
+      if (!fullBound) {
+        fullBound = true;                 // 复用一个监听，避免反复切端累积
+        document.addEventListener('fullscreenchange', syncFullLabel);
+      }
+      syncFullLabel();
+    }
 
     var u = $('#unbind', tag);
     if (u) u.onclick = function (e) {
@@ -400,15 +436,18 @@
   function countdownBoard() {
     var PRESETS = [[1, '洗手'], [2, '排队'], [3, '收玩具'], [5, '整理书包'], [10, '户外活动'], [15, '午睡安抚'], [30, '自由活动']];
     U.modal({
-      title: '全屏倒计时', icon: 'timer', body:
-        '<div class="small muted" style="line-height:1.8">选一个场景，或直接输入分钟数。' +
+      title: '全屏倒计时', icon: 'timer', className: 'cdlg', body:
+        '<div class="small muted cdlg-tip">选一个场景，或直接输入分钟数。' +
         '开始后占据整块白板，最后 10 秒闪动并响铃。</div>' +
-        '<div class="row mt16" style="flex-wrap:wrap;gap:8px">' +
-        PRESETS.map(function (t) {
-          return '<button class="btn" data-cd="' + t[0] + '" data-lb="' + t[1] + '">' + t[1] + ' ' + t[0] + ' 分钟</button>';
+        '<div class="cdlg-scenes">' +
+        PRESETS.map(function (t, i) {
+          return '<button class="cdlg-card cdlg-s' + (i + 1) + '" data-cd="' + t[0] + '" data-lb="' + t[1] + '">' +
+            '<span class="cdlg-card-nm">' + t[1] + '</span>' +
+            '<span class="cdlg-card-min">' + t[0] + ' 分钟</span></button>';
         }).join('') + '</div>' +
         '<div class="field mt16"><label>或自定义分钟</label>' +
-        '<input class="inp" id="cdMin" type="number" min="1" max="120" placeholder="例：7"></div>',
+        '<input class="inp" id="cdMin" type="number" min="1" max="120" placeholder="例：7"></div>' +
+        '<button type="button" class="btn primary mt12 cdlg-start" id="cdStart">开始自定义倒计时</button>',
       onMount: function (box) {
         $$('[data-cd]', box).forEach(function (b) {
           b.onclick = function () {
@@ -416,13 +455,12 @@
             A.fullCountdown(+b.dataset.cd * 60, b.dataset.lb);
           };
         });
-        var btn = $('<button class="btn primary mt12" style="width:100%">开始自定义倒计时</button>');
-        btn.onclick = function () {
+        var btn = $('#cdStart', box);
+        if (btn) btn.onclick = function () {
           var m = +($('#cdMin', box) || {}).value;
           if (!m || m <= 0) { U.toast('填一个分钟数'); return; }
           U.close(); A.fullCountdown(m * 60, '时间到');
         };
-        box.appendChild(btn);
       }
     });
   }

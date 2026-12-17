@@ -158,7 +158,10 @@
     ['沈可言', 'b'], ['唐豆豆', 'g'], ['邵亦然', 'b'], ['冯知夏', 'g'], ['崔小满', 'b'], ['邓一方', 'b'],
     ['陆呦呦', 'g'], ['宋晓禾', 'b'], ['姜采薇', 'g'], ['谢云舟', 'b']
   ];
-  var COLORS = ['#E59597', '#D9A441', '#8FB08F', '#8AA6BE', '#B08BB5', '#C98A3E', '#7C9A86', '#B4796E'];
+  /* 全端统一头像色板 A（明快糖果）。老在册孩子的 color 是具体 hex，须经 migrateAvatarPalette 一次性迁移。 */
+  var COLORS = ['#F08A7C', '#6FAEE8', '#F2CB51', '#5CC4C0', '#F5A623', '#9AA7DC', '#86C86F', '#C9956E'];
+  var COLORS_OLD = ['#E59597', '#D9A441', '#8FB08F', '#8AA6BE', '#B08BB5', '#C98A3E', '#7C9A86', '#B4796E'];
+  var PALETTE_FLAG = 'sg_avatarPalette_v2';
   var REASONS = [
     ['帮小朋友系鞋带', ['help']], ['午睡后自己叠被子', ['self']], ['把玩具分给大家', ['share']],
     ['讲故事声音很响亮', ['brave']], ['一整个上午都很专心', ['focus']], ['主动把椅子摆好', ['tidy']],
@@ -326,10 +329,25 @@
       DB = raw ? JSON.parse(raw) : seed();
     } catch (e) { DB = seed(); }
     normalize();
+    migrateAvatarPalette();
     loadMedia();
     migrateMedia();
     if (window.Care && Care.init) Care.init();
     return DB;
+  }
+
+  /** 一次性头像色板迁移：旧色按索引换成新色，自定义色保留；标记写入 DB.ui 防重复。 */
+  function migrateAvatarPalette() {
+    if (!DB.ui) DB.ui = {};
+    if (DB.ui[PALETTE_FLAG]) return 0;
+    var n = 0;
+    DB.children.forEach(function (c) {
+      var i = COLORS_OLD.indexOf(String(c.color || '').toUpperCase());
+      if (i >= 0) { c.color = COLORS[i]; n++; }
+    });
+    DB.ui[PALETTE_FLAG] = true;
+    if (n) save();
+    return n;
   }
 
   /* ---------------- 图片库（独立 key，绝不拖垮记账数据） ----------------
@@ -370,12 +388,16 @@
   function dropImage(key) { if (key && MEDIA[key]) { delete MEDIA[key]; saveMedia(); } }
   /** 淘汰顺序：签到照片 → 头像 → 背景图，每轮删 30% */
   function saveMedia() {
+    // 在册头像不参与配额淘汰：头像只由用户主动更换，不能被签到照挤掉
+    var activePortrait = new Set((DB.children || []).map(function (c) { return c && c.photo; }).filter(Boolean));
     var order = ['a', 'c', 'b'];
     for (var round = 0; round < 4; round++) {
       try { LS.set(MKEY, JSON.stringify(MEDIA)); return { ok: true, dropped: round > 0 }; }
       catch (e) {
         if (!isQuota(e)) return { ok: false, msg: e.name || '媒体存储不可用' };
-        var pool = Object.keys(MEDIA).filter(function (k) { return order.indexOf(k[0]) >= 0; })
+        var pool = Object.keys(MEDIA).filter(function (k) {
+          return order.indexOf(k[0]) >= 0 && !activePortrait.has(k);
+        })
           .sort(function (x, y) { return order.indexOf(x[0]) - order.indexOf(y[0]) || (x < y ? -1 : 1); });
         var cut = Math.max(1, Math.ceil(pool.length * 0.3));
         pool.slice(0, cut).forEach(function (k) { delete MEDIA[k]; });

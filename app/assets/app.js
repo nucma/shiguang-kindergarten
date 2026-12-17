@@ -4,7 +4,7 @@
 (function () {
   var S = Store, U = UI, esc = UI.esc, $ = UI.$, $$ = UI.$$;
   /* 全端唯一版本号：侧栏、关于页、更新检测都读这一处，别再散落写死 */
-  var APP_VERSION = 'v1.1';
+  var APP_VERSION = 'v1.2';
   window.APP_VERSION = APP_VERSION;
   var App = {
     VERSION: APP_VERSION,
@@ -16,24 +16,24 @@
     pages: {},
     lastTap: {},
     nav: [
-      { sec: '班级日常' },
+      { sec: '日常保教' },
       { r: 'overview', n: '全班状态', i: 'users' },
-      { r: 'score', n: '积分明细', i: 'flower' },
       { r: 'attend', n: '每日签到', i: 'calendar' },
       { r: 'water', n: '喝水打卡', i: 'water' },
       { r: 'duty', n: '班级值日', i: 'broom' },
       { r: 'observe', n: '观察速记', i: 'pencil' },
-      { r: 'pick', n: '随机选人', i: 'wheel' },
-      { r: 'group', n: '随机分组', i: 'group' },
-      { r: 'tools', n: '班级工具箱', i: 'timer' },
-      { sec: '保育与红花' },
       { r: 'health', n: '晨检与体温', i: 'heart' },
       { r: 'medicine', n: '服药委托', i: 'shield' },
       { r: 'absence', n: '缺勤追踪', i: 'calendar' },
       { r: 'daily', n: '在园动态', i: 'sun' },
+      { sec: '进阶工具' },
+      { r: 'score', n: '积分明细', i: 'flower' },
+      { r: 'pick', n: '随机选人', i: 'wheel' },
+      { r: 'group', n: '随机分组', i: 'group' },
+      { r: 'tools', n: '班级工具箱', i: 'timer' },
       { r: 'gift', n: '兑换台', i: 'gift' },
+      { sec: '数据与设置' },
       { r: 'data', n: '班级数据', i: 'chart' },
-      { sec: '管理' },
       { r: 'kids', n: '孩子名册', i: 'users' },
       { r: 'about', n: '关于拾光', i: 'info' },
       { r: 'setting', n: '设置', i: 'cog' }
@@ -44,6 +44,7 @@
   /* ---- 应用元信息 + 轻量运行日志（本地 localStorage） ---- */
   App.VERSION = APP_VERSION;
   App.BUILD_DATE = '2026-12-17';
+  /* v1.2：班级大屏升核心（启动默认大屏/四类状态/长按编辑/拍照裁剪/大屏抽签/儿童化配色），教师端退居后台 */
   App.AUTHOR = '拾光工作室';
   var LOG_KEY = 'sg_runlog', LOG_MAX = 200;
   App.logs = function () {
@@ -133,7 +134,6 @@
   function go(r) {
     if (r === 'tree') r = 'score';          // 历史 hash / 残留调用兜底：不再有空页
     App.route = r; App.sel = {};
-    if (r === 'overview') App.state.view = 'teacher';
     document.body.classList.remove('page-tree');
     renderNav();
     var v = $('#view'); v.innerHTML = '';
@@ -369,6 +369,7 @@
   function wbAggregate(date) {
     var kids = S.activeChildren();                    // 名册原序，绝不 sort
     var attMap = {}, dutyMap = {}, zeroMap = {}, healthMap = {}, healthToday = {}, medMap = {}, dailyMap = {}, obsMap = {};
+    var wmap = (S.db.ui && S.db.ui.water && S.db.ui.water[date]) || {};
     S.attOf(date).forEach(function (a) { attMap[a.childId] = a; });
     S.dutyLogOf(date).forEach(function (d) { if (!dutyMap[d.childId] || d.status === 'done') dutyMap[d.childId] = d; });
     S.zeroAlert(3).forEach(function (z) { zeroMap[z.child.id] = z; });
@@ -380,6 +381,7 @@
 
     var cards = kids.map(function (c) {
       var id = c.id, a = attMap[id], duty = dutyMap[id], daily = dailyMap[id] || [];
+      var cups = wmap[id] || 0;
       var moodRec = null;
       for (var i = daily.length - 1; i >= 0; i--) if (daily[i].category === 'mood') { moodRec = daily[i]; break; }
       var ml = wbMoodLevel(moodRec), got = S.todayCount(id), zero = zeroMap[id];
@@ -395,6 +397,8 @@
         flower: got > 0 ? { tone: 'gold', icon: 'ic-flower', text: '今天有红花', label: '有花' }
           : zero ? { tone: 'warn', icon: 'ic-flower', text: '3 天没收到红花', label: '3天未夸' }
           : { tone: 'empty', icon: 'ic-flower', hollow: 1, text: '今天还没有红花', label: '无花' },
+        water: cups > 0 ? { tone: 'ink', cups: cups, icon: 'ic-water', text: '喝水' + cups + '杯', label: cups + '杯' }
+          : { tone: 'empty', cups: 0, icon: 'ic-water', text: '还没喝水', label: '未喝' },
         duty: !duty ? { tone: 'dot', dot: 1, text: '今天没有值日安排', label: '无值日' }
           : duty.status === 'done' ? { tone: 'success', icon: 'ic-broom', text: '值日已完成', label: '已完成' }
           : { tone: 'warn', icon: 'ic-broom', text: '值日未完成', label: '未完成' },
@@ -662,14 +666,13 @@
       ]) + '</div></div>';
     root.innerHTML = '<div class="wb-head"><h1>全班状态</h1>' +
       '<span class="wb-date">' + U.cnDate(agg.date) + ' ' + U.weekday(agg.date) + ' · ' + esc(S.db.meta.className) + ' · ' + agg.cards.length + ' 人</span>' +
-      '<span class="wb-spacer"></span>' + legendHTML + (App.role === 'classroom' ? '' : viewSwitchHTML()) + '</div>' +
+      '<span class="wb-spacer"></span>' + legendHTML + '</div>' +
       '<div class="wb-focus-wrap">' +
       '<div class="wb-ticket"><div class="focus-bar" role="group" aria-label="今日关注">' + focus + '</div></div>' +
       '<div id="wb-panel-host"></div></div>' +
       '<div class="kid-grid" id="kidGrid">' + cards + '</div>';
 
     $$('.focus-cell', root).forEach(function (b) { b.onclick = function () { wbOpenPanel(b); }; });
-    if (App.role !== 'classroom') bindViewSwitch(root);
     var grid = $('#kidGrid');
     grid.onclick = function (e) {
       var card = e.target.closest ? e.target.closest('.kid-card') : null; if (!card) return;
@@ -689,9 +692,6 @@
         if (e.key !== 'Escape') return;
         if ($('#modalRoot') && $('#modalRoot').children.length) return;
         if ($('#wb-panel-host') && $('#wb-panel-host').children.length) { e.preventDefault(); wbClosePanel(true); return; }
-        if (App.route === 'kidwall' && App.role !== 'classroom') {
-          e.preventDefault(); App.state.view = 'teacher'; App.go('overview'); return;
-        }
         if (App.route !== 'overview' && $('#view') && $('.wb-crumb', $('#view'))) { e.preventDefault(); wbReturn(); }
       });
     }
@@ -740,11 +740,13 @@
       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" ' +
       'stroke-linecap="round" stroke-linejoin="round">' + face + '</svg></span>';
   }
-  function kwFlowerHTML(cid) {
-    var got = S.todayCount(cid) > 0;
-    return '<span class="kw-badge b-flower' + (got ? '' : ' is-hollow') + '" aria-hidden="true">' +
+  function kwFlowerHTML(cid, slot) {
+    var got = slot ? slot.tone === 'gold' : S.todayCount(cid) > 0;
+    var zero = slot && slot.tone === 'warn';
+    return '<span class="kw-badge b-flower' + (got ? '' : ' is-hollow') + (zero ? ' is-zero' : '') + '" aria-hidden="true">' +
       kwIconHTML('ic-flower', !got) +
       (got ? '<svg class="kw-spark" viewBox="0 0 24 24" aria-hidden="true">' + SPARK_PATH + '</svg>' : '') +
+      (zero ? '<span class="kw-zero">3</span>' : '') +
       '</span>';
   }
   function kwDutyHTML(slot) {
@@ -755,6 +757,24 @@
       (done ? '<svg class="kw-tick" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13l4 4L19 7" ' +
         'fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>' : '') +
       '</span>';
+  }
+  /** 喝水：数字只在牌脚小字，幼儿看图标；没喝不渲染，避免 22 张牌全亮。 */
+  function kwWaterHTML(slot) {
+    if (!slot || !(slot.cups > 0) || slot.tone === 'empty') return '';
+    return '<span class="kw-badge b-water" aria-hidden="true">' + kwIconHTML('ic-water', false) +
+      '<span class="kw-cup-num">' + (slot.cups > 9 ? '9+' : slot.cups) + '</span></span>';
+  }
+  /** 晨检：异常红底盾牌；正常小绿点；未检不渲染。体温数字只在教师端，不上幼儿墙。 */
+  function kwHealthHTML(slot) {
+    if (!slot || slot.tone === 'empty' || slot.tone === 'danger' && !slot.icon) return '';
+    if (slot.tone === 'danger') {
+      return '<span class="kw-badge b-health is-alert" aria-hidden="true">' + kwIconHTML('ic-shield', false) + '</span>';
+    }
+    if (slot.tone === 'dot') {
+      return '<span class="kw-badge b-health is-ok" aria-hidden="true">' + kwIconHTML('ic-shield', true) +
+        '<span class="kw-dot-ok"></span></span>';
+    }
+    return '';
   }
   function kwAttHTML(slot) {
     if (slot.tone === 'danger') return '<span class="kw-badge b-att is-leave" aria-hidden="true">' + kwIconHTML('ic-close', false) + '</span>';
@@ -769,39 +789,35 @@
     var flower = S.todayCount(c.id) > 0 ? '今天有花' : '今天还没有花';
     var duty = s.duty.dot ? '没有值日' : s.duty.tone === 'success' ? '值日做完了' : '值日还没做完';
     var att = s.att.tone === 'danger' ? '今天没来' : s.att.tone === 'warn' ? '今天迟到了' : '到园了';
-    return c.name + '，' + mood + '，' + flower + '，' + duty + '，' + att;
+    var water = s.water && s.water.cups ? '喝了' + s.water.cups + '杯水' : '还没喝水';
+    var health = s.health.tone === 'danger' ? '晨检异常' : s.health.tone === 'dot' ? '晨检正常' : '还没晨检';
+    return c.name + '，' + mood + '，' + flower + '，' + duty + '，' + att + '，' + water + '，' + health;
   }
+  /** 幼儿播报：只挑 1-2 件好事；不出现数字/「没」/「异常·发烧」，负面温柔带过。段间用 ｜ 分隔。 */
   function kwSpeech(row) {
     var c = row.child, s = row.slots;
-    var mood = s.mood.hollow ? '还没记心情' : s.mood.tone === 'danger' ? '想哭'
-      : s.mood.tone === 'warn' ? '有点难过' : '很开心';
-    var flower = S.todayCount(c.id) > 0 ? '今天有花' : '今天还没有花';
-    var duty = s.duty.dot ? '今天没有值日' : s.duty.tone === 'success' ? '值日做完了' : '值日还没做完';
-    var att = s.att.tone === 'danger' ? '今天没来' : s.att.tone === 'warn' ? '今天迟到啦' : '到园啦';
-    return c.name + '，' + mood + '，' + flower + '，' + duty + '，' + att;
-  }
-  function viewSwitchHTML() {
-    var kid = App.state.view === 'kid';
-    return '<div class="kw-switch" role="group" aria-label="切换视图">' +
-      '<button type="button" data-view="teacher" aria-pressed="' + (kid ? 'false' : 'true') + '">老师看</button>' +
-      '<button type="button" data-view="kid" aria-pressed="' + (kid ? 'true' : 'false') + '">小朋友看</button></div>';
-  }
-  function bindViewSwitch(root) {
-    $$('.kw-switch button', root).forEach(function (b) {
-      b.onclick = function () {
-        App.state.view = b.dataset.view;
-        App.go(b.dataset.view === 'kid' ? 'kidwall' : 'overview');
-      };
-    });
+    var good = [], soft = [];
+    if (S.todayCount(c.id) > 0) good.push('小红花已经等你啦');
+    if (!s.duty.dot && s.duty.tone === 'success') good.push('小任务做好啦，真能干');
+    if (s.water && s.water.cups > 0) good.push('小水杯喝得棒棒的');
+    if (!s.mood.hollow && s.mood.tone !== 'warn' && s.mood.tone !== 'danger') good.push('今天的笑脸亮亮的');
+    if (s.att.tone === 'danger') soft.push('今天在家休息，我们等你回来');
+    if (s.att.tone === 'warn') soft.push('你来啦，刚好一起玩');
+    if (s.mood.tone === 'danger') soft.push('有点难过，老师陪着你');
+    if (!(S.todayCount(c.id) > 0)) soft.push('今天的小红花在等你哦');
+    if (!s.duty.dot && s.duty.tone !== 'success') soft.push('小任务还在等你，做完就更棒啦');
+    if (s.health && s.health.tone === 'danger') soft.push('今天要多喝温水，好好休息哦');
+    var parts = good.length ? good.slice(0, 2) : (soft.length ? soft.slice(0, 1) : ['你来啦，我们等得好开心']);
+    return c.name + '，' + parts.join('｜');
   }
   /** 点卡片只庆祝 + 播报：不下钻、不写入；无语音引擎时用 aria-live 文本兜底，不静默。 */
   function kwCelebrate(card, row) {
     var badge = $('.kw-mood', card);
     if (badge) { badge.classList.remove('pop'); void badge.offsetWidth; badge.classList.add('pop'); }
     var text = kwSpeech(row);
-    App._lastSpeech = text;
+    App._lastSpeech = text.replace(/｜/g, '，');
     var live = $('.kw-live', $('#view'));
-    if (live) live.textContent = text;
+    if (live) live.textContent = text.replace(/｜/g, '，');
     if (window.ClassroomMode && typeof ClassroomMode.speak === 'function' && 'speechSynthesis' in window) {
       try { ClassroomMode.speak(text); } catch (e) { /* aria-live 已兜底，不影响孩子点按 */ }
     }
@@ -809,17 +825,19 @@
 
   App.pages.kidwall = function (root) {
     var agg = wbAggregate(S.today());
-    var teacher = App.role !== 'classroom';
     var top = '<div class="kw-top">' +
       '<span class="kw-mark" aria-hidden="true"><svg class="ic"><use href="#ic-flowerBig"/></svg></span>' +
-      (teacher ? viewSwitchHTML() : '') + '</div>';
+      '</div>';
     var cards = agg.cards.map(function (row, i) {
       var c = row.child, leave = row.slots.att.tone === 'danger';
       return '<div class="kw-card' + (leave ? ' is-leave' : '') + '" role="button" tabindex="0" data-cid="' + c.id +
         '" data-idx="' + i + '" aria-label="' + esc(kwAria(row)) + '">' +
-        '<span class="kw-face-wrap">' + kwAvatar(c, i) + kwMoodHTML(row) + '</span>' +
+        '<span class="kw-corner kw-c-tl">' + kwAttHTML(row.slots.att) + '</span>' +
+        '<span class="kw-corner kw-c-tr">' + kwHealthHTML(row.slots.health) + kwMoodHTML(row) + '</span>' +
+        '<span class="kw-corner kw-c-bl">' + kwDutyHTML(row.slots.duty) + kwWaterHTML(row.slots.water) + '</span>' +
+        '<span class="kw-corner kw-c-br">' + kwFlowerHTML(c.id, row.slots.flower) + '</span>' +
+        '<span class="kw-face-wrap">' + kwAvatar(c, i) + '</span>' +
         '<span class="kw-name">' + esc(c.name) + '</span>' +
-        '<span class="kw-badges">' + kwFlowerHTML(c.id) + kwDutyHTML(row.slots.duty) + kwAttHTML(row.slots.att) + '</span>' +
         '</div>';
     }).join('');
     root.innerHTML = '<div class="kw-shell">' + top +
@@ -829,7 +847,6 @@
     root.querySelectorAll('.kw-face[data-bg]').forEach(function (el) {
       el.style.background = el.getAttribute('data-bg');
     });
-    if (teacher) bindViewSwitch(root);
     var grid = $('#kwGrid');
     function kidAt(el) {
       var card = el && el.closest ? el.closest('.kw-card') : null;
@@ -845,6 +862,130 @@
       var row = kidAt(e.target); if (!row) return;
       e.preventDefault(); kwCelebrate(e.target.closest('.kw-card'), row);
     };
+  };
+
+
+  /* =========================================================
+     大屏抽签（幼儿向）：全屏大脸 + 一个「开始抽签」大按钮。
+     抽人不给花、不写账本；used/pool/pmode 沿用教师版同一份内存状态。
+     ========================================================= */
+  App.pages.kidPick = function (root) {
+    var kids = S.activeChildren(App.grade).filter(function (c) {
+      var a = S.attOne(c.id, S.today()); return !a || a.status !== 'leave';
+    });
+    var ids = kids.map(function (c) { return c.id; });
+    var pool = (App.state.pool || ids).filter(function (id) { return ids.indexOf(id) >= 0; });
+    if (!pool.length) pool = ids.slice();
+    App.state.pool = pool;
+    var used = (App.state.used || []).filter(function (id) { return pool.indexOf(id) >= 0; });
+    App.state.used = used;
+    function avail() { return pool.filter(function (id) { return used.indexOf(id) < 0; }); }
+    function idxOf(id) { return ids.indexOf(id); }
+
+    function say(text) {
+      App._lastSpeech = text.replace(/｜/g, '，');
+      var live = $('.kp-live', root);
+      if (live) live.textContent = text.replace(/｜/g, '，');
+      if (window.ClassroomMode && typeof window.ClassroomMode.speak === 'function' && 'speechSynthesis' in window) {
+        try { window.ClassroomMode.speak(text); } catch (e) { /* aria-live 兜底 */ }
+      }
+    }
+    function paintBg() {
+      root.querySelectorAll('.kw-face[data-bg]').forEach(function (el) {
+        el.style.background = el.getAttribute('data-bg');
+      });
+    }
+    var cards = kids.map(function (c, i) {
+      return '<div class="kp-cell' + (used.indexOf(c.id) >= 0 ? ' is-used' : '') + '" data-pid="' + c.id + '">' +
+        kwAvatar(c, i) + '<span class="kp-nm">' + esc(c.name) + '</span></div>';
+    }).join('');
+    root.innerHTML = '<div class="kp-shell">' +
+      '<div class="kp-top"><div class="kp-title">抽到谁？</div>' +
+      '<div class="kp-sub" id="kpSub">还有谁 · ' + avail().length + ' 位小朋友</div></div>' +
+      '<div class="kp-grid" id="kpGrid">' + cards + '</div>' +
+      '<div class="kp-actions"><button type="button" class="kp-go" id="kpGo"' + (avail().length ? '' : ' disabled') + '>' +
+      '<svg class="ic"><use href="#ic-wheel"/></svg>开始抽签</button></div>' +
+      '<div class="kp-winner" id="kpWinner" hidden></div>' +
+      '<div class="kp-live" aria-live="polite"></div></div>';
+    paintBg();
+    if (!kids.length) {
+      var subEl = $('#kpSub', root);
+      if (subEl) subEl.textContent = '还没有小朋友';
+      return;
+    }
+
+    var resetTimer = null;
+    var go = $('#kpGo', root);
+    go.onclick = function () {
+      var list = avail();
+      if (!list.length) return;
+      if (resetTimer) { clearTimeout(resetTimer); resetTimer = null; }
+      var target = list[Math.floor(Math.random() * list.length)];
+      var win = $('#kpWinner', root);
+      if (win) { win.hidden = true; win.innerHTML = ''; }
+      go.disabled = true;
+      var cells = $$('.kp-cell:not(.is-used)', root);
+      var order = cells.map(function (x) { return x.dataset.pid; });
+      var seq = [];
+      if (App.state.pmode === 'card') {
+        // 抽卡节奏：快速闪现几张脸再翻开
+        for (var k = 0; k < 8; k++) seq.push(list[Math.floor(Math.random() * list.length)]);
+        seq.push(target);
+      } else {
+        // 转盘节奏：先快后慢，最后定格（与教师版同一套减速曲线）
+        var rounds = 2, total = rounds * order.length + Math.max(0, order.indexOf(target));
+        for (var j = 0; j < total; j++) seq.push(order[j % order.length]);
+        seq.push(target);
+      }
+      var i = 0, last = null;
+      function step() {
+        $$('.kp-cell.is-on', root).forEach(function (x) { x.classList.remove('is-on'); });
+        var id = seq[i];
+        var cell = $('.kp-cell[data-pid="' + id + '"]', root);
+        if (cell) cell.classList.add('is-on');
+        last = cell; i++;
+        if (i < seq.length) {
+          var p = i / seq.length;
+          setTimeout(step, App.state.pmode === 'card' ? 60 + p * 110 : 28 + p * p * 95);
+        } else {
+          if (last) { last.classList.remove('is-on'); last.classList.add('is-picked'); }
+          land(target);
+        }
+      }
+      step();
+    };
+
+    function land(id) {
+      if (used.indexOf(id) < 0) used.push(id);
+      App.state.used = used; App.state.winner = id; App.state.spin = null;
+      var c = S.child(id);
+      if (!c) return;
+      var cell = $('.kp-cell[data-pid="' + id + '"]', root);
+      if (cell) { cell.classList.add('is-used'); cell.classList.remove('is-picked'); }
+      var subEl = $('#kpSub', root);
+      if (subEl) subEl.textContent = '还有谁 · ' + avail().length + ' 位小朋友';
+      var win = $('#kpWinner', root);
+      win.innerHTML = '<div class="kp-win-card">' + kwAvatar(c, idxOf(id)) +
+        '<div class="kp-win-name">' + esc(c.name) + '</div>' +
+        '<div class="kp-win-tip">抽到啦！</div></div>' +
+        '<button type="button" class="kp-again" id="kpAgain">再来一次</button>';
+      win.hidden = false;
+      paintBg();
+      $('#kpAgain', win).onclick = function () {
+        if (resetTimer) { clearTimeout(resetTimer); resetTimer = null; }
+        if (!avail().length) { App.state.used = []; say('全部抽完啦，每个人都拿到啦！'); }
+        App.go('kidPick');
+      };
+      go.disabled = false;
+      say('哇，是' + c.name + '！｜今天的小幸运就是你，来跟大家打个招呼吧。');
+      if (!avail().length) {
+        setTimeout(function () { if (App.route === 'kidPick') say('全部抽完啦，再来一次吧！'); }, 900);
+        resetTimer = setTimeout(function () {
+          resetTimer = null;
+          if (App.route === 'kidPick') { App.state.used = []; App.go('kidPick'); }
+        }, 2400);
+      }
+    }
   };
 
   /* ---------------- 积分明细：名册序 22 行，无 sort / 无名次 / 无 Top3 ---------------- */
@@ -948,6 +1089,175 @@
       render();
     };
     render();
+  };
+
+
+  /* =========================================================
+     公共头像裁剪（拍照 / 上传共用）
+     FaceDetector 的框基于 CSS 显示尺寸，drawImage 用原始像素；
+     坐标缩放漏一步，裁剪就会整体偏移 —— 见 ARCH-bigscreen.md §2。
+     ========================================================= */
+  function clampNum(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+  function drawSquareCrop(ctx, source, face, VW, VH, OUT) {
+    OUT = OUT || 240;
+    var cx, cy, fw, side;
+    if (face && VW > 0 && VH > 0) {
+      cx = face.x + (face.w != null ? face.w : face.width) / 2;
+      cy = face.y + (face.h != null ? face.h : face.height) / 2;
+      fw = Math.max(face.w != null ? face.w : face.width, face.h != null ? face.h : face.height);
+      side = Math.min(fw * 1.9, Math.min(VW, VH));
+    } else {
+      cx = VW / 2; cy = VH / 2; side = Math.min(VW, VH);
+    }
+    if (!(side > 0) || !source) return null;
+    var x0 = clampNum(cx - side / 2, 0, VW - side);
+    var y0 = clampNum(cy - side / 2, 0, VH - side);
+    ctx.drawImage(source, x0, y0, side, side, 0, 0, OUT, OUT);
+    return { x: x0, y: y0, side: side };
+  }
+  App.drawSquareCrop = drawSquareCrop;
+  /** faceBox: FaceDetector.boundingBox{x,y,width,height} 或 null；返回 240² JPEG dataURL。 */
+  App.cropSquareAvatar = function (faceBox, vw, vh, clientW, clientH, sourceCanvas) {
+    var VW = Math.round(+vw || 0), VH = Math.round(+vh || 0), OUT = 240;
+    var cv = document.createElement('canvas');
+    cv.width = OUT; cv.height = OUT;
+    var ctx = cv.getContext('2d');
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, OUT, OUT);
+    var face = null;
+    if (faceBox && VW && VH) {
+      face = {
+        x: +faceBox.x || 0, y: +faceBox.y || 0,
+        w: +(faceBox.width != null ? faceBox.width : faceBox.w) || 0,
+        h: +(faceBox.height != null ? faceBox.height : faceBox.h) || 0
+      };
+      if (clientW > 0 && clientH > 0) {
+        var sx = VW / clientW, sy = VH / clientH;
+        face.x *= sx; face.y *= sy; face.w *= sx; face.h *= sy;
+      }
+      if (!(face.w > 0) || !(face.h > 0)) face = null;
+    }
+    drawSquareCrop(ctx, sourceCanvas, face, VW, VH, OUT);
+    return cv.toDataURL('image/jpeg', 0.72);
+  };
+  /** 不支持 / 检测失败一律走无脸降级，绝不中断拍照流程。 */
+  App.detectFaceBox = function (source) {
+    if (typeof window.FaceDetector !== 'function') return Promise.resolve(null);
+    try {
+      var d = new window.FaceDetector({ fastMode: true, maxDetectedFaces: 1 });
+      return d.detect(source).then(function (faces) {
+        return faces && faces.length && faces[0].boundingBox ? faces[0].boundingBox : null;
+      }).catch(function () { return null; });
+    } catch (e) { return Promise.resolve(null); }
+  };
+
+  /** 头像编辑器：拍照 / 上传同一套人脸居中正方形裁剪；失败保留旧图。 */
+  App.openAvatarEditor = function (childId, onDone) {
+    var c = S.child(childId);
+    if (!c) { U.toast('没找到这个孩子', 'bad'); return null; }
+    var mask = null, stream = null, dataURL = '';
+    function say(text) {
+      if (window.ClassroomMode && typeof window.ClassroomMode.speak === 'function') window.ClassroomMode.speak(text);
+    }
+    function stop() {
+      if (stream) { try { stream.getTracks().forEach(function (tr) { tr.stop(); }); } catch (e) {} }
+      stream = null;
+    }
+    function showPreview(data) {
+      dataURL = data;
+      var p = $('#avPreview', mask), v = $('#avVideo', mask), tip = $('#avTip', mask);
+      if (p) { p.src = data; p.hidden = false; }
+      if (v) v.hidden = true;
+      if (tip) tip.textContent = '照片已裁成正方形 · 点「用这张头像」保存';
+      say('照片裁好了，点用这张保存');
+    }
+    function failCam(msg) {
+      var tip = $('#avTip', mask);
+      if (tip) tip.textContent = msg || '摄像头不可用，可改用上传照片';
+      var snap = $('#avSnap', mask);
+      if (snap) snap.disabled = true;
+      say('摄像头不可用，可以上传照片');
+    }
+    function cropFrom(source, VW, VH, cw, ch) {
+      App.detectFaceBox(source).then(function (face) {
+        showPreview(App.cropSquareAvatar(face, VW, VH, cw, ch, source));
+      });
+    }
+    mask = U.modal({
+      title: '给孩子换头像', icon: 'camera', wide: true,
+      body: '<div class="av-ed">' +
+        '<div class="av-ed-stage" id="avStage">' +
+        '<video class="av-ed-video" id="avVideo" autoplay playsinline muted></video>' +
+        '<div class="av-ed-frame" aria-hidden="true"></div>' +
+        '<img class="av-ed-preview" id="avPreview" alt="已裁剪的方形头像" hidden>' +
+        '<div class="av-ed-tip" id="avTip" role="status">正在启动摄像头…</div>' +
+        '</div>' +
+        '<div class="av-ed-row">' +
+        '<button type="button" class="btn primary av-ed-big" id="avSnap">' +
+        '<svg class="ic"><use href="#ic-camera"/></svg>拍照</button>' +
+        '<button type="button" class="btn av-ed-big" id="avPick">' +
+        '<svg class="ic"><use href="#ic-edit"/></svg>上传照片</button>' +
+        '</div>' +
+        '<input type="file" class="av-ed-file" id="avFile" accept="image/*" aria-label="选择头像照片" hidden>' +
+        '<p class="av-ed-privacy">照片只保存在这台设备的浏览器里，不上传、不进运行日志；自动裁成正方形并让人脸居中。</p>' +
+        '</div>',
+      buttons: [
+        { label: '取消', cls: 'ghost', onClick: stop },
+        { label: '用这张头像', cls: 'primary', keep: true, onClick: function (m) {
+          if (!dataURL) { U.toast('请先拍照或上传照片', 'bad'); return false; }
+          var old = c.photo;
+          var key = S.putImage('c', dataURL);
+          c.photo = key;
+          var r = S.save();
+          if (r && r.ok === false) {
+            c.photo = old; S.dropImage(key); S.save();
+            U.toast('保存失败，原头像已保留', 'bad');
+            return false;
+          }
+          if (old && old !== key) S.dropImage(old);
+          S.save();
+          U.toast('头像已更新');
+          say(c.name + '换照片啦');
+          stop(); U.close(m);
+          onDone && onDone();
+          return false;
+        } }
+      ],
+      onMount: function (m) {
+        var v = $('#avVideo', m), file = $('#avFile', m);
+        var x = $('[data-x]', m);
+        if (x) x.addEventListener('click', stop, true);
+        m.addEventListener('mousedown', function (e) { if (e.target === m) stop(); }, true);
+        $('#avSnap', m).onclick = function () {
+          if (!v || !v.videoWidth || v.hidden) { U.toast('还没有拍到画面', 'bad'); return; }
+          cropFrom(v, v.videoWidth, v.videoHeight, v.clientWidth, v.clientHeight);
+        };
+        $('#avPick', m).onclick = function () { file.click(); };
+        file.onchange = function () {
+          var f = file.files && file.files[0];
+          if (!f) return;
+          var r = new FileReader();
+          r.onload = function () {
+            var img = new Image();
+            img.onload = function () { cropFrom(img, img.naturalWidth, img.naturalHeight, 0, 0); };
+            img.onerror = function () { U.toast('这张照片打不开，换一张试试', 'bad'); };
+            img.src = String(r.result);
+          };
+          r.onerror = function () { U.toast('读取照片失败，请重试', 'bad'); };
+          r.readAsDataURL(f);
+        };
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { failCam(); return; }
+        navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: 640 }, audio: false })
+          .then(function (st) {
+            stream = st; v.srcObject = st;
+            v.onloadedmetadata = function () {
+              var tip = $('#avTip', m);
+              if (tip) tip.textContent = '把脸放进方框，点「拍照」';
+              say('把脸放进方框，点拍照');
+            };
+          }).catch(function () { failCam(); });
+      }
+    });
+    return mask;
   };
 
   /* ---------------- 启动 ----------------

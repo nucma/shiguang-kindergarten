@@ -370,7 +370,7 @@
   };
 
   function editKid(c, done) {
-    U.form({
+    var m = U.form({
       title: c ? '编辑孩子' : '添加孩子', icon: 'users',
       values: c || { grade: 'small', color: S.COLORS[Math.floor(Math.random() * S.COLORS.length)], gender: 'b' },
       fields: [
@@ -389,6 +389,33 @@
         S.save(); U.toast('已保存'); done && done();
       }
     });
+    /* U.form 不支持自定义 body：表单打开后按 DOM 追加头像区（不动原有字段与提交逻辑） */
+    if (c && m) {
+      var grid = $('.fgrid', m);
+      if (grid) {
+        var box = document.createElement('div');
+        box.className = 'kid-av-edit';
+        box.innerHTML = '<span class="av ka-av" aria-hidden="true"></span>' +
+          '<span class="ka-txt"><b>头像</b><small class="ka-hint">拍照或上传 · 人脸居中裁成方形</small></span>' +
+          '<button type="button" class="btn ka-pic" data-av-pic>' +
+          '<svg class="ic"><use href="#ic-camera"/></svg>拍照 / 上传</button>';
+        grid.insertBefore(box, grid.firstChild);
+        var avEl = $('.ka-av', box);
+        function paintAv() {
+          if (!avEl) return;
+          avEl.textContent = '';
+          if (c.color) avEl.style.background = c.color;
+          var src = S.img(c.photo);
+          if (src) { var im = document.createElement('img'); im.src = src; im.alt = ''; avEl.appendChild(im); }
+          else avEl.textContent = (c.name || '').slice(-1);
+        }
+        paintAv();
+        $('[data-av-pic]', box).onclick = function () {
+          if (typeof A.openAvatarEditor !== 'function') { U.toast('头像编辑暂不可用', 'bad'); return; }
+          A.openAvatarEditor(c.id, function () { paintAv(); done && done(); });
+        };
+      }
+    }
   }
   A.editKid = editKid;
 
@@ -1216,7 +1243,7 @@
   }
 
   A.pages.about = function (root) {
-    var v = window.APP_VERSION || App.VERSION || 'v1.1';
+    var v = window.APP_VERSION || App.VERSION || 'v1.2';
     if (!A.state.aboutUpdate) A.state.aboutUpdate = { state: 'idle' };
     if (!A.state.aboutTab) A.state.aboutTab = 'op';
     var tab = A.state.aboutTab, st = A.state.aboutUpdate;

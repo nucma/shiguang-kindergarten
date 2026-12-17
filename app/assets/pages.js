@@ -1111,9 +1111,21 @@
     var left = total, tmr = null, paused = false, ended = false, cur = zodiacSaved();
     var box = document.createElement('div');
     box.className = 'fsd';
-    var flowers = '', fcols = ['#F7A9A0', '#FFD45E', '#C9A7E8', '#FFFFFF'];
+    // CSP 安全：内联 style 会被桌面壳剥离，颜色走预定义类、位置/动画参数走 data-css + CSSOM 写回
+    function hydrateFx(root) {
+      UI.$$('[data-css]', root).forEach(function (el) {
+        (el.getAttribute('data-css') || '').split(';').forEach(function (pair) {
+          var kv = pair.split('='); if (kv.length < 2) return;
+          var k = kv[0], v = kv.slice(1).join('=');
+          if (k.indexOf('--') === 0) el.style.setProperty(k, v);
+          else el.style[k] = v;
+        });
+      });
+    }
+    var flowers = '';
     for (var fi = 0; fi < 22; fi++) {
-      flowers += '<i style="left:' + (2 + fi * 4.4) + '%;bottom:' + ((fi * 37) % 17) + 'px;--fc:' + fcols[fi % 4] + '"></i>';
+      flowers += '<i class="fsd-fc' + (fi % 4 + 1) + '" data-css="left=' + (2 + fi * 4.4).toFixed(2) +
+        '%;bottom=' + ((fi * 37) % 17) + 'px"></i>';
     }
     box.innerHTML =
       '<div class="fsd-scene" aria-hidden="true">' +
@@ -1145,6 +1157,7 @@
       '<div class="fsd-hint">空格 暂停 / 继续　·　Esc 退出　·　点小动物换一只跑</div>' +
       '<div class="fsd-confetti" id="fsdConfetti" aria-hidden="true"></div>';
     document.body.appendChild(box);
+    hydrateFx(box);
     requestFS(box);
 
     var numEl = box.querySelector('#fsdNum'), barEl = box.querySelector('#fsdTrack'),
@@ -1201,38 +1214,38 @@
     function burst() {
       // 从动物当前位置向上喷：短纸屑 + 长飘带 + 扩散光圈
       burstEl.style.left = runEl.style.left;
-      var cols = ['#F0454B', '#FFD45E', '#6FC169', '#5BB8E8', '#C9A7E8', '#F7A9A0', '#FFFFFF'];
-      function piece(pick) {
+      function piece() {
         var ang = (-168 + Math.random() * 156) * Math.PI / 180;   // 全部朝上
         var dist = 90 + Math.random() * 190;
-        return '--dx:' + (Math.cos(ang) * dist).toFixed(0) + 'px;' +
-               '--dy:' + (Math.sin(ang) * dist).toFixed(0) + 'px;' +
-               '--rot:' + ((Math.random() * 900 - 450) | 0) + 'deg;' +
-               '--c:' + cols[(Math.random() * cols.length) | 0] + ';' +
-               'animation-delay:' + (Math.random() * 160).toFixed(0) + 'ms;' +
-               'animation-duration:' + (1.2 + Math.random() * .7).toFixed(2) + 's;';
+        return 'class="fsd-c' + ((Math.random() * 7) | 0) + 1 + '" data-css="--dx=' +
+               (Math.cos(ang) * dist).toFixed(0) + 'px;--dy=' + (Math.sin(ang) * dist).toFixed(0) + 'px;' +
+               '--rot=' + ((Math.random() * 900 - 450) | 0) + 'deg;animation-delay=' +
+               (Math.random() * 160).toFixed(0) + 'ms;animation-duration=' +
+               (1.2 + Math.random() * .7).toFixed(2) + 's"';
       }
       var h = '<span class="fsd-burst-ring"></span>';
-      for (var i = 0; i < 38; i++) h += '<i style="' + piece() + '"></i>';
-      for (var j = 0; j < 16; j++) h += '<b style="' + piece() + '"></b>';
+      for (var i = 0; i < 38; i++) h += '<i ' + piece() + '></i>';
+      for (var j = 0; j < 16; j++) h += '<b ' + piece() + '></b>';
       burstEl.innerHTML = h;
+      hydrateFx(burstEl);
       setTimeout(function () { if (burstEl) burstEl.innerHTML = ''; }, 2400);
 
       // 满屏彩带：从屏幕上方随机位置落下，纸屑 + 飘带
       var rain = '';
       for (var k = 0; k < 90; k++) {
-        rain += '<i style="left:' + (Math.random() * 100).toFixed(2) + '%;--c:' + cols[(Math.random() * cols.length) | 0] +
-          ';--sz:' + (6 + Math.random() * 6).toFixed(0) + 'px;--sway:' + ((Math.random() * 180 - 90) | 0) + 'px;' +
+        rain += '<i class="fsd-c' + ((Math.random() * 7) | 0) + 1 + '" data-css="left=' + (Math.random() * 100).toFixed(2) +
+          '%;--sz:' + (6 + Math.random() * 6).toFixed(0) + 'px;--sway:' + ((Math.random() * 180 - 90) | 0) + 'px;' +
           '--rot:' + ((Math.random() * 1080 - 540) | 0) + 'deg;--delay:' + (Math.random() * 900).toFixed(0) + 'ms;' +
           '--dur:' + (2.4 + Math.random() * 1.7).toFixed(2) + 's"></i>';
       }
       for (var m = 0; m < 30; m++) {
-        rain += '<b style="left:' + (Math.random() * 100).toFixed(2) + '%;--c:' + cols[(Math.random() * cols.length) | 0] +
-          ';--sway:' + ((Math.random() * 180 - 90) | 0) + 'px;' +
+        rain += '<b class="fsd-c' + ((Math.random() * 7) | 0) + 1 + '" data-css="left=' + (Math.random() * 100).toFixed(2) +
+          '%;--sway:' + ((Math.random() * 180 - 90) | 0) + 'px;' +
           '--rot:' + ((Math.random() * 1080 - 540) | 0) + 'deg;--delay:' + (Math.random() * 900).toFixed(0) + 'ms;' +
           '--dur:' + (2.6 + Math.random() * 1.8).toFixed(2) + 's"></b>';
       }
       confEl.innerHTML = rain;
+      hydrateFx(confEl);
       setTimeout(function () { if (confEl) confEl.innerHTML = ''; }, 5200);
     }
     function end() {
