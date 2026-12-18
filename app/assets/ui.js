@@ -19,8 +19,10 @@
   var CSEL_TICK = '<svg class="csel-tick" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 
   function toast(msg, kind) {
+    var box = $('#toasts');
     var t = h('<div class="toast ' + (kind || '') + '">' + esc(msg) + '</div>');
-    $('#toasts').appendChild(t);
+    if (box.children.length >= 2) box.removeChild(box.firstElementChild);
+    box.appendChild(t);
     setTimeout(function () {
       t.style.transition = 'opacity .3s, transform .3s';
       t.style.opacity = '0'; t.style.transform = 'translateX(20px)';

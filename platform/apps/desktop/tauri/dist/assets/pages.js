@@ -1111,7 +1111,7 @@
     io = io || { beep: beep, chime: chime };
     var left = total, tmr = null, paused = false, ended = false, cur = zodiacSaved();
     var box = document.createElement('div');
-    box.className = 'fsd';
+    box.className = 'fsd zsc-' + cur;
     // CSP 安全：内联 style 会被桌面壳剥离，颜色走预定义类、位置/动画参数走 data-css + CSSOM 写回
     function hydrateFx(root) {
       UI.$$('[data-css]', root).forEach(function (el) {
@@ -1128,12 +1128,17 @@
       flowers += '<i class="fsd-fc' + (fi % 4 + 1) + '" data-css="left=' + (2 + fi * 4.4).toFixed(2) +
         '%;bottom=' + ((fi * 37) % 17) + 'px"></i>';
     }
+    var zparts = '';
+    for (var zi = 0; zi < 14; zi++) zparts += '<i class="fz' + (zi % 5 + 1) + '"></i>';
     box.innerHTML =
       '<div class="fsd-scene" aria-hidden="true">' +
+      '<div class="fsd-zsky"></div>' +
       '<div class="fsd-sun"></div>' +
       '<div class="fsd-cloud f1"></div><div class="fsd-cloud f2"></div><div class="fsd-cloud f3"></div>' +
       '<div class="fsd-far"></div><div class="fsd-hill h1"></div><div class="fsd-hill h2"></div>' +
-      '<div class="fsd-ground"></div><div class="fsd-flowers">' + flowers + '</div>' +
+      '<div class="fsd-ground"></div><img class="fsd-zanimal" id="fsdZAnimal" alt="" draggable="false">' +
+      '<div class="fsd-zparts">' + zparts + '</div>' +
+      '<div class="fsd-flowers">' + flowers + '</div>' +
       '</div>' +
       '<div class="fsd-head">' +
       '<div class="fsd-label">' + UI.esc(label || '倒计时') + '</div>' +
@@ -1143,7 +1148,10 @@
       '<div class="fsd-track">' +
       '<div class="fsd-track-fill" id="fsdTrack"></div>' +
       '<div class="fsd-finish"></div>' +
-      '<div class="fsd-runner" id="fsdRunner"><div class="fsd-run-shadow"></div><img id="fsdSprite" alt="" draggable="false"></div>' +
+      '<div class="fsd-runner" id="fsdRunner" title="点我跳一跳"><div class="fsd-run-shadow"></div>' +
+      '<div class="fsd-speed"><i></i><i></i><i></i></div>' +
+      '<div class="fsd-run-hop"><img id="fsdSprite" alt="" draggable="false"></div>' +
+      '<div class="fsd-dust"><i></i><i></i><i></i></div></div>' +
       '</div>' +
       '<div class="fsd-burst" id="fsdBurst"></div>' +
       '</div>' +
@@ -1163,25 +1171,38 @@
 
     var numEl = box.querySelector('#fsdNum'), barEl = box.querySelector('#fsdTrack'),
       runEl = box.querySelector('#fsdRunner'), spriteEl = box.querySelector('#fsdSprite'),
+      zanimalEl = box.querySelector('#fsdZAnimal'),
       burstEl = box.querySelector('#fsdBurst'), confEl = box.querySelector('#fsdConfetti'),
       pickEl = box.querySelector('#fsdPick');
 
+    function setZodiac(k, save) {
+      cur = k;
+      if (save) { try { localStorage.setItem('sg_zodiac_anim', cur); } catch (e) { } }
+      box.className = 'fsd zsc-' + cur + (paused ? ' paused' : '') + (ended ? ' done' : '') +
+        (box.classList.contains('dark') ? ' dark' : '');
+      spriteEl.src = zodiacSrc(cur); spriteEl.alt = cur;
+      if (zanimalEl) { zanimalEl.src = zodiacSrc(cur); zanimalEl.alt = ''; }
+      UI.$$('[data-z]', pickEl).forEach(function (x) { x.classList.toggle('on', x.dataset.z === cur); });
+      // 换动物时小动物原地蹦一下，提醒小朋友看它
+      runEl.classList.remove('swap'); void runEl.offsetWidth; runEl.classList.add('swap');
+      setTimeout(function () { runEl.classList.remove('swap'); }, 650);
+    }
     function drawPick() {
       pickEl.innerHTML = ZODIAC.map(function (z) {
         return '<button type="button" data-z="' + z[0] + '"' + (z[0] === cur ? ' class="on"' : '') +
           ' title="' + z[1] + '"><img src="' + zodiacSrc(z[0]) + '" alt="' + z[1] + '" draggable="false"><span>' + z[1] + '</span></button>';
       }).join('');
       UI.$$('[data-z]', pickEl).forEach(function (b) {
-        b.onclick = function () {
-          cur = b.dataset.z;
-          try { localStorage.setItem('sg_zodiac_anim', cur); } catch (e) { }
-          spriteEl.src = zodiacSrc(cur);
-          UI.$$('[data-z]', pickEl).forEach(function (x) { x.classList.toggle('on', x.dataset.z === cur); });
-        };
+        b.onclick = function () { setZodiac(b.dataset.z, true); };
       });
     }
     drawPick();
-    spriteEl.src = zodiacSrc(cur);
+    setZodiac(cur, false);
+    runEl.onclick = function () {
+      if (ended) return;
+      runEl.classList.remove('hop'); void runEl.offsetWidth; runEl.classList.add('hop');
+      setTimeout(function () { runEl.classList.remove('hop'); }, 700);
+    };
 
     function fmt(s) {
       return (s < 0 ? '-' : '') + pad(Math.floor(Math.abs(s) / 60)) + ':' + pad(Math.abs(s) % 60);
@@ -1205,6 +1226,7 @@
       var p = Math.max(0, Math.min(1, 1 - left / total));
       var pos = 5 + p * 95;                       // 进度 → 跑道上的百分比位置：起点 5%，到 00:00 正好抵达终点旗
       runEl.style.left = pos + '%';
+      runEl.classList.toggle('warn', warn);
       barEl.style.width = pos + '%';
     }
     function tick() {
@@ -1274,8 +1296,9 @@
       this.className = paused ? 'btn primary' : 'btn';
     };
     document.getElementById('fsdTheme').onclick = function () {
-      box.classList.toggle('dark');
-      this.textContent = box.classList.contains('dark') ? '亮色' : '暗色';
+      var dark = !box.classList.contains('dark');
+      box.classList.toggle('dark', dark);
+      this.textContent = dark ? '亮色' : '暗色';
     };
     UI.$$('[data-add]', box).forEach(function (b) {
       b.onclick = function () {

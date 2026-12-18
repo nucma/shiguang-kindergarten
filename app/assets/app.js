@@ -4,7 +4,7 @@
 (function () {
   var S = Store, U = UI, esc = UI.esc, $ = UI.$, $$ = UI.$$;
   /* 全端唯一版本号：侧栏、关于页、更新检测都读这一处，别再散落写死 */
-  var APP_VERSION = 'v1.3';
+  var APP_VERSION = 'v2.0';
   window.APP_VERSION = APP_VERSION;
   var App = {
     VERSION: APP_VERSION,
@@ -16,37 +16,38 @@
     pages: {},
     lastTap: {},
     nav: [
-      { sec: '工作台' },
+      { sec: '今日概览' },
       { r: 'overview', n: '今日工作台', i: 'users' },
-      { sec: '日常记录' },
+      { sec: '晨间与到园' },
       { r: 'attend', n: '每日签到', i: 'calendar' },
-      { r: 'water', n: '喝水打卡', i: 'water' },
-      { r: 'duty', n: '班级值日', i: 'broom' },
-      { r: 'observe', n: '观察速记', i: 'pencil' },
+      { r: 'absence', n: '缺勤追踪', i: 'calendar' },
       { r: 'health', n: '晨检与体温', i: 'heart' },
       { r: 'medicine', n: '服药委托', i: 'shield' },
-      { r: 'absence', n: '缺勤追踪', i: 'calendar' },
+      { sec: '在园生活' },
+      { r: 'water', n: '喝水打卡', i: 'water' },
+      { r: 'duty', n: '班级值日', i: 'broom' },
       { r: 'daily', n: '在园动态', i: 'sun' },
       { r: 'careBoard', n: '保育看板', i: 'shield' },
-      { sec: '激励与工具' },
+      { r: 'observe', n: '观察速记', i: 'pencil' },
+      { sec: '激励与游戏' },
       { r: 'score', n: '积分明细', i: 'flower' },
       { r: 'pick', n: '随机选人', i: 'wheel' },
       { r: 'group', n: '随机分组', i: 'group' },
+      { r: 'gift', n: '礼物屋', i: 'gift' },
       { r: 'tools', n: '班级工具箱', i: 'timer' },
-      { r: 'gift', n: '兑换台', i: 'gift' },
-      { sec: '数据与设置' },
+      { sec: '班级与系统' },
       { r: 'data', n: '班级数据', i: 'chart' },
       { r: 'kids', n: '孩子名册', i: 'users' },
-      { r: 'about', n: '关于拾光', i: 'info' },
-      { r: 'setting', n: '设置', i: 'cog' }
+      { r: 'setting', n: '设置', i: 'cog' },
+      { r: 'about', n: '关于拾光', i: 'info' }
     ]
   };
   window.App = App;
 
   /* ---- 应用元信息 + 轻量运行日志（本地 localStorage） ---- */
   App.VERSION = APP_VERSION;
-  App.BUILD_DATE = '2026-12-18';
-  /* v1.3：教师端/大屏功能重划分（教师 19 项 4 组、大屏 9 个幼儿向页签），大屏新增分组/礼物屋/今日表扬，小红花改 QQ 等级式图标 */
+  App.BUILD_DATE = '2026-12-19';
+  /* v2.0：整站幼儿化卡通重设计（卡通装饰、糖果字体、小红花/进度条/倒计时/签到/抽签动效、幼儿语音）；只做大屏前台与大屏后台 */
   App.AUTHOR = '拾光工作室';
   var LOG_KEY = 'sg_runlog', LOG_MAX = 200;
   App.logs = function () {
@@ -65,17 +66,32 @@
   /* ---------------- 导航 ---------------- */
   function renderNav() {
     var alertN = S.zeroAlert(3).length;
-    var html = '<div class="brand"><span class="logo"><svg class="ic"><use href="#ic-flowerBig"/></svg></span>' +
-      '<div><b>' + esc(S.db.meta.className) + '</b><small>班级工作台 · ' + esc(APP_VERSION) + '</small></div></div>';
+    var meta = S.db.meta || {};
+    var logo = window.Theme && Theme.logoSrc ? Theme.logoSrc() : 'assets/bloom.svg';
+    var logoHtml = meta.logo ? '<img class="brand-logo-img" src="' + esc(logo) + '" alt="">'
+      : '<svg class="ic"><use href="#ic-flowerBig"/></svg>';
+    var html = '<div class="brand"><span class="logo">' + logoHtml + '</span>' +
+      '<div><b>' + esc(meta.className || '班级') + '</b><small>大屏管理后台 · ' + esc(APP_VERSION) + '</small></div></div>';
     App.nav.forEach(function (it) {
       if (it.sec) { html += '<div class="nav-sec">' + it.sec + '</div>'; return; }
       html += '<button class="nav-item' + (App.route === it.r ? ' on' : '') + '" data-r="' + it.r + '">' +
         '<span class="ic"><svg><use href="#ic-' + it.i + '"/></svg></span>' + it.n +
         (it.r === 'data' && alertN ? '<span class="dot">' + alertN + '</span>' : '') + '</button>';
     });
-    html += '<div class="nav-foot">' + esc(S.db.config.term.name) + '<br>数据存在本机浏览器 · 记得定期导出备份</div>';
+    var mode = window.Theme && Theme.resolveMode ? Theme.resolveMode(Theme.get()) : 'light';
+    html += '<div class="nav-foot"><div class="nav-foot-info">' + esc(S.db.config.term.name) +
+      '<br>数据存在本机浏览器 · 记得定期导出备份</div>' +
+      '<button type="button" class="nav-theme-toggle" id="navThemeToggle"><svg class="ic"><use href="#' +
+      (mode === 'dark' ? 'ic-sun' : 'ic-moon') + '"/></svg>' +
+      (mode === 'dark' ? '切换日间主题' : '切换夜间主题') + '</button></div>';
     var n = $('#nav'); n.innerHTML = html;
     $$('.nav-item', n).forEach(function (b) { b.onclick = function () { App.go(b.dataset.r); }; });
+    var nt = $('#navThemeToggle', n);
+    if (nt && window.Theme) nt.onclick = function () {
+      var cur = Theme.resolveMode(Theme.get());
+      Theme.save({ mode: cur === 'dark' ? 'light' : 'dark' });
+      if (window.UI && UI.toast) UI.toast(cur === 'dark' ? '已切换日间主题' : '已切换夜间主题', 'ok');
+    };
     placeNavUnderline(n);
   }
 
@@ -136,12 +152,15 @@
   function go(r) {
     if (r === 'tree') r = 'score';          // 历史 hash / 残留调用兜底：不再有空页
     App.route = r; App.sel = {};
+    document.body.dataset.route = r;
     document.body.classList.remove('page-tree');
     renderNav();
     var v = $('#view'); v.innerHTML = '';
     var fn = App.pages[r] || App.pages.overview;
     fn(v);
     if (window.UI && UI.enhanceSelects) UI.enhanceSelects(v);
+    if (window.Theme && Theme.apply) Theme.apply();
+    if (window.Ambient && Ambient.paint) Ambient.paint();
     window.scrollTo(0, 0);
     var m = $('#main'); if (m) m.scrollTop = 0;   // 现在 .main 才是滚动容器
     if (window.SG && window.SG.syncResizer) window.SG.syncResizer();
@@ -225,6 +244,7 @@
     } else {
       // 普通给花：先重绘出标识，再让居中花朵飞向喝水卡胶囊旁的标识（其它页面仍居中绽放）
       after && after(res);
+      if ((delta || 1) > 0 && window.Theme && Theme.celebrate) Theme.celebrate({ type: 'flower' });
       var flyId = null, flyFrom = App.waterFlyFrom || null;
       if (flyFrom && ids.length === 1 && String(flyFrom.id) === String(ids[0])) flyId = String(ids[0]);
       App.waterFlyFrom = null;
@@ -816,12 +836,22 @@
   function kwCelebrate(card, row) {
     var badge = $('.kw-mood', card);
     if (badge) { badge.classList.remove('pop'); void badge.offsetWidth; badge.classList.add('pop'); }
+    if (card) {
+      card.classList.remove('is-celebrating'); void card.offsetWidth; card.classList.add('is-celebrating');
+      clearTimeout(card._celebrateTimer);
+      card._celebrateTimer = setTimeout(function () { card.classList.remove('is-celebrating'); }, 900);
+    }
+    if (window.Theme && Theme.celebrate) {
+      var rc = card ? card.getBoundingClientRect() : null;
+      Theme.celebrate({ type: 'flower', x: rc ? rc.left + rc.width / 2 : null, y: rc ? rc.top + rc.height * 0.4 : null });
+    }
     var text = kwSpeech(row);
-    App._lastSpeech = text.replace(/｜/g, '，');
+    var spoken = '哇，' + text + '！';
+    App._lastSpeech = spoken.replace(/｜/g, '，');
     var live = $('.kw-live', $('#view'));
-    if (live) live.textContent = text.replace(/｜/g, '，');
+    if (live) live.textContent = spoken.replace(/｜/g, '，');
     if (window.ClassroomMode && typeof ClassroomMode.speak === 'function' && 'speechSynthesis' in window) {
-      try { ClassroomMode.speak(text); } catch (e) { /* aria-live 已兜底，不影响孩子点按 */ }
+      try { ClassroomMode.speak(spoken, { mood: 'cheer' }); } catch (e) { /* aria-live 已兜底，不影响孩子点按 */ }
     }
   }
 
@@ -926,6 +956,8 @@
       var win = $('#kpWinner', root);
       if (win) { win.hidden = true; win.innerHTML = ''; }
       go.disabled = true;
+      var gridEl = $('#kpGrid', root);
+      if (gridEl) gridEl.classList.add('is-drawing');
       var cells = $$('.kp-cell:not(.is-used)', root);
       var order = cells.map(function (x) { return x.dataset.pid; });
       var seq = [];
@@ -960,6 +992,8 @@
     function land(id) {
       if (used.indexOf(id) < 0) used.push(id);
       App.state.used = used; App.state.winner = id; App.state.spin = null;
+      var gridEl = $('#kpGrid', root);
+      if (gridEl) gridEl.classList.remove('is-drawing');
       var c = S.child(id);
       if (!c) return;
       var cell = $('.kp-cell[data-pid="' + id + '"]', root);
@@ -973,15 +1007,16 @@
         '<button type="button" class="kp-again" id="kpAgain">再来一次</button>';
       win.hidden = false;
       paintBg();
+      if (window.Theme && Theme.celebrate) Theme.celebrate({ type: 'pick' });
       $('#kpAgain', win).onclick = function () {
         if (resetTimer) { clearTimeout(resetTimer); resetTimer = null; }
         if (!avail().length) { App.state.used = []; say('全部抽完啦，每个人都拿到啦！'); }
         App.go('kidPick');
       };
       go.disabled = false;
-      say('哇，是' + c.name + '！｜今天的小幸运就是你，来跟大家打个招呼吧。');
+      say('哇！是' + c.name + '呀！｜今天的小幸运就是你，快跟大家挥挥小手打个招呼吧！');
       if (!avail().length) {
-        setTimeout(function () { if (App.route === 'kidPick') say('全部抽完啦，再来一次吧！'); }, 900);
+        setTimeout(function () { if (App.route === 'kidPick') say('全部抽完啦！｜每个小朋友都抽到过啦，真开心！'); }, 900);
         resetTimer = setTimeout(function () {
           resetTimer = null;
           if (App.route === 'kidPick') { App.state.used = []; App.go('kidPick'); }
@@ -1183,6 +1218,14 @@
           paint();
           var c = S.child(btn.dataset.cid);
           if (c) kidSpeak(c.name + '，你有' + S.balance(c.id) + '朵小红花');
+        };
+      });
+      $$('.kgift-card.ok', root).forEach(function (card) {
+        card.addAttribute ? card.setAttribute('role', 'button') : null;
+        card.onclick = function () {
+          var r = card.getBoundingClientRect();
+          if (window.Theme && Theme.celebrate) Theme.celebrate({ type: 'gift', x: r.left + r.width / 2, y: r.top + r.height / 2 });
+          kidSpeak('哇！小红花攒够啦！｜快请老师帮你兑换吧！');
         };
       });
     }

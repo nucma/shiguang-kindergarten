@@ -31,60 +31,164 @@
   }
 
   /* ---------- 中文语音播报（唯一出口）----------
-     B 活泼雀跃童趣声：rate 1.02 / pitch 1.30 / 段间 160ms。
-     只认中文 voice，挑不到就静音（绝不让孩子听英文声念中文乱码），
-     aria-live 文字兜底由调用方负责。多段串行 + token 防叠音。 */
-  var voiceCache = null;
+     面向 3–6 岁幼儿的「老师讲故事」口吻：
+     · 音色：优先晓晓/晓伊等温柔女声或自然语音，避开低沉男声；
+     · 音调：整体上扬（pitch 1.34–1.56），比成人说话更亮、更甜；
+     · 语速：放慢到 0.82–0.95，句尾留白，让孩子听得清、跟得上；
+     · 情绪：cheer（欢呼夸奖）/ invite（邀请提问）/ calm（温柔告知）自动切换；
+     · 时机：UI 重绘后延迟 180ms 再开口，先取消上一句，绝不叠音；
+       多段之间按句子停 260–340ms，避免一气念完。 */
+  /* 语音包：预设音色 + 语速/音调/停顿偏好；实际音色来自系统中文语音，缺某音色时自动回退 */
+  var VOICE_PACKS = {
+    auto:     { name: '智能挑选', desc: '自动选最温柔明亮的中文女声' },
+    xiaoxiao: { name: '晓晓姐姐', desc: '亲和甜美的女声，日常首选' },
+    xiaoyi:   { name: '晓伊老师', desc: '清晰温柔的女声，适合活动指令' },
+    story:    { name: '故事姐姐', desc: '慢一点、软一点，讲绘本和表扬' },
+    lively:   { name: '活力伙伴', desc: '明快活泼，游戏和抽签时更有劲' },
+    gentle:   { name: '温柔妈妈', desc: '轻声慢语，安抚和午睡场景' },
+    classic:  { name: '标准朗读', desc: '端正清楚，接近播音朗读' }
+  };
+  var VOICE_STYLES = {
+    full:     { name: '详细陪伴', desc: '完整念完每一句，像老师讲故事' },
+    standard: { name: '适中', desc: '保留重点句，省去重复和拟声' },
+    brief:    { name: '简洁', desc: '只念最关键的一句，干净利落' },
+    key:      { name: '仅重点', desc: '只在抽中、时间到、得到小红花等时刻开口' },
+    off:      { name: '关闭', desc: '不发出声音，文字提示仍然保留' }
+  };
+  var PACK_TUNE = {
+    auto: { rate: 0, pitch: 0, gap: 0, want: /xiaoxiao|晓晓|xiaoyi|晓伊|xiaohan|晓涵|xiaomo|晓墨|xiaoqiu|晓秋|huihui|慧慧|yaoyao|瑶瑶|tingting|婷婷/i },
+    xiaoxiao: { rate: .04, pitch: .03, gap: -10, want: /xiaoxiao|晓晓/i },
+    xiaoyi: { rate: -.02, pitch: -.02, gap: 10, want: /xiaoyi|晓伊|xiaohan|晓涵|xiaomo|晓墨/i },
+    story: { rate: -.08, pitch: -.08, gap: 60, want: /huihui|慧慧|yaoyao|瑶瑶|tingting|婷婷|xiaoxiao|晓晓/i },
+    lively: { rate: .08, pitch: .06, gap: -60, want: /xiaoxiao|晓晓|xiaomo|晓墨|natural|online/i },
+    gentle: { rate: -.12, pitch: -.16, gap: 50, want: /xiaoxiao|晓晓|yaoyao|瑶瑶|huihui|慧慧/i },
+    classic: { rate: .12, pitch: -.24, gap: -40, want: /xiaoxiao|晓晓|xiaoyi|晓伊|huihui|慧慧|yaoyao|瑶瑶|tingting|婷婷/i }
+  };
   var voiceTimer = null;
+  var speakTimer = null;
   var voiceSeq = 0;
   try {
     if ('speechSynthesis' in window && window.speechSynthesis.addEventListener) {
-      window.speechSynthesis.addEventListener('voiceschanged', function () { voiceCache = null; });
+      window.speechSynthesis.addEventListener('voiceschanged', function () { /* 动态读取，无需缓存 */ });
     }
-  } catch (e) { /* 事件不可用则退化为首次取值 */ }
+  } catch (e) { /* 事件不可用则忽略 */ }
 
-  function pickVoice() {
-    if (voiceCache) return voiceCache;
-    if (!('speechSynthesis' in window)) return null;
-    var vs;
-    try { vs = window.speechSynthesis.getVoices() || []; } catch (e) { return null; }
+  function readVoiceCfg() {
+    var v = (window.Store && Store.db && Store.db.config && Store.db.config.voice) || {};
+    var pack = VOICE_PACKS[v.pack] ? v.pack : 'auto';
+    var style = VOICE_STYLES[v.style] ? v.style : 'full';
+    return { pack: pack, style: style };
+  }
+  function zhVoices() {
+    if (!('speechSynthesis' in window)) return [];
+    var vs = [];
+    try { vs = window.speechSynthesis.getVoices() || []; } catch (e) { return []; }
+    return vs.filter(function (v) { return String(v.lang || '').toLowerCase().replace('_', '-').indexOf('zh') === 0; });
+  }
+  function pickVoice(pack) {
+    var vs = zhVoices();
+    if (!vs.length) return null;
+    var tune = PACK_TUNE[pack] || PACK_TUNE.auto;
     var best = null, bestScore = -Infinity;
     for (var i = 0; i < vs.length; i++) {
-      var v = vs[i], lang = String(v.lang || '').toLowerCase();
-      if (lang.indexOf('zh') !== 0 && lang.indexOf('zh-cn') < 0 && lang.indexOf('zh_cn') < 0) continue;
+      var v = vs[i], lang = String(v.lang || '').toLowerCase().replace('_', '-');
       var nm = String(v.name || '');
       var score = 0;
-      if (/xiaoxiao|huihui|yaoyao|tingting|meijia|晓晓|慧慧|瑶瑶|婷婷/i.test(nm)) score += 10;
-      if (/yunxi|kangkang|云希|康康/i.test(nm)) score -= 10;
-      if (v.localService) score += 3;
+      if (lang.indexOf('zh-cn') >= 0 || lang === 'zh') score += 6;
+      else score -= 8;                                              // 港台腔排在普通话后面
+      if (tune.want.test(nm)) score += 52;                           // 语音包偏好的声音
+      if (pack !== 'classic') {
+        if (/xiaoxiao|晓晓/i.test(nm)) score += 20;
+        if (/xiaoyi|晓伊/i.test(nm)) score += 16;
+        if (/xiaohan|晓涵|xiaomo|晓墨|xiaoqiu|晓秋/i.test(nm)) score += 12;
+        if (/huihui|yaoyao|tingting|meijia|慧慧|瑶瑶|婷婷/i.test(nm)) score += 10;
+        if (/natural|online/i.test(nm)) score += 7;
+        if (v.localService) score += 4;
+        if (/yunxi|kangkang|yunyang|yunye|云希|康康|云扬|云野|male|男/i.test(nm)) score -= 32;
+      } else {
+        if (v.localService) score += 8;
+        if (/natural|online/i.test(nm)) score += 2;
+      }
       if (score > bestScore) { bestScore = score; best = v; }
     }
-    voiceCache = best;   // 可能为 null；voiceschanged 会让它重算
     return best;
   }
 
-  function speak(text) {
+  function speakMood(text) {
+    var t = String(text || '');
+    if (/[！!]|真棒|哇|太棒|送你|抽到|到啦|来啦|好啦|真能干|好看|喝够|喝满|欢迎/.test(t)) return 'cheer';
+    if (/[？?]|吗|呢|谁|选一|点一点|选哪|哪一天/.test(t)) return 'invite';
+    return 'calm';
+  }
+  var SPEAK_PROFILE = {
+    cheer:  { rate: 0.95, pitch: 1.54, gap: 300 },
+    invite: { rate: 0.86, pitch: 1.42, gap: 320 },
+    calm:   { rate: 0.82, pitch: 1.34, gap: 340 }
+  };
+  var VOICE_KEY_RE = /小红花|大红花|抽到|抽中|时间到|签到|开始|真棒|表扬|礼物|恭喜|欢迎|好啦|做完|喝完|时间到/;
+  function shapeText(text, style, important) {
+    var parts = String(text || '').split(/[｜|]/).map(function (p) { return p && p.trim(); }).filter(Boolean);
+    if (!parts.length) return [];
+    function trim(p, max) {
+      p = p.replace(/^(小朋友们|小朋友|哇|好呀|大家|我们)[，,！!\s]*/, '').trim();
+      if (p.length <= max) return p;
+      var cut = p.slice(0, max);
+      var pos = Math.max(cut.lastIndexOf('，'), cut.lastIndexOf('。'), cut.lastIndexOf('！'), cut.lastIndexOf('？'), cut.lastIndexOf('、'));
+      if (pos >= 6) cut = cut.slice(0, pos);
+      return cut + (/[！!。？?～~]$/.test(cut) ? '' : '！');
+    }
+    if (style === 'off') return [];
+    if (style === 'key') {
+      if (!(important || VOICE_KEY_RE.test(text))) return [];
+      return [trim(parts[0], 15)];
+    }
+    if (style === 'brief') return [trim(parts[0], 17)];
+    if (style === 'standard') return parts.slice(0, 2).map(function (p) { return trim(p, 28); });
+    return parts;
+  }
+
+  function speak(text, opts) {
     if (!text) return;
+    opts = opts || {};
+    var cfg = readVoiceCfg();
+    if (opts.pack) cfg = { pack: opts.pack, style: opts.style || cfg.style };
+    if (cfg.style === 'off') return;
+    var parts = shapeText(text, cfg.style, !!opts.important);
+    if (!parts.length) return;
     try {
       if (!('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') return;
-      var voice = pickVoice();
+      var voice = pickVoice(cfg.pack);
       if (!voice) return;   // 无中文声：静音，交给 aria-live
       var syn = window.speechSynthesis;
       syn.cancel();
       if (voiceTimer) { clearTimeout(voiceTimer); voiceTimer = null; }
+      if (speakTimer) { clearTimeout(speakTimer); speakTimer = null; }
       var token = ++voiceSeq;
-      var parts = String(text).split(/[｜|]/).filter(function (p) { return p && p.trim(); });
-      if (!parts.length) return;
+      var mood = opts.mood || speakMood(text);
+      var base = SPEAK_PROFILE[mood] || SPEAK_PROFILE.calm;
+      var tune = PACK_TUNE[cfg.pack] || PACK_TUNE.auto;
+      var prof = {
+        rate: base.rate + tune.rate,
+        pitch: base.pitch + tune.pitch,
+        gap: Math.max(160, base.gap + tune.gap)
+      };
+      var delay = opts.delay == null ? 180 : opts.delay;   // 等界面切换/弹层动画先落稳，再开口
       var i = 0;
       function next() {
         if (token !== voiceSeq) return;   // 被新播报取代，旧回调作废
         if (i >= parts.length) return;
-        var u = new SpeechSynthesisUtterance(parts[i]);
-        u.lang = 'zh-CN'; u.rate = 1.02; u.pitch = 1.30; u.volume = 1.0; u.voice = voice;
+        var seg = parts[i];
+        var hot = /[！!]/.test(seg), ask = /[？?]/.test(seg);
+        var u = new SpeechSynthesisUtterance(seg);
+        u.lang = 'zh-CN';
+        u.voice = voice;
+        u.rate = Math.max(0.68, Math.min(1.16, prof.rate + (hot ? 0.04 : 0) - (ask ? 0.03 : 0)));
+        u.pitch = Math.max(0.95, Math.min(1.74, prof.pitch + (hot ? 0.05 : 0) + (ask ? 0.04 : 0) + (i % 2 ? 0.02 : -0.02)));
+        u.volume = 1.0;
         u.onend = function () {
           if (token !== voiceSeq) return;
           i++;
-          if (i < parts.length) voiceTimer = setTimeout(next, 160);
+          if (i < parts.length) voiceTimer = setTimeout(next, prof.gap);
         };
         u.onerror = function () {
           if (token !== voiceSeq) return;
@@ -93,8 +197,15 @@
         };
         try { syn.speak(u); } catch (e3) { /* 兜底：不阻断 */ }
       }
-      next();
+      speakTimer = setTimeout(function () {
+        if (token === voiceSeq) next();
+      }, delay);
     } catch (e) { /* 语音不可用时不影响操作 */ }
+  }
+
+  function previewVoice(text, pack, style) {
+    try { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); } catch (e) { }
+    speak(text || '小朋友们好！欢迎来到拾光乐园｜今天也要开开心心哦！', { pack: pack || 'auto', style: style || 'full', delay: 60, important: true });
   }
 
   function syncSwitch() {
@@ -112,7 +223,7 @@
     remember();
     closeKidLayer();
     if (mode === 'show') closePanel();
-    if (announce) speak(mode === 'kids' ? '我们来一起点一点吧！' : '大屏准备好啦！');
+    if (announce) speak(mode === 'kids' ? '小朋友们好！欢迎来到拾光乐园｜动动小手指，我们一起点一点吧！' : '大屏准备好啦！小朋友们快来看呀！');
   }
 
   function openPanel() {
@@ -143,6 +254,7 @@
     if (!kidLayer) return;
     kidLayer.classList.remove('open');
     kidLayer.innerHTML = '';
+    delete kidLayer.dataset.kstep;
     var cur = (window.App && window.App.route) || 'kidwall';
     $$('.ctabs button').forEach(function (x) { x.classList.toggle('on', x.dataset.r === cur); });
   }
@@ -173,24 +285,26 @@
     if (b) b.onclick = cb;
   }
 
-  /** 签到：列出全班头像，点自己的头像即「到园」 */
-  function kidAttend() {
+  /** 签到：列出全班头像，点自己的头像即「到园」；justId 用来只给刚点到的那张卡放盖章动效 */
+  function kidAttend(justId) {
     var S = window.Store;
     var layer = ensureKidLayer();
     var kids = S.activeChildren();
     var date = S.today();
     var recs = {};
     S.attOf(date).forEach(function (a) { recs[a.childId] = a; });
-    layer.innerHTML = kidHead('我到园啦', '点一下你自己的头像') +
+    layer.innerHTML = kidHead('我到园啦', '点一下你自己的小头像，名字就会贴上墙') +
       '<div class="kgrid">' + kids.map(function (c) {
         var st = recs[c.id] && recs[c.id].status;
-        return '<button type="button" class="kcell' + (st === 'ok' ? ' done' : '') + '" data-cid="' + c.id + '">' +
+        var just = justId && String(c.id) === String(justId);
+        return '<button type="button" class="kcell' + (st === 'ok' ? ' done' : '') + (just ? ' just' : '') + '" data-cid="' + c.id + '">' +
           kidAvatar(c) + '<span class="knm">' + esc(c.name) + '</span>' +
           (st === 'ok' ? '<span class="ktag"><svg class="ic"><use href="#ic-check"/></svg>已签到</span>'
             : st === 'leave' ? '<span class="ktag muted">今天请假</span>' : '<span class="ktag">点我签到</span>') +
           '</button>';
       }).join('') + '</div>';
     layer.classList.add('open');
+    delete layer.dataset.kstep;
     applyBg(layer);
     bindBack(function () { closeKidLayer(); });
     $$('.kcell', layer).forEach(function (cell) {
@@ -198,15 +312,15 @@
         var c = S.child(cell.dataset.cid);
         if (!c) return;
         var old = S.attOne(c.id, date);
-        if (old && old.status === 'ok') { speak(c.name + '，你已经签到啦，真棒！'); return; }
-        if (old && old.status === 'leave') { speak(c.name + '，今天在家休息，我们等你回来'); return; }
+        if (old && old.status === 'ok') { speak('咦？' + c.name + '，你已经签过到啦！｜真棒，给自己鼓鼓掌！', { mood: 'cheer' }); return; }
+        if (old && old.status === 'leave') { speak(c.name + '，今天在家休息呢｜我们等你回来哟！', { mood: 'calm' }); return; }
         S.setAtt(c.id, date, {
           status: 'ok', at: S.nowTime(), method: 'manual',
           temp: '', throat: 'ok', hand: 'ok'
         });
         S.logOp('互动签到（教室端）· ' + c.name + '（' + date + '）');
-        speak(c.name + '，你来啦！｜小名字贴上墙，今天一起玩吧。');
-        kidAttend();
+        kidAttend(c.id);
+        speak('叮咚！' + c.name + '，你到啦！｜小名字贴上墙，今天我们一起开心玩！', { mood: 'cheer' });
       };
     });
   }
@@ -225,7 +339,8 @@
     var chosen = { childId: null, dutyId: null };
 
     function stepWho() {
-      layer.innerHTML = kidHead('今天谁值日', '第一步 · 点你的头像') +
+      layer.dataset.kstep = '1';
+      layer.innerHTML = kidHead('今天谁值日', '第一关 · 点一点你的小头像') +
         '<div class="kgrid">' + kids.map(function (c) {
           return '<button type="button" class="kcell" data-cid="' + c.id + '">' +
             kidAvatar(c) + '<span class="knm">' + esc(c.name) + '</span></button>';
@@ -235,14 +350,15 @@
       $$('.kcell', layer).forEach(function (cell) {
         cell.onclick = function () {
           chosen.childId = cell.dataset.cid;
-          speak('好呀，' + S.child(chosen.childId).name + '，选一项值日吧');
           stepWhat();
+          speak('好呀，' + S.child(chosen.childId).name + '！｜你想做哪一样值日呢？点一张小卡片选一选。', { mood: 'invite' });
         };
       });
     }
 
     function stepWhat() {
-      layer.innerHTML = kidHead('做什么值日', '第二步 · 选一项工作') +
+      layer.dataset.kstep = '2';
+      layer.innerHTML = kidHead('做什么值日', '第二关 · 选一样你拿手的小任务') +
         '<div class="kgrid kgrid-duty">' + duties.map(function (d) {
           return '<button type="button" class="kcell" data-did="' + d.id + '">' +
             '<span class="kic"><svg class="ic"><use href="#ic-' + (d.icon || 'broom') + '"/></svg></span>' +
@@ -254,8 +370,8 @@
       $$('.kcell', layer).forEach(function (cell) {
         cell.onclick = function () {
           chosen.dutyId = cell.dataset.did;
-          speak('选好啦，再选星期几');
           stepWhen();
+          speak('选好啦！｜那你想在哪一天值日呢？', { mood: 'invite' });
         };
       });
     }
@@ -266,7 +382,8 @@
         return S.today(S.dateAdd(i, new Date(wk + 'T00:00:00')));
       });
       var d = S.duty(chosen.dutyId);
-      layer.innerHTML = kidHead('哪一天值日', '第三步 · 选一个日子') +
+      layer.dataset.kstep = '3';
+      layer.innerHTML = kidHead('哪一天值日', '第三关 · 挑一个你喜欢的日子') +
         '<div class="kgrid kgrid-day">' + DAYS.map(function (day, i) {
           var cur = S.dutyLogOf(dates[i]).filter(function (x) { return x.dutyId === chosen.dutyId; })[0];
           var curChild = cur ? S.child(cur.childId) : null;
@@ -283,8 +400,8 @@
           var c = S.child(chosen.childId);
           var idx = $$('.kcell', layer).indexOf(cell);
           S.setDuty(chosen.childId, chosen.dutyId, cell.dataset.date);
-          speak(c.name + '，' + DAYS[idx][1] + '值日排好啦｜你是整理小能手，我们等你哦。');
           closeKidLayer();
+          speak('太棒啦！' + c.name + '，' + DAYS[idx][1] + '就由你来值日啦！｜你是整理小能手，大家谢谢你！', { mood: 'cheer' });
         };
       });
     }
@@ -305,13 +422,18 @@
         return !l.void && !l.voided && l.reason === REASON && (l.at || '').slice(0, 10) === date;
       })[0] || null;
     }
-    function paint() {
+    function paint(justId) {
       var water = (S.db.ui && S.db.ui.water && S.db.ui.water[date]) || {};
-      layer.innerHTML = kidHead('喝水打卡', '点一下你的头像，记一杯水 · 喝满 ' + MAX + ' 杯得一朵小红花') +
+      layer.dataset.kstep = 'water';
+      layer.innerHTML = kidHead('喝水打卡', '点一下你的小头像，记一杯水 · 喝满 ' + MAX + ' 杯送一朵小红花') +
         '<div class="kgrid">' + kids.map(function (c) {
           var n = water[c.id] || 0, full = n >= MAX, got = !!todayFlower(c.id);
-          return '<button type="button" class="kcell' + (full ? ' done' : '') + '" data-cid="' + c.id + '">' +
+          var just = justId && String(c.id) === String(justId);
+          var dots = '';
+          for (var k = 0; k < MAX; k++) dots += '<i' + (k < n ? ' class="on"' : '') + '></i>';
+          return '<button type="button" class="kcell' + (full ? ' done' : '') + (just ? ' just' : '') + '" data-cid="' + c.id + '">' +
             kidAvatar(c) + '<span class="knm">' + esc(c.name) + '</span>' +
+            '<span class="kwater-dots" aria-hidden="true">' + dots + '</span>' +
             '<span class="ktag">' + (n > 0 ? '已喝 ' + n + ' / ' + MAX + ' 杯' : '还没喝') + (got ? ' · 有小花' : '') + '</span>' +
             '</button>';
         }).join('') + '</div>';
@@ -324,16 +446,20 @@
           var ui = S.db.ui || (S.db.ui = {});
           ui.water = ui.water || {}; ui.water[date] = ui.water[date] || {};
           var n = ui.water[date][c.id] || 0;
-          if (n >= MAX) { speak(c.name + '，你今天已经喝够' + MAX + '杯水啦！'); return; }
+          if (n >= MAX) { speak(c.name + '，你今天已经喝够' + MAX + '杯水啦！｜真是喝水小达人！', { mood: 'cheer' }); return; }
           n += 1;
           ui.water[date][c.id] = n;
           if (n === MAX && !todayFlower(c.id)) {
-            speak(c.name + '，喝满' + MAX + '杯水啦｜送你一朵小红花，真棒！');
+            S.save();
+            paint(c.id);
+            speak('哇！' + c.name + '喝满' + MAX + '杯水啦！｜送你一朵小红花，身体棒棒！', { mood: 'cheer' });
             window.App.give(c.id, 1, REASON, [], function () { S.save(); if (window.App.route === 'kidwall') paint(); else closeKidLayer(); });
           } else {
             S.save();
-            paint();
-            speak(c.name + '，喝了一杯水，第' + n + '杯啦｜多喝水，身体棒。');
+            paint(c.id);
+            speak(n === 1
+              ? '咕咚咕咚！' + c.name + '喝了一杯水｜第1杯啦，多喝水身体棒！'
+              : c.name + '，又喝了一杯水｜这是第' + n + '杯，真棒！', { mood: 'cheer' });
           }
         };
       });
@@ -345,9 +471,9 @@
   /** 教室端底部图标：签到 / 值日 / 喝水一律走儿童面板（展示与互动模式一致），其余交给页面路由 */
   function handleKidTab(b) {
     var r = b.dataset.r;
-    if (r === 'attend') { kidAttend(); speak('我们来签到啦'); }
-    else if (r === 'duty') { kidDuty(); speak('来选值日吧'); }
-    else if (r === 'water') { kidWater(); speak('我们来喝水打卡吧'); }
+    if (r === 'attend') { kidAttend(); speak('小朋友们，我们来签到啦！｜找到自己的小头像，轻轻点一下。', { mood: 'invite' }); }
+    else if (r === 'duty') { kidDuty(); speak('今天的值日小帮手是谁呀？｜点一点你的小头像来报名吧！', { mood: 'invite' }); }
+    else if (r === 'water') { kidWater(); speak('小朋友们，来喝水打卡啦！｜点一下自己的小头像，记下一杯水。', { mood: 'invite' }); }
     else return false;
     $$('.ctabs button').forEach(function (x) { x.classList.toggle('on', x === b); });
     return true;
@@ -430,7 +556,7 @@
     function refreshWall() {
       closeKidLayer();
       if (A) A.go('kidwall');
-      speak('新照片真好看！');
+      speak('哇，新照片真好看！我们一起来看一看吧。', { mood: 'cheer' });
     }
     function inlineFail(msg, retry) {
       var layer = ensureKidLayer();
@@ -481,11 +607,11 @@
         c.color = colors[(idx + 1 + colors.length) % colors.length];
         var r = S.save();
         if (r && r.ok === false) { inlineFail('颜色没存上，原来的还在', showEdit); return; }
-        refreshWall(); speak('换颜色啦，真好看！');
+        refreshWall(); speak('换了一个新颜色，真好看！', { mood: 'cheer' });
       };
       $('#keLock', layer).onclick = function () {
         inlineFail('姓名由老师在孩子名册里修改', showEdit);
-        speak('名字请老师来改哦');
+        speak('名字呀，要请老师来帮忙改哦。', { mood: 'calm' });
       };
     }
     if (mode === 'kids') {
@@ -498,7 +624,7 @@
       layer.classList.add('open');
       applyBg(layer);
       bindBack(function () { closeKidLayer(); });
-      $('#keYes', layer).onclick = function () { speak('老师来啦！'); showEdit(); };
+      $('#keYes', layer).onclick = function () { speak('老师来啦！小朋友们坐坐好。', { mood: 'calm' }); showEdit(); };
       $('#keNo', layer).onclick = function () { closeKidLayer(); };
     } else showEdit();
   }
@@ -545,7 +671,15 @@
         if (!b) return;
         if (handleKidTab(b)) { e.stopPropagation(); e.preventDefault(); return; }
         if (mode !== 'kids') return;
-        speak(LABELS[b.dataset.r] || '');
+        var TAB_TALK = {
+          pick: '我们来抽签啦！｜看看今天的小幸运是谁呢？',
+          group: '我们来分组啦！｜看看你和哪个好朋友在一组。',
+          gift: '欢迎来到礼物屋！｜看看你的小红花能换什么小礼物。',
+          praise: '哇，今天又有小朋友得到表扬啦！｜我们一起来听听。',
+          cd: '我们来玩倒计时吧！｜准备好了吗？'
+        };
+        var r = b.dataset.r;
+        speak(TAB_TALK[r] || (LABELS[r] ? '我们一起来看' + LABELS[r] + '吧！' : ''), { mood: 'invite' });
       }, true);
     }
 
@@ -558,6 +692,10 @@
     attach: attach,
     apply: apply,
     speak: speak,
+    previewVoice: previewVoice,
+    zhVoices: zhVoices,
+    packs: VOICE_PACKS,
+    styles: VOICE_STYLES,
     get mode() { return mode; }
   };
 })();

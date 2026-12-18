@@ -36,7 +36,7 @@
 
   /** 三端在同一页面内切换：不重载页面，避免禁用存储的环境丢失数据 */
   function start(role) {
-    $$('.ctabs,.cdevtag,.petals-wrap,#aboutCorner').forEach(function (e) { e.remove(); });
+    $$('.ctabs,.cdevtag,.petals-wrap,#aboutCorner,.sg-decor').forEach(function (e) { e.remove(); });
     UI.close && UI.close();
     hideNav(true);
     document.body.classList.remove('about-open', 'cpick-open');
@@ -51,6 +51,8 @@
     if (role === 'classroom') classroom();
     else if (role === 'parent') parent();
     else teacher();
+    if (window.Theme) Theme.apply();
+    if (window.Ambient) Ambient.mount();
   }
   function goHash(h) {
     if (location.hash === h) start(detectRole());
@@ -110,8 +112,7 @@
   function teacher() {
     /* 云端权限标志来自 platform JWT claims（Cloud.roleOfSession 优先读，回退会话元数据），非入口传参；本地 PIN 分支与此无关 */
     if (!S.teacherLoggedIn() && !(window.Cloud && Cloud.hasRoleSession('teacher'))) {
-      if (window.Cloud && Cloud.canUseCloud()) cloudGate('teacher');
-      else loginScreen();
+      loginScreen();
       return;
     }
     hideNav(false);
@@ -119,36 +120,154 @@
     footLinks();
   }
 
-  function loginScreen() {
+  function loginScreen(notify) {
     hideNav(true);
-    $('#view').innerHTML =
-      '<div class="gate">' +
-      '<div class="gate-logo"><img src="assets/bloom.svg" class="gate-bloom" alt="小红花"></div>' +
-      '<h1>拾光 · 班级工作台</h1>' +
-      '<div class="small muted">' + esc(S.db.meta.school || '') + ' · ' + esc(S.db.meta.className || '') + '</div>' +
-      '<div class="field mt16"><label>教师口令</label>' +
-      '<input class="inp" id="pin" type="password" inputmode="numeric" placeholder="6 位以内数字" autocomplete="off"></div>' +
-      '<button class="btn primary big mt16" id="go" style="width:100%">' +
-      '<svg class="ic"><use href="#ic-login"/></svg>进入教师端</button>' +
-      '<div id="err" class="small mt8" style="color:var(--red-d);min-height:20px"></div>' +
-      '<div class="gate-links mt16">' +
-      '<a href="#/classroom"><svg class="ic"><use href="#ic-screen"/></svg>教室端（大屏 / 门口机）</a>' +
-      '<a href="#/parent"><svg class="ic"><use href="#ic-parent"/></svg>家长端（看自己孩子）</a>' +
-      '</div>' +
-      '<div class="gate-note">默认口令 1234，进入后请在「设置 → 安全与设备」里改掉。<br>' +
-      '教师端是唯一能看到全班数据、能改规则的一端。</div>' +
-      '</div>';
-    var go = $('#go'), pin = $('#pin');
-    function tryLogin() {
-      if (S.loginTeacher(pin.value.trim())) {
+    var m = S.db.meta || {};
+    var logo = (window.Theme && Theme.logoSrc) ? Theme.logoSrc() : 'assets/bloom.svg';
+    var view = S.pinNeedInit && S.pinNeedInit() ? 'setup' : 'login';
+    var forgotMode = 'qa';
+    var msg = notify || '';
+
+    function shell(inner, cls) {
+      return '<div class="gate gate-identity gate-auth ' + (cls || '') + '">' +
+        '<div class="ga-deco ga-d1"></div><div class="ga-deco ga-d2"></div><div class="ga-deco ga-d3"></div>' +
+        '<div class="gate-logo"><img src="' + esc(logo) + '" class="gate-bloom" alt="班级标志"></div>' +
+        '<div class="ga-school">' + esc(m.school || '拾光') + '</div>' +
+        '<div class="ga-class">' + esc(m.className || '班级工作台') +
+        (m.motto ? ' · ' + esc(m.motto) : '') + '</div>' +
+        inner + '</div>';
+    }
+    function backLinks(extra) {
+      return '<div class="gate-links mt16">' +
+        (extra || '') +
+        '<a href="#/classroom"><svg class="ic"><use href="#ic-screen"/></svg>进入教室大屏</a></div>';
+    }
+
+    function renderSetup() {
+      $('#view').innerHTML = shell(
+        '<div class="ga-title">第一次使用，先给后台加把锁</div>' +
+        '<div class="ga-sub">设置一个属于自己的管理密码，之后每次进入后台都要输入它。</div>' +
+        '<div class="field mt16"><label>新管理密码（4–12 位数字）</label>' +
+        '<input class="inp ga-inp" id="setPin" type="password" inputmode="numeric" maxlength="12" placeholder="请输入新密码" autocomplete="new-password"></div>' +
+        '<div class="field mt8"><label>再输一次</label>' +
+        '<input class="inp ga-inp" id="setPin2" type="password" inputmode="numeric" maxlength="12" placeholder="请再次输入" autocomplete="new-password"></div>' +
+        '<div class="ga-qa-box"><div class="ga-qa-title"><svg class="ic"><use href="#ic-shield"/></svg>密保问题（选填，忘记密码时用）</div>' +
+        '<div class="fgrid"><div class="field"><label>问题</label><select class="sel" id="setQ">' +
+        '<option>我最喜欢的小动物是什么？</option><option>我最喜欢的颜色是什么？</option>' +
+        '<option>我的老家在哪个城市？</option><option>我小学的名字是什么？</option></select></div>' +
+        '<div class="field"><label>答案</label><input class="inp" id="setA" placeholder="留空就不设置密保" autocomplete="off"></div></div></div>' +
+        '<button class="btn primary big mt16 ga-main" id="setupGo"><svg class="ic"><use href="#ic-save"/></svg>保存密码并进入后台</button>' +
+        '<div id="err" class="ga-err"></div>' +
+        '<div class="gate-note">忘记密码时，可用密保问题或内置应急密码 <b>112233</b> 进入后台后修改。<br>' +
+        '密码只保存在这台电脑上，不会上传网络。</div>',
+        'gate-setup');
+      var p1 = $('#setPin'), p2 = $('#setPin2'), a = $('#setA');
+      function submit() {
+        var x = p1.value.trim(), y = p2.value.trim();
+        if (!/^\d{4,12}$/.test(x)) { $('#err').textContent = '密码请使用 4–12 位数字'; p1.focus(); return; }
+        if (x !== y) { $('#err').textContent = '两次输入的密码不一样，请再检查一下'; p2.value = ''; p2.focus(); return; }
+        var ans = a.value.trim();
+        var r = S.initPin(x, ans ? $('#setQ').value : '', ans);
+        if (!r.ok) { $('#err').textContent = r.msg; return; }
+        S.loginTeacher(x);
         try { history.replaceState(null, '', location.pathname + location.search + '#/teacher'); } catch (e) { }
+        if (window.UI && UI.toast) UI.toast('后台密码已设置', 'ok');
         start('teacher');
       }
-      else { $('#err').textContent = '口令不对'; pin.value = ''; pin.focus(); }
+      $('#setupGo').onclick = submit;
+      p2.onkeydown = function (e) { if (e.key === 'Enter') submit(); };
+      a.onkeydown = function (e) { if (e.key === 'Enter') submit(); };
+      setTimeout(function () { try { p1.focus(); } catch (e) { } }, 80);
     }
-    go.onclick = tryLogin;
-    pin.onkeydown = function (e) { if (e.key === 'Enter') tryLogin(); };
-    setTimeout(function () { pin.focus(); }, 60);
+
+    function renderLogin() {
+      $('#view').innerHTML = shell(
+        '<div class="ga-title">后台管理验证</div>' +
+        '<div class="ga-sub">输入管理密码，进入大屏的班级管理后台。</div>' +
+        (msg ? '<div class="ga-msg">' + esc(msg) + '</div>' : '') +
+        '<div class="field mt16"><label>管理密码</label>' +
+        '<div class="ga-pin-wrap"><input class="inp ga-inp ga-pin" id="pin" type="password" inputmode="numeric" maxlength="12" placeholder="请输入管理密码" autocomplete="off">' +
+        '<button type="button" class="ga-eye" id="pinEye" aria-label="显示密码">显示</button></div></div>' +
+        '<button class="btn primary big mt16 ga-main" id="go"><svg class="ic"><use href="#ic-login"/></svg>进入管理后台</button>' +
+        '<div id="err" class="ga-err"></div>' +
+        '<div class="ga-row-links"><button type="button" class="ga-textbtn" id="forgotBtn">忘记密码？</button>' +
+        '<button type="button" class="ga-textbtn" id="setupAgain">重新设置密码</button></div>' +
+        backLinks() +
+        '<div class="gate-note">忘记密码可用密保问题找回，也可用内置应急密码 <b>112233</b> 进入后台后立即修改。</div>',
+        'gate-login');
+      var go = $('#go'), pin = $('#pin'), eye = $('#pinEye');
+      function tryLogin() {
+        var val = pin.value.trim();
+        if (S.loginTeacher(val)) {
+          try { history.replaceState(null, '', location.pathname + location.search + '#/teacher'); } catch (e) { }
+          if (val === S.EMERGENCY_PIN && window.UI && UI.toast) UI.toast('已使用内置应急密码登录，请尽快到「设置 → 安全与设备」修改密码', 'warn');
+          start('teacher');
+        } else { $('#err').textContent = '密码不对，请重新输入'; pin.value = ''; pin.focus(); }
+      }
+      go.onclick = tryLogin;
+      pin.onkeydown = function (e) { if (e.key === 'Enter') tryLogin(); };
+      eye.onclick = function () {
+        var show = pin.type === 'password';
+        pin.type = show ? 'text' : 'password';
+        eye.textContent = show ? '隐藏' : '显示';
+        eye.setAttribute('aria-label', show ? '隐藏密码' : '显示密码');
+      };
+      $('#forgotBtn').onclick = function () { view = 'forgot'; forgotMode = (S.getSecurity && S.getSecurity().hasAnswer) ? 'qa' : 'emg'; renderForgot(); };
+      $('#setupAgain').onclick = function () { view = 'setup'; renderSetup(); };
+      setTimeout(function () { try { pin.focus(); } catch (e) { } }, 80);
+    }
+
+    function renderForgot() {
+      var sec = S.getSecurity ? S.getSecurity() : { hasAnswer: false };
+      if (!sec.hasAnswer) forgotMode = 'emg';
+      var tabs = sec.hasAnswer ?
+        '<div class="ga-tabs"><button type="button" class="' + (forgotMode === 'qa' ? 'on' : '') + '" data-fm="qa">密保问题找回</button>' +
+        '<button type="button" class="' + (forgotMode === 'emg' ? 'on' : '') + '" data-fm="emg">应急密码 112233</button></div>' : '';
+      var body = '';
+      if (forgotMode === 'qa') {
+        body = '<div class="ga-qline"><span class="small muted">我的密保问题</span><b>' + esc(sec.question || '') + '</b></div>' +
+          '<div class="field mt12"><label>密保答案</label><input class="inp" id="fgA" placeholder="请输入当时的答案" autocomplete="off"></div>' +
+          '<div class="field mt8"><label>新密码（4–12 位数字）</label><input class="inp ga-inp" id="fgP" type="password" inputmode="numeric" maxlength="12" placeholder="请输入新密码" autocomplete="new-password"></div>' +
+          '<div class="field mt8"><label>再输一次新密码</label><input class="inp ga-inp" id="fgP2" type="password" inputmode="numeric" maxlength="12" placeholder="请再次输入" autocomplete="new-password"></div>' +
+          '<button class="btn primary big mt16 ga-main" id="fgGo"><svg class="ic"><use href="#ic-shield"/></svg>验证密保并重置密码</button>';
+      } else {
+        body = '<div class="ga-emg-tip"><svg class="ic"><use href="#ic-info"/></svg>输入内置应急密码 <b>112233</b>，验证后设置新密码。数据不会丢失。</div>' +
+          '<div class="field mt12"><label>内置应急密码</label><input class="inp ga-inp" id="fgE" type="password" inputmode="numeric" maxlength="12" placeholder="请输入 112233" autocomplete="off"></div>' +
+          '<div class="field mt8"><label>新密码（4–12 位数字）</label><input class="inp ga-inp" id="fgP" type="password" inputmode="numeric" maxlength="12" placeholder="请输入新密码" autocomplete="new-password"></div>' +
+          '<div class="field mt8"><label>再输一次新密码</label><input class="inp ga-inp" id="fgP2" type="password" inputmode="numeric" maxlength="12" placeholder="请再次输入" autocomplete="new-password"></div>' +
+          '<button class="btn primary big mt16 ga-main" id="fgGo"><svg class="ic"><use href="#ic-shield"/></svg>验证并重置密码</button>';
+      }
+      $('#view').innerHTML = shell(
+        '<div class="ga-title">找回管理密码</div>' +
+        '<div class="ga-sub">验证通过后可以设置一个新密码，孩子数据和班级记录都会保留。</div>' +
+        tabs + body +
+        '<div id="err" class="ga-err"></div>' +
+        '<div class="ga-row-links"><button type="button" class="ga-textbtn" id="backLogin">返回登录</button></div>',
+        'gate-forgot');
+      $$('.ga-tabs [data-fm]').forEach(function (b) {
+        b.onclick = function () { forgotMode = b.dataset.fm; renderForgot(); };
+      });
+      $('#backLogin').onclick = function () { view = 'login'; renderLogin(); };
+      var go = $('#fgGo');
+      function submit() {
+        var p = $('#fgP').value.trim(), p2 = $('#fgP2').value.trim();
+        if (!/^\d{4,12}$/.test(p)) { $('#err').textContent = '新密码请使用 4–12 位数字'; $('#fgP').focus(); return; }
+        if (p !== p2) { $('#err').textContent = '两次输入的新密码不一样'; $('#fgP2').value = ''; $('#fgP2').focus(); return; }
+        if (forgotMode === 'qa') {
+          if (!S.checkSecurityAnswer($('#fgA').value)) { $('#err').textContent = '密保答案不对，再想想看'; $('#fgA').focus(); return; }
+        } else {
+          if ($('#fgE').value.trim() !== S.EMERGENCY_PIN) { $('#err').textContent = '应急密码不对'; $('#fgE').focus(); return; }
+        }
+        var r = S.resetPinByRecovery(p);
+        if (!r.ok) { $('#err').textContent = r.msg; return; }
+        if (window.UI && UI.toast) UI.toast('密码已重置，请用新密码登录', 'ok');
+        renderLogin();
+      }
+      go.onclick = submit;
+      var last = $('#fgP2'); if (last) last.onkeydown = function (e) { if (e.key === 'Enter') submit(); };
+    }
+
+    if (view === 'setup') renderSetup(); else renderLogin();
   }
 
   function footLinks() {
@@ -159,11 +278,13 @@
     d.className = 'foot-links';
     d.style.cssText = 'margin-top:8px;display:flex;flex-direction:column;gap:4px';
     d.innerHTML =
-      '<a href="#/classroom" style="font-size:11.5px"><svg class="ic"><use href="#ic-screen"/></svg> 教室端</a>' +
-      '<a href="#/parent" style="font-size:11.5px"><svg class="ic"><use href="#ic-parent"/></svg> 家长端</a>' +
+      '<a href="#/classroom" style="font-size:11.5px"><svg class="ic"><use href="#ic-screen"/></svg> 教室大屏</a>' +
+      '<a href="#" id="themeLinkT" style="font-size:11.5px"><svg class="ic"><use href="#ic-sticker"/></svg> 主题与外观</a>' +
       '<a href="#" id="logoutT" style="font-size:11.5px;color:var(--ink3)"><svg class="ic"><use href="#ic-logout"/></svg> 退出登录</a>';
     n.appendChild(d);
     var lo = $('#logoutT', d);
+    var tl = $('#themeLinkT', d);
+    if (tl) tl.onclick = function (e) { e.preventDefault(); A.state.stab = 'theme'; A.go('setting'); };
     if (lo) lo.onclick = function (e) {
       e.preventDefault();
       if (window.Cloud) { Cloud.signOut(); Cloud.clearRoleSessions(); Cloud.resetLocalChoice(); }
@@ -350,10 +471,25 @@
       return '<button data-r="' + t[0] + '"><svg class="ic"><use href="#ic-' + t[2] + '"/></svg>' + t[1] + '</button>';
     }).join('');
     document.body.appendChild(bar);
+    var decor = document.createElement('div');
+    decor.className = 'sg-decor';
+    decor.setAttribute('aria-hidden', 'true');
+    decor.innerHTML =
+      '<img class="d-sun" src="assets/decor/sun.png" alt="">' +
+      '<img class="d-cloud d-c1" src="assets/decor/cloud.png" alt="">' +
+      '<img class="d-cloud d-c2" src="assets/decor/cloud.png" alt="">' +
+      '<img class="d-rainbow" src="assets/decor/rainbow.png" alt="">' +
+      '<img class="d-balloons" src="assets/decor/balloons.png" alt="">' +
+      '<img class="d-bear" src="assets/decor/bear.png" alt="">' +
+      '<img class="d-bunny" src="assets/decor/bunny.png" alt="">' +
+      '<img class="d-grass" src="assets/decor/grass.png" alt="">' +
+      '<span class="d-hill d-h1"></span><span class="d-hill d-h2"></span>';
+    document.body.appendChild(decor);
     var tag = document.createElement('div');
     tag.className = 'cdevtag';
+    var miniLogo = (S.db.meta && S.db.meta.logo) ? '<img class="cdev-mini-logo" src="' + esc(S.db.meta.logo) + '" alt="">' : '';
     tag.innerHTML = '<svg class="ic"><use href="#ic-device"/></svg> ' +
-      '<span class="cdev-label">' + esc(label) + '</span>' +
+      '<span class="cdev-label">' + miniLogo + '<span class="cdev-label-txt">' + esc(label) + '</span></span>' +
       '<button type="button" class="cdev-act" id="classSwitch" aria-label="切换班级">' +
       '<svg class="ic"><use href="#ic-users"/></svg>切换班级</button>' +
       '<button type="button" class="cdev-act" id="aboutOpen" aria-label="关于拾光">' +
@@ -440,6 +576,7 @@
     };
     markReadonly();
     if (window.ClassroomMode) window.ClassroomMode.attach();
+    if (window.Theme) Theme.apply();
   }
 
   /** 教室端倒计时：选时长后全屏投影 */

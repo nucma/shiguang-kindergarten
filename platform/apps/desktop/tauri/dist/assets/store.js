@@ -56,7 +56,16 @@
   function pad(n) { return n < 10 ? '0' + n : '' + n; }
   function today(d) { d = d || new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
   function nowTime(d) { d = d || new Date(); return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
-  function iso(d) { return (d || new Date()).toISOString(); }
+  /* 本地时间带时区偏移：前 10 位=本地日期、11–16 位=本地时分。
+     不能用 toISOString()（UTC）—— 北京时间 0–8 点记账会被算到昨天，表扬/喝水当天统计全错位。 */
+  function iso(d) {
+    d = d || new Date();
+    var off = -d.getTimezoneOffset(), sign = off >= 0 ? '+' : '-', a = Math.abs(off);
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) +
+      'T' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()) +
+      '.' + ('00' + d.getMilliseconds()).slice(-3) +
+      sign + pad(Math.floor(a / 60)) + ':' + pad(a % 60);
+  }
   function dateAdd(days, from) {
     var d = from ? new Date(from) : new Date(); d.setDate(d.getDate() + days); return d;
   }
@@ -172,7 +181,8 @@
   function seed() {
     var db = {
       version: 1,
-      meta: { className: '太阳花班', school: '第三实验幼儿园', createdAt: iso() },
+      meta: { className: '太阳花班', school: '第三实验幼儿园', createdAt: iso(),
+        logo: '', motto: '', philosophy: '', feature: '', contact: '' },
       children: [], ledger: [], attendance: [], dutyLog: [], redeems: [], teachers: [],
       tags: clone(DEFAULT_TAGS), duties: clone(DEFAULT_DUTIES), gifts: clone(DEFAULT_GIFTS),
       config: {
@@ -185,10 +195,18 @@
         },
         duty: { perTask: 1, allDoneBonus: 1, autoRoll: true },
         safety: { tapWindowSec: 3, batchOn: false },
-        term: { name: '2026 秋季学期', start: today(dateAdd(-30)), carryOver: false }
+        term: { name: '2026 秋季学期', start: today(dateAdd(-30)), carryOver: false },
+        appearance: {
+          mode: 'light', preset: 'sky', mascot: 'lucky', mascotCustom: '',
+          luckyColor: '#FF8B84', luckyAnimal: 'rabbit', luckySymbol: 'flower',
+          luckyWord: '每天进步一点点', zodiacBg: 'lucky'
+        },
+        voice: { pack: 'auto', style: 'full' }
       },
       auth: {
         teacherPin: '1234',          // 教师端登录口令
+        pinSet: false,               // 首次打开提醒自定义后台密码
+        security: { question: '', answerHash: '' },
         deviceSeed: uid('dv'),       // 教室端授权码种子
         devices: []                  // 已授权的教室设备
       },
@@ -277,6 +295,7 @@
     if (!DB.config) DB.config = {};
     if (!DB.config.grades) DB.config.grades = clone(GRADE_RULES);
     if (!DB.meta) DB.meta = { className: '太阳花班', school: '', createdAt: iso() };
+    ['logo', 'motto', 'philosophy', 'feature', 'contact'].forEach(function (k) { if (DB.meta[k] == null) DB.meta[k] = ''; });
     if (!DB.children) DB.children = [];
     ['tags', 'duties', 'gifts', 'teachers', 'attendance', 'dutyLog', 'redeems'].forEach(function (k) {
       if (!DB[k]) DB[k] = [];
@@ -291,6 +310,10 @@
     if (!c.term.start) c.term.start = today();
     if (c.term.carryOver == null) c.term.carryOver = false;
     if (!c.storage) c.storage = { keepPhotoDays: 3 };
+    if (!c.appearance) c.appearance = { mode: 'light', preset: 'sky', mascot: 'lucky', mascotCustom: '', luckyColor: '#FF8B84', luckyAnimal: 'rabbit', luckySymbol: 'flower', luckyWord: '每天进步一点点', zodiacBg: 'lucky' };
+    if (!c.voice) c.voice = { pack: 'auto', style: 'full' };
+    if (!c.voice.pack) c.voice.pack = 'auto';
+    if (!c.voice.style) c.voice.style = 'full';
     Object.keys(GRADE_RULES).forEach(function (k) {
       var g = GRADE_RULES[k];
       if (!c.grades[k]) c.grades[k] = clone(g);
@@ -300,6 +323,8 @@
     if (!DB.auth.devices) DB.auth.devices = [];
     if (!DB.auth.deviceSeed) DB.auth.deviceSeed = uid('dv');
     if (!DB.auth.teacherPin) DB.auth.teacherPin = '1234';
+    if (!DB.auth.security) DB.auth.security = { question: '', answerHash: '' };
+    if (DB.auth.pinSet == null) DB.auth.pinSet = DB.auth.teacherPin !== '1234';
     if (!DB.ui) DB.ui = { icons: {}, treeBg: '' };
     if (!DB.ui.icons) DB.ui.icons = {};
     if (!DB.ui.settled) DB.ui.settled = {};
@@ -452,6 +477,43 @@
   }
   function reset() { DB = seed(); MEDIA = {}; if (window.Care && Care.init) Care.init(); save(); saveMedia(); }
   /** 导出时把照片内联回去，保证备份可迁移 */
+  function csvCell(v) {
+    var s = String(v == null ? '' : v);
+    return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  }
+  function csvLine(arr) { return arr.map(csvCell).join(','); }
+  function exportChildrenCSV() {
+    var rows = ['姓名,性别,状态,小红花余额,大红花,打卡次数,家长口令,备注'];
+    DB.children.forEach(function (c) {
+      var st = (c.active === false) ? '停用' : '在册';
+      var att = DB.attendance.filter(function (a) { return a.childId === c.id; }).length;
+      rows.push(csvLine([c.name, c.gender === 'b' ? '男' : '女', st, balance(c.id), bigOf(c.id), att, c.parentCode || '', c.note || '']));
+    });
+    return '\uFEFF' + rows.join('\r\n') + '\r\n';
+  }
+  function exportLedgerCSV() {
+    var rows = ['日期,时间,姓名,变动,原因,标签,状态'];
+    DB.ledger.forEach(function (l) {
+      var c = child(l.childId) || {};
+      var at = String(l.at || '');
+      rows.push(csvLine([at.slice(0, 10), at.slice(11, 16), c.name || '', l.delta,
+        l.reason || '', (l.tags || []).map(tagName).join(' / '), l.void ? '已撤销' : '有效']));
+    });
+    return '\uFEFF' + rows.join('\r\n') + '\r\n';
+  }
+  function backupSummary(text) {
+    var o = JSON.parse(text);
+    if (!o || !o.children || !o.ledger) throw new Error('不是有效的拾光备份文件');
+    var m = o.meta || {};
+    return {
+      school: m.school || '', className: m.className || '',
+      children: o.children.length, ledger: o.ledger.length,
+      attendance: (o.attendance || []).length, gifts: (o.gifts || []).length,
+      redeems: (o.redeems || []).length,
+      exportedAt: m.createdAt || '', hasMedia: !!(o.__media && Object.keys(o.__media).length)
+    };
+  }
+
   function exportJSON() {
     var o = JSON.parse(JSON.stringify(DB));
     var m = {};
@@ -783,8 +845,13 @@
 
   /* ---------------- 三端鉴权 ---------------- */
   var SESSION = null;   // 仅内存，不落盘
+  var EMERGENCY_PIN = '112233';   // 内置应急密码：忘记自定义密码时仍可进入后台
+  function verifyTeacherPin(pin) {
+    pin = String(pin || '').trim();
+    return pin === DB.auth.teacherPin || pin === EMERGENCY_PIN;
+  }
   function loginTeacher(pin) {
-    if (pin === DB.auth.teacherPin) {
+    if (verifyTeacherPin(pin)) {
       SESSION = { role: 'teacher', at: iso() };
       try { sessionStorage.setItem('sg_role', 'teacher'); } catch (e) { }
       return true;
@@ -801,9 +868,49 @@
     SESSION = null;
     try { sessionStorage.removeItem('sg_role'); } catch (e) { }
   }
+  function pinNeedInit() { return !DB.auth.pinSet; }
+  function validPin(p) { return /^\d{4,12}$/.test(String(p || '').trim()); }
+  function initPin(newPin, question, answer) {
+    newPin = String(newPin || '').trim();
+    if (!validPin(newPin)) return { ok: false, msg: '密码请用 4–12 位数字' };
+    DB.auth.teacherPin = newPin;
+    DB.auth.pinSet = true;
+    if (question && answer) DB.auth.security = { question: String(question).trim(), answerHash: hashAnswer(answer) };
+    save();
+    return { ok: true };
+  }
   function setPin(oldPin, newPin) {
-    if (oldPin !== DB.auth.teacherPin) return false;
-    DB.auth.teacherPin = newPin; save(); return true;
+    oldPin = String(oldPin || '').trim(); newPin = String(newPin || '').trim();
+    if (!verifyTeacherPin(oldPin)) return { ok: false, msg: '原密码不对' };
+    if (!validPin(newPin)) return { ok: false, msg: '新密码请用 4–12 位数字' };
+    DB.auth.teacherPin = newPin; DB.auth.pinSet = true; save();
+    return { ok: true };
+  }
+  function hashAnswer(s) {
+    var t = String(s == null ? '' : s).trim().toLowerCase().replace(/\s+/g, '');
+    var h = 2166136261;
+    for (var i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+    return 'h' + h.toString(36);
+  }
+  function setSecurity(question, answer) {
+    question = String(question || '').trim(); answer = String(answer || '').trim();
+    if (!question || !answer) return { ok: false, msg: '密保问题和答案都要填写' };
+    DB.auth.security = { question: question, answerHash: hashAnswer(answer) };
+    save(); return { ok: true };
+  }
+  function getSecurity() {
+    var s = DB.auth.security || {};
+    return { question: s.question || '', hasAnswer: !!s.answerHash };
+  }
+  function checkSecurityAnswer(answer) {
+    var s = DB.auth.security || {};
+    return !!s.answerHash && hashAnswer(answer) === s.answerHash;
+  }
+  function resetPinByRecovery(newPin) {
+    newPin = String(newPin || '').trim();
+    if (!validPin(newPin)) return { ok: false, msg: '新密码请用 4–12 位数字' };
+    DB.auth.teacherPin = newPin; DB.auth.pinSet = true; save();
+    return { ok: true };
   }
 
   /** 教室端授权码：长期码 + 当日码（seed + 日期哈希，可离线校验） */
@@ -972,6 +1079,7 @@
     weekKey: weekKey, clone: clone, pad: pad, COLORS: COLORS,
     get db() { return DB; },
     load: load, save: save, reset: reset, exportJSON: exportJSON, importJSON: importJSON, seed: seed,
+    exportChildrenCSV: exportChildrenCSV, exportLedgerCSV: exportLedgerCSV, backupSummary: backupSummary,
     rolloverTerm: rolloverTerm,
     img: img, putImage: putImage, dropImage: dropImage, clearMedia: clearMedia,
     pruneAttPhoto: pruneAttPhoto, keepDays: keepDays, usage: usage, LS: LS,
@@ -990,6 +1098,9 @@
     zeroAlert: zeroAlert, weekTrend: weekTrend, classTagStat: classTagStat,
     settleAttendance: settleAttendance, settledDates: settledDates, cmpTime: cmpTime,
     loginTeacher: loginTeacher, teacherLoggedIn: teacherLoggedIn, logoutTeacher: logoutTeacher, setPin: setPin,
+    verifyTeacherPin: verifyTeacherPin, pinNeedInit: pinNeedInit, initPin: initPin, validPin: validPin,
+    setSecurity: setSecurity, getSecurity: getSecurity, checkSecurityAnswer: checkSecurityAnswer,
+    resetPinByRecovery: resetPinByRecovery, EMERGENCY_PIN: EMERGENCY_PIN,
     deviceCode: deviceCode, verifyDeviceCode: verifyDeviceCode, bindDevice: bindDevice,
     deviceBound: deviceBound, unbindDevice: unbindDevice,
     findByParentCode: findByParentCode, resetParentCode: resetParentCode,
