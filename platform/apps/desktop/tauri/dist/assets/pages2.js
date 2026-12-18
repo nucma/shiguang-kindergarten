@@ -1377,10 +1377,10 @@
      不放任何孩子数据；除「清空日志」外全部只读。
      ========================================================= */
   var UPDATE_SRC = [
-    { name: 'GitHub', api: 'https://api.github.com/repos/nucma/shiguang-kindergarten/releases/latest',
-      repo: 'https://github.com/nucma/shiguang-kindergarten' },
     { name: 'Gitee', api: 'https://gitee.com/api/v5/repos/nucma/shiguang-kindergarten/releases/latest',
-      repo: 'https://gitee.com/nucma/shiguang-kindergarten' }
+      repo: 'https://gitee.com/nucma/shiguang-kindergarten' },
+    { name: 'GitHub', api: 'https://api.github.com/repos/nucma/shiguang-kindergarten/releases/latest',
+      repo: 'https://github.com/nucma/shiguang-kindergarten' }
   ];
   var UPDATE_TIMEOUT = 8000;
 
@@ -1458,7 +1458,7 @@
     }
     return null;
   }
-  // 双源冗余：先 GitHub，失败 / 无可下载资产再 Gitee；返回最高版本 + 一个可用安装包
+  // 双源冗余：先 Gitee（国内可直连），失败 / 无可下载资产再 GitHub；返回最高版本 + 一个可用安装包
   function tryUpdate(i, acc) {
     acc = acc || { release: null, asset: null };
     if (i >= UPDATE_SRC.length) {
@@ -1599,15 +1599,15 @@
       '</div></section>' +
 
       '<section class="panel about-card ab-update"><div class="p-h"><span class="ic"><svg class="ic"><use href="#ic-refresh"/></svg></span>' +
-      '<h3>检测在线更新</h3><div class="right"><span class="small muted">GitHub 优先 · Gitee 备用</span></div></div><div class="p-b">' +
+      '<h3>检测在线更新</h3><div class="right"><span class="small muted">Gitee 优先 · GitHub 备用</span></div></div><div class="p-b">' +
       '<div class="about-upd-state" id="updState" role="status" aria-live="polite">' + updHTML(st) + '</div>' +
       '<div class="row about-src">' +
       '<button class="btn primary" id="updCheck"><svg class="ic"><use href="#ic-refresh"/></svg>检测更新</button>' +
-      '<a class="btn" href="' + UPDATE_SRC[0].repo + '" target="_blank" rel="noopener">GitHub 仓库</a>' +
-      '<a class="btn" href="' + UPDATE_SRC[1].repo + '" target="_blank" rel="noopener">Gitee 仓库</a></div>' +
+      '<a class="btn" href="' + UPDATE_SRC[1].repo + '" target="_blank" rel="noopener">GitHub 仓库</a>' +
+      '<a class="btn" href="' + UPDATE_SRC[0].repo + '" target="_blank" rel="noopener">Gitee 仓库</a></div>' +
       '<div class="small muted mt8">' + (isDesktop()
-        ? '发现新版本后由桌面版在后台下载到更新目录，状态区显示真实进度；下载完成后需你点「立即安装」，安装时系统会弹出提示（UAC），请点「是」。应用不会自动运行或安装任何程序。优先查 GitHub，失败再查 Gitee；8 秒超时。离线环境请手动打开仓库查看。'
-        : '发现新版本会自动下载安装包到浏览器下载目录，下载后请手动双击安装（不会自动运行）。优先查 GitHub，失败再查 Gitee；8 秒超时。离线或 file:// 环境请手动打开仓库查看。') + '</div>' +
+        ? '发现新版本后由桌面版在后台下载到更新目录，状态区显示真实进度；下载完成后需你点「立即安装」，安装时系统会弹出提示（UAC），请点「是」。应用不会自动运行或安装任何程序。优先查 Gitee，失败再查 GitHub；8 秒超时。离线环境请手动打开仓库查看。'
+        : '发现新版本会自动下载安装包到浏览器下载目录，下载后请手动双击安装（不会自动运行）。优先查 Gitee，失败再查 GitHub；8 秒超时。离线或 file:// 环境请手动打开仓库查看。') + '</div>' +
       '</div></section></div>' +
 
       '<section class="panel about-logs"><div class="p-h"><span class="ic"><svg class="ic"><use href="#ic-warn"/></svg></span>' +
