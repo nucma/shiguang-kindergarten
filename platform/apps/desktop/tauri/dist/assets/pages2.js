@@ -1243,7 +1243,7 @@
   }
 
   A.pages.about = function (root) {
-    var v = window.APP_VERSION || App.VERSION || 'v1.2';
+    var v = window.APP_VERSION || App.VERSION || 'v1.3';
     if (!A.state.aboutUpdate) A.state.aboutUpdate = { state: 'idle' };
     if (!A.state.aboutTab) A.state.aboutTab = 'op';
     var tab = A.state.aboutTab, st = A.state.aboutUpdate;

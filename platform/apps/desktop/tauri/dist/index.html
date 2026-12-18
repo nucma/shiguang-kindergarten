@@ -1325,10 +1325,7 @@ html.sg-desktop .gate { padding-top: 8px; }
 /* 教师侧栏底部与登录页的家长端链接 */
 html.sg-desktop .gate-links a[href="#/parent"],
 html.sg-desktop .foot-links a[href="#/parent"] { display: none; }
-/* 教室端 tab 只留核心：红花树 / 签到 / 抽人 / 倒计时；值日/保育看板/喝水属教师管理，桌面端不显示 */
-html.sg-desktop .ctabs button[data-r="duty"],
-html.sg-desktop .ctabs button[data-r="careBoard"],
-html.sg-desktop .ctabs button[data-r="tools"] { display: none; }
+/* 教室端 tab 全是幼儿向入口（总览/签到/值日/喝水/抽签/倒计时），桌面端不再隐藏任何一项 */
 
 @media (max-width: 720px) {
   #sg-shell { gap: 8px; padding: 0 4px 0 12px; }
@@ -3921,6 +3918,108 @@ body.role-classroom .kp-shell { flex: 1 1 auto; min-height: 0; }
 /* 大屏全屏切换：与 cdevtag 同族，触控下限 44px */
 .cdev-full { min-height: 44px; padding: 4px 14px; font-size: var(--fs-2); }
 .cdev-full.is-on { background: var(--red-soft); color: var(--red-text); }
+
+/* =========================================================
+   大屏 · 分组 / 礼物屋 / 今日表扬（幼儿向，v1.3 第二波）
+   内联底色/进度由 JS 以 CSSOM 补设（桌面壳 CSP 剥离 style 属性）
+   ========================================================= */
+.kg-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 16px; width: 100%; max-width: 1680px; align-content: center;
+}
+.kg-card { background: var(--paper); border: .5px solid var(--hairline); border-radius: var(--radius-lg); padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; }
+.kg-hd { display: flex; align-items: center; gap: 10px; }
+.kg-ic { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; color: #fff; flex: none; }
+.kg-ic .ic { font-size: 24px; }
+.kg-nm { font-family: var(--title); font-size: clamp(22px, 2vw, 30px); color: var(--ink); font-weight: 500; }
+.kg-n { margin-left: auto; font-size: var(--fs-2); color: var(--ink3); }
+.kg-kids { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px 6px; }
+.kg-kid { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.kg-kid .kw-face { width: clamp(56px, 4vw, 76px); height: clamp(56px, 4vw, 76px); flex: none; }
+.kg-kid .kw-ico { width: 42%; height: 42%; }
+.kg-kn { font-size: var(--fs-1); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.kg-actions { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; justify-content: center; }
+.kg-sel { min-height: 56px; font-size: var(--fs-3); border-radius: var(--radius-lg); padding: 0 16px; }
+
+.kgift-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 14px; width: 100%; max-width: 1680px; }
+.kgift-card { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; padding: 18px 12px 12px; background: var(--paper); border: .5px solid var(--hairline); border-radius: var(--radius-lg); }
+.kgift-card.ok { border-color: var(--ok); background: var(--green-soft); }
+.kgift-chip { position: absolute; left: 10px; top: 10px; font-size: 12px; padding: 2px 8px; border-radius: 999px; }
+.kgift-ico { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; }
+.kgift-ico .ic { font-size: 34px; }
+.kgift-nm { font-size: var(--fs-4); font-weight: 600; color: var(--ink); }
+.kgift-cost { font-size: var(--fs-2); color: var(--ink2); }
+.kgift-cost b { font-family: var(--title); font-size: var(--fs-5); color: var(--red-text); font-weight: 500; margin-right: 2px; }
+.kgift-sub { font-size: var(--fs-1); color: var(--ink3); }
+.kgift-state { font-size: var(--fs-2); color: var(--ink2); }
+.kgift-state.ok { color: var(--ok); font-weight: 600; }
+.kgift-bar { width: 100%; height: 8px; border-radius: 4px; background: var(--paper2); overflow: hidden; }
+.kgift-bar i { display: block; height: 100%; background: var(--red-d); border-radius: 4px; }
+.kgift-kids { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; width: 100%; max-width: 1680px; }
+.kgift-kids .kgift-kid { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 6px; background: var(--paper); border: .5px solid var(--hairline); border-radius: var(--radius-lg); cursor: pointer; }
+.kgift-kids .kgift-kid:active { transform: scale(.97); }
+.kgift-kids .kw-face { width: clamp(64px, 5vw, 92px); height: clamp(64px, 5vw, 92px); flex: none; }
+.kgift-kids .kw-ico { width: 42%; height: 42%; }
+.kgift-kids .knm { font-size: var(--fs-2); color: var(--ink); }
+.kgift-who { display: flex; align-items: center; justify-content: center; gap: 16px; }
+.kgift-who .kw-face { width: clamp(72px, 6vw, 104px); height: clamp(72px, 6vw, 104px); flex: none; }
+.kgift-who .kw-ico { width: 42%; height: 42%; }
+.kgift-who .kp-title, .kgift-who .kp-sub { text-align: left; }
+.kgift-foot { display: flex; gap: 14px; justify-content: center; }
+
+.kpr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 14px; width: 100%; max-width: 1680px; }
+.kpr-card { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 16px 10px 12px; background: var(--paper); border: .5px solid var(--hairline); border-radius: var(--radius-lg); text-align: center; }
+.kpr-card .kw-face { width: clamp(64px, 5vw, 92px); height: clamp(64px, 5vw, 92px); flex: none; }
+.kpr-card .kw-ico { width: 42%; height: 42%; }
+.kpr-nm { font-size: var(--fs-4); font-weight: 600; color: var(--ink); }
+.kpr-n { display: inline-flex; align-items: center; gap: 4px; font-size: var(--fs-2); color: var(--red-text); }
+.kpr-n .ic { font-size: 16px; }
+.kpr-tags { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; }
+.kpr-tag { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--gold-soft); color: var(--gold-text); max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kpr-tag.more { background: var(--paper2); color: var(--ink3); }
+
+body.role-classroom .kg-shell,
+body.role-classroom .kgift-shell,
+body.role-classroom .kpr-shell { flex: 1 1 auto; min-height: 0; height: auto; overflow-y: auto; padding-bottom: 112px; }
+body.role-classroom .kgift-shell, body.role-classroom .kpr-shell { justify-content: flex-start; }
+@media (max-width: 720px) {
+  .kgift-kids { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .kg-grid { grid-template-columns: 1fr; }
+  body.kids-mode .main { padding-bottom: 300px; }
+}
+
+/* =========================================================
+   v1.3 小红花等级可视化（QQ 等级式）
+   每 n 朵小红花 = 1 朵大红花：得 1 朵填 1 格，集满一排合成 1 朵大红花
+   用于大屏幼儿向页面（今日表扬、礼物屋），教师端数字不变
+   ========================================================= */
+.flv { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 6px; vertical-align: middle; }
+.flv-row { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 3px 3px; }
+.flv-big, .flv-s { display: inline-flex; align-items: center; justify-content: center; }
+.flv-big { --flv-core: #FFC94D; --flv-ring: #FFFDF8; --flv-shine: #fff; color: #E23A42; }
+.flv-big .ic { font-size: 22px; color: inherit; }
+.flv-big.off { --flv-core: #EDE6DD; --flv-ring: #F7F3ED; --flv-shine: transparent; color: #D8D0C5; }
+.flv-s { --flv-core: #EDE6DD; --flv-ring: #F7F3ED; color: #D8D0C5; }
+.flv-s .ic { font-size: 13px; color: inherit; }
+.flv-s.on { --flv-core: #FFC94D; --flv-ring: #FFFDF8; color: var(--bloom-red); }
+.flv-arrow { font-size: 14px; color: var(--ink3); }
+.flv-rule { gap: 6px; }
+.flv-rule .flv-s .ic { font-size: 14px; }
+.flv-rule .flv-big .ic { font-size: 24px; }
+
+.kpr-n { flex-direction: column; gap: 6px; }
+.kpr-n .kpr-lbl { font-size: var(--fs-1); color: var(--red-text); }
+.kpr-n .flv-big .ic { font-size: 26px; }
+.kpr-n .flv-s .ic { font-size: 14px; }
+
+.kgift-rule { margin-top: 8px; display: flex; justify-content: center; }
+.kgift-price { display: flex; justify-content: center; min-height: 22px; }
+.kgift-price.flv { gap: 3px 3px; }
+.kgift-price .flv-big .ic { font-size: 18px; }
+.kgift-mine { margin-top: 8px; display: flex; }
+.kgift-mine .flv { justify-content: flex-start; }
+.kgift-mine .flv-big .ic { font-size: 30px; }
+.kgift-mine .flv-s .ic { font-size: 16px; }
 </style>
 </head>
 <body>

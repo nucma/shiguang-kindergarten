@@ -1,10 +1,10 @@
 /* =========================================================
-   app.js · 应用框架 + 全班状态 / 幼儿视图 / 积分明细
+   app.js · 应用框架 + 今日工作台 / 幼儿视图 / 积分明细
    ========================================================= */
 (function () {
   var S = Store, U = UI, esc = UI.esc, $ = UI.$, $$ = UI.$$;
   /* 全端唯一版本号：侧栏、关于页、更新检测都读这一处，别再散落写死 */
-  var APP_VERSION = 'v1.2';
+  var APP_VERSION = 'v1.3';
   window.APP_VERSION = APP_VERSION;
   var App = {
     VERSION: APP_VERSION,
@@ -16,8 +16,9 @@
     pages: {},
     lastTap: {},
     nav: [
-      { sec: '日常保教' },
-      { r: 'overview', n: '全班状态', i: 'users' },
+      { sec: '工作台' },
+      { r: 'overview', n: '今日工作台', i: 'users' },
+      { sec: '日常记录' },
       { r: 'attend', n: '每日签到', i: 'calendar' },
       { r: 'water', n: '喝水打卡', i: 'water' },
       { r: 'duty', n: '班级值日', i: 'broom' },
@@ -26,7 +27,8 @@
       { r: 'medicine', n: '服药委托', i: 'shield' },
       { r: 'absence', n: '缺勤追踪', i: 'calendar' },
       { r: 'daily', n: '在园动态', i: 'sun' },
-      { sec: '进阶工具' },
+      { r: 'careBoard', n: '保育看板', i: 'shield' },
+      { sec: '激励与工具' },
       { r: 'score', n: '积分明细', i: 'flower' },
       { r: 'pick', n: '随机选人', i: 'wheel' },
       { r: 'group', n: '随机分组', i: 'group' },
@@ -43,8 +45,8 @@
 
   /* ---- 应用元信息 + 轻量运行日志（本地 localStorage） ---- */
   App.VERSION = APP_VERSION;
-  App.BUILD_DATE = '2026-12-17';
-  /* v1.2：班级大屏升核心（启动默认大屏/四类状态/长按编辑/拍照裁剪/大屏抽签/儿童化配色），教师端退居后台 */
+  App.BUILD_DATE = '2026-12-18';
+  /* v1.3：教师端/大屏功能重划分（教师 19 项 4 组、大屏 9 个幼儿向页签），大屏新增分组/礼物屋/今日表扬，小红花改 QQ 等级式图标 */
   App.AUTHOR = '拾光工作室';
   var LOG_KEY = 'sg_runlog', LOG_MAX = 200;
   App.logs = function () {
@@ -335,7 +337,7 @@
   App.childQuick = childQuick;
 
   /* =========================================================
-     全班状态工作台（教师端首页 · 只读）
+     今日工作台（教师端首页 · 只读）
      一次聚合 7 张表 → 22 张卡 × 8 槽；卡序 = activeChildren() 原序，渲染不 sort。
      下钻只跳转既有页面，本页不调用任何写入函数。
      ========================================================= */
@@ -664,7 +666,7 @@
       ]) + '</div><div class="wb-lg-group">' + legend([
         { i: 'ic-shield', n: '健康' }, { i: 'ic-timer', n: '待服药' }, { i: 'ic-sun', n: '在园动态' }, { i: 'ic-pencil', n: '观察' }
       ]) + '</div></div>';
-    root.innerHTML = '<div class="wb-head"><h1>全班状态</h1>' +
+    root.innerHTML = '<div class="wb-head"><h1>今日工作台</h1>' +
       '<span class="wb-date">' + U.cnDate(agg.date) + ' ' + U.weekday(agg.date) + ' · ' + esc(S.db.meta.className) + ' · ' + agg.cards.length + ' 人</span>' +
       '<span class="wb-spacer"></span>' + legendHTML + '</div>' +
       '<div class="wb-focus-wrap">' +
@@ -986,6 +988,241 @@
         }, 2400);
       }
     }
+  };
+
+  /* =========================================================
+     大屏 · 分组（幼儿向）：水果组 + 颜色 + 大头像，直接在大屏重新分
+     与教师端「随机分组」共用 App.state.group / nGroup / gmode 与 App.makeGroups
+     ========================================================= */
+  function kidHydrate(root) {
+    root.querySelectorAll('[data-bg]').forEach(function (el) { el.style.background = el.getAttribute('data-bg'); });
+    root.querySelectorAll('[data-fg]').forEach(function (el) { el.style.color = el.getAttribute('data-fg'); });
+    root.querySelectorAll('[data-w]').forEach(function (el) { el.style.width = el.getAttribute('data-w'); });
+  }
+  function kidSpeak(text) {
+    if (window.ClassroomMode && typeof window.ClassroomMode.speak === 'function' && 'speechSynthesis' in window) {
+      try { window.ClassroomMode.speak(text); } catch (e) { }
+    }
+  }
+  /* 小红花等级可视化（QQ 等级式）：每 n 朵小红花填满一排后合成 1 朵大红花。
+     给托班/小班不认数字的孩子看：得 1 朵填 1 格，集齐 mergeRatio 朵变 1 朵大红花。
+     数字只留在 aria-label 里给读屏和语音用。 */
+  function flowerLevelHTML(count, extraCls) {
+    var ratio = (S.curGrade() && S.curGrade().mergeRatio) || 10;
+    count = Math.max(0, Math.floor(count || 0));
+    var big = Math.floor(count / ratio), rem = count % ratio;
+    var out = '';
+    for (var i = 0; i < big; i++) {
+      out += '<span class="flv-big" aria-hidden="true"><svg class="ic"><use href="#ic-redflowerBig"/></svg></span>';
+    }
+    if (rem > 0 || big === 0) {
+      var row = '';
+      for (var j = 0; j < ratio; j++) {
+        row += '<span class="flv-s' + (j < rem ? ' on' : '') + '" aria-hidden="true"><svg class="ic"><use href="#ic-redflower"/></svg></span>';
+      }
+      out += '<span class="flv-row" aria-hidden="true">' + row + '</span>';
+    }
+    return '<span class="flv' + (extraCls ? ' ' + extraCls : '') + '" role="img" aria-label="' + count + ' 朵小红花">' + out + '</span>';
+  }
+  /* 礼物价格 / 攒花进度：needBig 朵大红花槽位，前 bigHave 朵填色，其余空心 */
+  function flowerSlotsHTML(needBig, bigHave, extraCls, ariaText) {
+    needBig = Math.max(0, Math.floor(needBig || 0));
+    bigHave = Math.max(0, Math.floor(bigHave || 0));
+    var out = '';
+    for (var i = 0; i < needBig; i++) {
+      out += '<span class="flv-big' + (i < bigHave ? '' : ' off') + '" aria-hidden="true"><svg class="ic"><use href="#ic-redflowerBig"/></svg></span>';
+    }
+    return '<span class="flv' + (extraCls ? ' ' + extraCls : '') + '" role="img" aria-label="' +
+      (ariaText || (needBig + ' 朵大红花')) + '">' + out + '</span>';
+  }
+  /* 换算规则图示：一排 n 朵小红花 → 1 朵大红花 */
+  function flowerRuleHTML() {
+    var ratio = (S.curGrade() && S.curGrade().mergeRatio) || 10;
+    var s = '';
+    for (var i = 0; i < ratio; i++) s += '<span class="flv-s on" aria-hidden="true"><svg class="ic"><use href="#ic-redflower"/></svg></span>';
+    return '<span class="flv flv-rule" role="img" aria-label="集齐 ' + ratio + ' 朵小红花变 1 朵大红花">' +
+      '<span class="flv-row" aria-hidden="true">' + s + '</span>' +
+      '<span class="flv-arrow" aria-hidden="true">→</span>' +
+      '<span class="flv-big" aria-hidden="true"><svg class="ic"><use href="#ic-redflowerBig"/></svg></span></span>';
+  }
+  App.pages.kidGroup = function (root) {
+    var names = ['苹果组', '香蕉组', '草莓组', '西瓜组', '葡萄组', '桃子组', '橙子组', '樱桃组'];
+    var icons = ['flower', 'star', 'heart', 'sun', 'leaf', 'moon', 'sprout', 'cloud'];
+    var tones = ['#C97C7E', '#D9A441', '#8FB08F', '#8AA6BE', '#B08BB5', '#D9A441', '#C97C7E', '#8AA6BE'];
+    var kids = S.activeChildren(App.grade).filter(function (c) {
+      var a = S.attOne(c.id, S.today()); return !a || a.status !== 'leave';
+    });
+    var idmap = {}; kids.forEach(function (c, i) { idmap[c.id] = i; });
+    var nGroup = App.state.nGroup || 5;
+    var model = App.state.group || {};
+    var total = 0;
+    Object.keys(model).forEach(function (k) {
+      model[k] = (model[k] || []).filter(function (id) { return idmap[id] != null; });
+      total += model[k].length;
+    });
+    if ((!Object.keys(model).length || total === 0) && kids.length) {
+      model = App.makeGroups(kids, nGroup, App.state.gmode || 'random');
+      App.state.group = model;
+    }
+    function paint() {
+      var keys = Object.keys(model);
+      var cards = keys.map(function (k, i) {
+        var list = model[k] || [];
+        return '<div class="kg-card">' +
+          '<div class="kg-hd"><span class="kg-ic" data-bg="' + tones[i % tones.length] + '"><svg class="ic"><use href="#ic-' + icons[i % icons.length] + '"/></svg></span>' +
+          '<b class="kg-nm">' + names[i % names.length] + '</b><span class="kg-n">' + list.length + ' 人</span></div>' +
+          '<div class="kg-kids">' + list.map(function (id) {
+            var c = S.child(id); if (!c) return '';
+            return '<span class="kg-kid">' + kwAvatar(c, idmap[id] != null ? idmap[id] : 0) + '<span class="kg-kn">' + esc(c.name) + '</span></span>';
+          }).join('') + '</div></div>';
+      }).join('');
+      root.innerHTML = '<div class="kg-shell kp-shell">' +
+        '<div class="kp-top"><div class="kp-title">我们的小组</div>' +
+        '<div class="kp-sub">' + (kids.length ? '全班 ' + kids.length + ' 位小朋友 · 分成 ' + keys.length + ' 组' : '还没有小朋友') + '</div></div>' +
+        (keys.length ? '<div class="kg-grid">' + cards + '</div>' :
+          '<div class="empty"><span class="ic"><svg><use href="#ic-group"/></svg></span>点「重新分组」开始</div>') +
+        '<div class="kp-actions kg-actions">' +
+        '<select class="sel kg-sel" id="kgN" aria-label="分几组">' + [2, 3, 4, 5, 6].map(function (n) {
+          return '<option value="' + n + '"' + (n === nGroup ? ' selected' : '') + '>' + n + ' 组</option>';
+        }).join('') + '</select>' +
+        '<button type="button" class="kp-go" id="kgGo"><svg class="ic"><use href="#ic-refresh"/></svg>重新分组</button></div></div>';
+      kidHydrate(root);
+      var sel = $('#kgN', root);
+      if (sel) sel.onchange = function () { nGroup = +sel.value; App.state.nGroup = nGroup; };
+      var go = $('#kgGo', root);
+      if (go) go.onclick = function () {
+        if (!kids.length) return;
+        App.state.nGroup = nGroup;
+        model = App.makeGroups(kids, nGroup, App.state.gmode || 'random');
+        App.state.group = model;
+        paint();
+        kidSpeak('分好组啦｜快找找你在哪一组');
+      };
+    }
+    paint();
+  };
+
+  /* =========================================================
+     大屏 · 礼物屋（幼儿向 · 只看不扣）：礼物架 → 点自己头像 → 还差几朵
+     只读，不写任何数据；兑换动作仍在教师端「兑换台」完成
+     ========================================================= */
+  App.pages.kidGift = function (root) {
+    var kids = S.activeChildren(App.grade);
+    var idmap = {}; kids.forEach(function (c, i) { idmap[c.id] = i; });
+    var gifts = S.db.gifts.filter(function (g) { return g.active !== false; });
+    var LEVEL = {
+      item: { n: '实物', c: '#8AA6BE', bg: '#EDF2F6' },
+      honor: { n: '荣誉', c: '#D9A441', bg: '#FBF3E2' },
+      activity: { n: '活动', c: '#8FB08F', bg: '#EDF4ED' }
+    };
+    function giftCard(g, kid) {
+      var t = LEVEL[g.type] || LEVEL.item;
+      var cost = S.costSmall(g);
+      var ratio = (S.gradeOf(kid || S.activeChildren(App.grade)[0] || {}) || S.curGrade()).mergeRatio || 10;
+      var needBig = Math.max(1, Math.round(cost / ratio));
+      var open = !g.grades || !g.grades.length || g.grades.indexOf(S.curLevel()) >= 0;
+      var stockOut = g.type === 'item' && g.stock <= 0;
+      var tail;
+      var okCard = false;
+      var haveBig = needBig;
+      if (kid) {
+        var bal = S.balance(kid.id);
+        haveBig = Math.min(needBig, Math.floor(bal / ratio));
+        okCard = open && !stockOut && bal >= cost;
+        var pct = Math.max(0, Math.min(100, Math.round(bal / cost * 100)));
+        tail = '<div class="kgift-bar"><i data-w="' + pct + '%"></i></div>' +
+          '<div class="kgift-state' + (okCard ? ' ok' : '') + '">' +
+          (!open ? '还没开放' : stockOut ? '换完啦' : okCard ? '可以换啦！找老师帮忙' : '还没攒够') + '</div>';
+      } else {
+        tail = '<div class="kgift-state">' +
+          (!open ? '还没开放' : g.type === 'item' ? (stockOut ? '换完啦' : '有货') : (g.weeklyLimit ? '每周有名额' : ' ')) + '</div>';
+      }
+      var priceAria = kid
+        ? (okCard ? '已经攒够 ' + needBig + ' 朵大红花' : '需要 ' + needBig + ' 朵大红花，已攒 ' + haveBig + ' 朵')
+        : ('需要 ' + needBig + ' 朵大红花');
+      return '<div class="kgift-card' + (okCard ? ' ok' : '') + '">' +
+        '<span class="kgift-chip" data-bg="' + t.bg + '" data-fg="' + t.c + '">' + t.n + '</span>' +
+        '<span class="kgift-ico" data-bg="' + t.bg + '" data-fg="' + t.c + '"><svg class="ic"><use href="#ic-' + (g.icon || 'gift') + '"/></svg></span>' +
+        '<div class="kgift-nm">' + esc(g.name) + '</div>' +
+        '<div class="kgift-cost kgift-price">' + flowerSlotsHTML(needBig, haveBig, '', priceAria) + '</div>' +
+        tail + '</div>';
+    }
+    function paint() {
+      var view = App.state.giftView || { step: 'shelf' };
+      var curKid = view.kidId ? S.child(view.kidId) : null;
+      var headHtml, bodyHtml, footHtml = '';
+      if (view.step === 'kids') {
+        headHtml = '<div class="kp-top"><div class="kp-title">看看我的小红花</div><div class="kp-sub">点一下你自己的头像</div></div>';
+        bodyHtml = '<div class="kgift-kids">' + kids.map(function (c, i) {
+          return '<button type="button" class="kgift-kid" data-cid="' + c.id + '">' + kwAvatar(c, i) + '<span class="knm">' + esc(c.name) + '</span></button>';
+        }).join('') + '</div>';
+        footHtml = '<div class="kp-actions"><button type="button" class="kp-again" id="kfBack">回到礼物屋</button></div>';
+      } else if (view.step === 'kid' && curKid) {
+        var b = S.balance(curKid.id), r = S.gradeOf(curKid).mergeRatio;
+        headHtml = '<div class="kp-top"><div class="kgift-who">' + kwAvatar(curKid, idmap[curKid.id] != null ? idmap[curKid.id] : 0) +
+          '<div><div class="kp-title">' + esc(curKid.name) + '的红花</div>' +
+          '<div class="kgift-mine">' + flowerLevelHTML(b) + '</div></div></div></div>';
+        bodyHtml = '<div class="kgift-grid">' + gifts.map(function (g) { return giftCard(g, curKid); }).join('') + '</div>';
+        footHtml = '<div class="kp-actions kgift-foot"><button type="button" class="kp-again" id="kfOther">换个人</button>' +
+          '<button type="button" class="kp-again" id="kfBack">回礼物屋</button></div>';
+      } else {
+        headHtml = '<div class="kp-top"><div class="kp-title">礼物屋</div><div class="kp-sub">攒够小红花，就能换喜欢的礼物</div>' +
+          '<div class="kgift-rule">' + flowerRuleHTML() + '</div></div>';
+        bodyHtml = gifts.length ? '<div class="kgift-grid">' + gifts.map(function (g) { return giftCard(g, null); }).join('') + '</div>'
+          : '<div class="empty"><span class="ic"><svg><use href="#ic-gift"/></svg></span>老师还没上架礼物</div>';
+        footHtml = '<div class="kp-actions"><button type="button" class="kp-go" id="kfMine"><svg class="ic"><use href="#ic-redflower"/></svg>看看我的小红花</button></div>';
+      }
+      root.innerHTML = '<div class="kgift-shell kp-shell">' + headHtml + bodyHtml + footHtml + '</div>';
+      kidHydrate(root);
+      var m = $('#kfMine', root); if (m) m.onclick = function () { App.state.giftView = { step: 'kids' }; paint(); };
+      var bk = $('#kfBack', root); if (bk) bk.onclick = function () { App.state.giftView = { step: 'shelf' }; paint(); };
+      var ot = $('#kfOther', root); if (ot) ot.onclick = function () { App.state.giftView = { step: 'kids' }; paint(); };
+      $$('.kgift-kid', root).forEach(function (btn) {
+        btn.onclick = function () {
+          App.state.giftView = { step: 'kid', kidId: btn.dataset.cid };
+          paint();
+          var c = S.child(btn.dataset.cid);
+          if (c) kidSpeak(c.name + '，你有' + S.balance(c.id) + '朵小红花');
+        };
+      });
+    }
+    paint();
+  };
+
+  /* =========================================================
+     大屏 · 今日表扬：只展示今天收到的小红花（不排名、不显示扣分）
+     数据来自账本当天 delta>0 且未撤销的流水；按名册顺序
+     ========================================================= */
+  App.pages.kidPraise = function (root) {
+    var today = S.today();
+    var kids = S.activeChildren(App.grade);
+    var rows = [];
+    kids.forEach(function (c, i) {
+      var ls = S.ledgerOf(c.id).filter(function (l) {
+        return l.delta > 0 && (l.at || '').slice(0, 10) === today;
+      });
+      if (!ls.length) return;
+      var sum = ls.reduce(function (s, l) { return s + l.delta; }, 0);
+      var seen = {}, reasons = [];
+      ls.forEach(function (l) {
+        var r = (l.reason || '表现好').replace(/（\d{1,2}:\d{2}）\s*$/, '');
+        if (!seen[r]) { seen[r] = 1; reasons.push(r); }
+      });
+      rows.push({ c: c, idx: i, sum: sum, reasons: reasons });
+    });
+    var headHtml = '<div class="kp-top"><div class="kp-title">今天的表扬</div>' +
+      '<div class="kp-sub">' + U.cnDate(today) + ' ' + U.weekday(today) + ' · ' +
+      (rows.length ? '今天有小朋友收到小红花' : '今天还没有人收到小红花，加油呀！') + '</div></div>';
+    var bodyHtml = rows.length ? '<div class="kpr-grid">' + rows.map(function (x) {
+      var tags = x.reasons.slice(0, 3).map(function (r) { return '<span class="kpr-tag">' + esc(r) + '</span>'; }).join('') +
+        (x.reasons.length > 3 ? '<span class="kpr-tag more" title="还有 ' + (x.reasons.length - 3) + ' 个表扬理由">…</span>' : '');
+      return '<div class="kpr-card">' + kwAvatar(x.c, x.idx) +
+        '<div class="kpr-nm">' + esc(x.c.name) + '</div>' +
+        '<div class="kpr-n"><span class="kpr-lbl">今天</span>' + flowerLevelHTML(x.sum) + '</div>' +
+        '<div class="kpr-tags">' + tags + '</div></div>';
+    }).join('') + '</div>' : '';
+    root.innerHTML = '<div class="kpr-shell kp-shell">' + headHtml + bodyHtml + '</div>';
+    root.querySelectorAll('[data-bg]').forEach(function (el) { el.style.background = el.getAttribute('data-bg'); });
   };
 
   /* ---------------- 积分明细：名册序 22 行，无 sort / 无名次 / 无 Top3 ---------------- */

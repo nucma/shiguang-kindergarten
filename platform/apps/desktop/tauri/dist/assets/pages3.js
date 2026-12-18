@@ -550,13 +550,13 @@
   };
 
   /* =========================================================
-     今日看板（教室端只读）
+     今日保育看板（教师端）
      ========================================================= */
   A.pages.careBoard = function (root) {
     var t = S.today();
     var hot = C.healthAlerts(t), med = C.pendingMedicine(t), ab = C.absenceAlerts(t),
       dy = C.dailyByDate(t);
-    root.innerHTML = head('今日保育看板', U.cnDate(t) + ' ' + U.weekday(t) + ' · 只读，录入请到教师端', '') +
+    root.innerHTML = head('今日保育看板', U.cnDate(t) + ' ' + U.weekday(t) + ' · 晨检 / 服药 / 缺勤 / 在园动态一览', '') +
       '<div class="grid3">' +
       board('晨检异常', hot, function (r) { return kidSel(r.childId) + ' ' + esc(r.temp || '') + '° ' + esc((r.symptom || []).join('、')); }, 'warn') +
       board('待喂药', med, function (r) { return kidSel(r.childId) + ' ' + esc(r.name) + ' ' + esc(r.time); }, '') +

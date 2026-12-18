@@ -44,7 +44,7 @@
     A.role = role;
     document.body.className = 'role-' + role;
     /* 三端共用 A.route：切端时落到本端默认页，避免教师端首页与大屏串页。
-       教师端默认「全班状态工作台」；教室端默认「幼儿视图」零文字脸墙；
+       教师端默认「今日工作台」；教室端默认「幼儿视图」零文字脸墙；
        红花树已两端全删，历史 #/tree 在 boot 里被清掉，家长端由 parentHome 独立管理。 */
     if (role === 'teacher') A.route = 'overview';
     else if (role === 'classroom') A.route = 'kidwall';
@@ -140,7 +140,10 @@
       '</div>';
     var go = $('#go'), pin = $('#pin');
     function tryLogin() {
-      if (S.loginTeacher(pin.value.trim())) { location.hash = ''; start('teacher'); }
+      if (S.loginTeacher(pin.value.trim())) {
+        try { history.replaceState(null, '', location.pathname + location.search + '#/teacher'); } catch (e) { }
+        start('teacher');
+      }
       else { $('#err').textContent = '口令不对'; pin.value = ''; pin.focus(); }
     }
     go.onclick = tryLogin;
@@ -338,8 +341,9 @@
     if ($('.ctabs')) return;
     var dev = S.deviceBound();   // 设备授权记录仍保留给设置页，但教室端不再拿它当门禁
     var tabs = [['kidwall', '总览', 'users'], ['attend', '签到', 'calendar'],
-    ['duty', '值日', 'broom'], ['careBoard', '保育看板', 'shield'],
-    ['pick', '抽人', 'wheel'], ['cd', '倒计时', 'timer']];
+    ['duty', '值日', 'broom'], ['water', '喝水', 'water'],
+    ['pick', '抽签', 'wheel'], ['group', '分组', 'group'], ['gift', '礼物屋', 'gift'],
+    ['praise', '表扬', 'flower'], ['cd', '倒计时', 'timer']];
     var bar = document.createElement('div');
     bar.className = 'ctabs';
     bar.innerHTML = tabs.map(function (t) {
@@ -354,6 +358,8 @@
       '<svg class="ic"><use href="#ic-users"/></svg>切换班级</button>' +
       '<button type="button" class="cdev-act" id="aboutOpen" aria-label="关于拾光">' +
       '<svg class="ic"><use href="#ic-info"/></svg>关于</button>' +
+      '<button type="button" class="cdev-act" id="toTeacher" aria-label="教师后台（需口令）">' +
+      '<svg class="ic"><use href="#ic-cog"/></svg>后台</button>' +
       '<button type="button" class="cdev-act cdev-full" id="fullToggle" aria-label="切换全屏">' +
       '<svg class="ic"><use href="#ic-screen"/></svg><span id="fullLabel">全屏</span></button>' +
       (dev && dev.id ? ' <a href="#" id="unbind">解除设备</a>' : '');
@@ -361,8 +367,10 @@
     $$('.ctabs button', bar).forEach(function (b) {
       b.onclick = function () {
         if (b.dataset.r === 'cd') { countdownBoard(); return; }
-        // 抽签在教室大屏走幼儿向版本；教师端仍是原「随机选人」
-        A.go(A.role === 'classroom' && b.dataset.r === 'pick' && A.pages.kidPick ? 'kidPick' : b.dataset.r);
+        // 抽签/分组/礼物屋/表扬在教室大屏走幼儿向版本；教师端仍是原页面
+        var KID_ROUTES = { pick: 'kidPick', group: 'kidGroup', gift: 'kidGift', praise: 'kidPraise' };
+        var kidR = KID_ROUTES[b.dataset.r];
+        A.go(A.role === 'classroom' && kidR && A.pages[kidR] ? kidR : b.dataset.r);
         $$('.ctabs button').forEach(function (x) { x.classList.remove('on'); });
         b.classList.add('on');
         setTimeout(markReadonly, 20);
@@ -379,6 +387,8 @@
     };
     var ab = $('#aboutOpen', tag);
     if (ab) ab.onclick = openAbout;
+    var tt = $('#toTeacher', tag);
+    if (tt) tt.onclick = function () { location.hash = '#/teacher'; };
 
     /* 大屏全屏切换：只挂在教室端顶栏；失败给友好提示，不阻断教学操作。
        desktop-shell.js 的 fullscreenchange 隐藏自绘标题栏与本按钮互不干扰。 */

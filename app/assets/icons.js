@@ -39,6 +39,17 @@
       return '<g transform="translate(12 12)" style="fill:var(--bloom-red);stroke:var(--paper);stroke-width:1.3;stroke-linejoin:round">' +
              petals + '</g>';
     })(),
+    /* 小红花（等级/奖励展示用）：五瓣圆润小花 + 暖黄花心；颜色走 currentColor，花心/白缝走 CSS 变量，空心格自动变灰 */
+    redflower: '<g transform="scale(0.09375)"><g fill="currentColor" stroke="var(--flv-ring,#FFFDF8)" stroke-width="6">' +
+            '<circle cx="128" cy="74" r="40"/><circle cx="128" cy="74" r="40" transform="rotate(72 128 128)"/><circle cx="128" cy="74" r="40" transform="rotate(144 128 128)"/><circle cx="128" cy="74" r="40" transform="rotate(216 128 128)"/><circle cx="128" cy="74" r="40" transform="rotate(288 128 128)"/>' +
+            '</g><circle cx="128" cy="128" r="34" fill="var(--flv-ring,#FFFDF8)"/>' +
+            '<circle cx="128" cy="128" r="26" fill="var(--flv-core,#FFC94D)"/></g>',
+    /* 大红花：八瓣重瓣红花 + 金色花心高光，比小红花更饱满 */
+    redflowerBig: '<g transform="scale(0.09375)"><g fill="currentColor" stroke="var(--flv-ring,#FFFDF8)" stroke-width="5">' +
+            '<circle cx="128" cy="64" r="36"/><circle cx="128" cy="64" r="36" transform="rotate(45 128 128)"/><circle cx="128" cy="64" r="36" transform="rotate(90 128 128)"/><circle cx="128" cy="64" r="36" transform="rotate(135 128 128)"/><circle cx="128" cy="64" r="36" transform="rotate(180 128 128)"/><circle cx="128" cy="64" r="36" transform="rotate(225 128 128)"/><circle cx="128" cy="64" r="36" transform="rotate(270 128 128)"/><circle cx="128" cy="64" r="36" transform="rotate(315 128 128)"/>' +
+            '</g><circle cx="128" cy="128" r="42" fill="var(--flv-ring,#FFFDF8)"/>' +
+            '<circle cx="128" cy="128" r="32" fill="var(--flv-core,#FFC94D)"/>' +
+            '<ellipse cx="117" cy="117" rx="10" ry="7" fill="var(--flv-shine,#fff)" opacity=".6" transform="rotate(-30 117 117)"/></g>',
     sprout: '<path d="M12 21v-7" ' + S + '/><path d="M12 14c0-3 2.2-5.4 5.4-5.4 0 3-2.4 5.4-5.4 5.4z" ' + S + '/>' +
             '<path d="M12 14c0-3.4-2.4-6-6-6 0 3.4 2.6 6 6 6z" ' + S + '/>',
     star: '<path d="M12 3.4l2.6 5.4 5.9.8-4.3 4.2 1 5.9L12 16.9l-5.2 2.8 1-5.9-4.3-4.2 5.9-.8z" ' + S + '/>',

@@ -15,8 +15,8 @@
   var attached = false;
 
   var LABELS = {
-    kidwall: '总览', attend: '签到', duty: '值日', careBoard: '保育看板',
-    pick: '抽人', cd: '倒计时'
+    kidwall: '总览', attend: '签到', duty: '值日', water: '喝水',
+    pick: '抽签', group: '分组', gift: '礼物屋', praise: '表扬', cd: '倒计时'
   };
 
   function readMode() {
@@ -143,6 +143,8 @@
     if (!kidLayer) return;
     kidLayer.classList.remove('open');
     kidLayer.innerHTML = '';
+    var cur = (window.App && window.App.route) || 'kidwall';
+    $$('.ctabs button').forEach(function (x) { x.classList.toggle('on', x.dataset.r === cur); });
   }
 
   function kidHead(title, sub) {
@@ -153,10 +155,16 @@
       '</div>';
   }
 
+  /** 桌面壳 CSP 会剥离 HTML style 属性：底色用 data-bg 存，渲染后用 CSSOM 补设 */
+  function applyBg(rootEl) {
+    $$('.kav[data-bg]', rootEl).forEach(function (el) {
+      el.style.background = el.getAttribute('data-bg');
+    });
+  }
   function kidAvatar(c) {
     var ST = window.Store || {};
     var img = ST.img && ST.img(c.photo);
-    return '<span class="kav" style="background:' + (c.color || '#C97C7E') + '">' +
+    return '<span class="kav" data-bg="' + esc(c.color || '#C97C7E') + '">' +
       (img ? '<img src="' + img + '" alt="">' : esc((c.name || '').slice(-1))) + '</span>';
   }
 
@@ -183,6 +191,7 @@
           '</button>';
       }).join('') + '</div>';
     layer.classList.add('open');
+    applyBg(layer);
     bindBack(function () { closeKidLayer(); });
     $$('.kcell', layer).forEach(function (cell) {
       cell.onclick = function () {
@@ -221,6 +230,7 @@
           return '<button type="button" class="kcell" data-cid="' + c.id + '">' +
             kidAvatar(c) + '<span class="knm">' + esc(c.name) + '</span></button>';
         }).join('') + '</div>';
+      applyBg(layer);
       bindBack(function () { closeKidLayer(); });
       $$('.kcell', layer).forEach(function (cell) {
         cell.onclick = function () {
@@ -239,6 +249,7 @@
             '<span class="knm">' + esc(d.name) + '</span>' +
             '<span class="kdesc">' + esc(d.desc || '') + '</span></button>';
         }).join('') + '</div>';
+      applyBg(layer);
       bindBack(stepWho);
       $$('.kcell', layer).forEach(function (cell) {
         cell.onclick = function () {
@@ -265,6 +276,7 @@
             '<span class="knm">' + (cur ? esc(curChild ? curChild.name : '已有人') + ' 值日' : '空着') + '</span>' +
             '</button>';
         }).join('') + '</div>';
+      applyBg(layer);
       bindBack(stepWhat);
       $$('.kcell:not(.busy)', layer).forEach(function (cell) {
         cell.onclick = function () {
@@ -281,12 +293,64 @@
     layer.classList.add('open');
   }
 
-  /** 互动模式点底部图标时：签到/值日走儿童面板，其余语音报功能名 */
+  /** 喝水：点自己的头像 +1 杯；喝满 8 杯自动给 1 朵小红花（与教师端 water 页同一规则 / 同一份数据） */
+  function kidWater() {
+    var S = window.Store;
+    var layer = ensureKidLayer();
+    var kids = S.activeChildren();
+    var date = S.today();
+    var MAX = 8, REASON = '今天喝够了 8 杯水';
+    function todayFlower(id) {
+      return S.ledgerOf(id).filter(function (l) {
+        return !l.void && !l.voided && l.reason === REASON && (l.at || '').slice(0, 10) === date;
+      })[0] || null;
+    }
+    function paint() {
+      var water = (S.db.ui && S.db.ui.water && S.db.ui.water[date]) || {};
+      layer.innerHTML = kidHead('喝水打卡', '点一下你的头像，记一杯水 · 喝满 ' + MAX + ' 杯得一朵小红花') +
+        '<div class="kgrid">' + kids.map(function (c) {
+          var n = water[c.id] || 0, full = n >= MAX, got = !!todayFlower(c.id);
+          return '<button type="button" class="kcell' + (full ? ' done' : '') + '" data-cid="' + c.id + '">' +
+            kidAvatar(c) + '<span class="knm">' + esc(c.name) + '</span>' +
+            '<span class="ktag">' + (n > 0 ? '已喝 ' + n + ' / ' + MAX + ' 杯' : '还没喝') + (got ? ' · 有小花' : '') + '</span>' +
+            '</button>';
+        }).join('') + '</div>';
+      applyBg(layer);
+      bindBack(function () { closeKidLayer(); });
+      $$('.kcell', layer).forEach(function (cell) {
+        cell.onclick = function () {
+          var c = S.child(cell.dataset.cid);
+          if (!c) return;
+          var ui = S.db.ui || (S.db.ui = {});
+          ui.water = ui.water || {}; ui.water[date] = ui.water[date] || {};
+          var n = ui.water[date][c.id] || 0;
+          if (n >= MAX) { speak(c.name + '，你今天已经喝够' + MAX + '杯水啦！'); return; }
+          n += 1;
+          ui.water[date][c.id] = n;
+          if (n === MAX && !todayFlower(c.id)) {
+            speak(c.name + '，喝满' + MAX + '杯水啦｜送你一朵小红花，真棒！');
+            window.App.give(c.id, 1, REASON, [], function () { S.save(); if (window.App.route === 'kidwall') paint(); else closeKidLayer(); });
+          } else {
+            S.save();
+            paint();
+            speak(c.name + '，喝了一杯水，第' + n + '杯啦｜多喝水，身体棒。');
+          }
+        };
+      });
+    }
+    paint();
+    layer.classList.add('open');
+  }
+
+  /** 教室端底部图标：签到 / 值日 / 喝水一律走儿童面板（展示与互动模式一致），其余交给页面路由 */
   function handleKidTab(b) {
     var r = b.dataset.r;
-    if (r === 'attend') { kidAttend(); speak('我们来签到啦'); return true; }
-    if (r === 'duty') { kidDuty(); speak('来选值日吧'); return true; }
-    return false;
+    if (r === 'attend') { kidAttend(); speak('我们来签到啦'); }
+    else if (r === 'duty') { kidDuty(); speak('来选值日吧'); }
+    else if (r === 'water') { kidWater(); speak('我们来喝水打卡吧'); }
+    else return false;
+    $$('.ctabs button').forEach(function (x) { x.classList.toggle('on', x === b); });
+    return true;
   }
 
 
@@ -403,6 +467,7 @@
         if (src) { var im = document.createElement('img'); im.src = src; im.alt = ''; avHost.appendChild(im); }
         else avHost.textContent = (c.name || '').slice(-1);
       }
+      applyBg(layer);
       bindBack(function () { closeKidLayer(); });
       $('#kePhoto', layer).onclick = function () {
         if (!A || typeof A.openAvatarEditor !== 'function') { inlineFail('照片改不了，原头像还在', showEdit); return; }
@@ -431,6 +496,7 @@
         '<button type="button" class="ke-btn" id="keNo">取消</button>' +
         '</div>';
       layer.classList.add('open');
+      applyBg(layer);
       bindBack(function () { closeKidLayer(); });
       $('#keYes', layer).onclick = function () { speak('老师来啦！'); showEdit(); };
       $('#keNo', layer).onclick = function () { closeKidLayer(); };
@@ -471,14 +537,14 @@
       else openPanel();
     };
 
-    // 互动模式：签到/值日走儿童面板并拦截教师页面；其余语音报功能名（capture 早于页面逻辑）
+    // 签到/值日/喝水在任何模式下都走儿童面板并拦截教师页面；互动模式其余图标补语音报功能名（capture 早于页面逻辑）
     var bar = $('.ctabs');
     if (bar) {
       bar.addEventListener('click', function (e) {
-        if (mode !== 'kids') return;
         var b = e.target && e.target.closest ? e.target.closest('button[data-r]') : null;
         if (!b) return;
         if (handleKidTab(b)) { e.stopPropagation(); e.preventDefault(); return; }
+        if (mode !== 'kids') return;
         speak(LABELS[b.dataset.r] || '');
       }, true);
     }
