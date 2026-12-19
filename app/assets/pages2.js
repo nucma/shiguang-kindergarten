@@ -1673,6 +1673,33 @@
       src: srcName
     };
   }
+  /* 本地版本史：远端 Release 没建全时（或断网）也要让「更新日志」有东西可看。
+     远端同版本存在时以远端为准（可带安装包资产），这里只补缺失的版本。 */
+  var LOCAL_LOG = [
+    { tag: 'v2.0.5', date: '2026-12-20', notes: '关于页去掉首块多余的彩虹条 · 公告改为云端托管，改一次所有教室同步 · 检测更新按源分别计时，源不通不再整体干等 · 语音默认关闭，抽签只念「抽到某某啦」 · 补齐胶囊圆角变量，间距统一为 4 的倍数 · 安装脚本补 UTF-8 BOM，中文不再乱码' },
+    { tag: 'v2.0.4', date: '2026-12-20', notes: '顶栏与底栏收成单行浮动工具条 · 磨砂玻璃四档可调可关 · 关于页更新日志（每版带安装包下载） · 侧栏选中态改为浅底加左红条 · 窄窗折叠把手回到文档流' },
+    { tag: 'v2.0.3', date: '2026-12-19', notes: '导航移入标题栏 · 天气驱动动态背景 · 关于页瘦身，移除「关于拾光」重复块 · 日志按钮不再跳回顶部' },
+    { tag: 'v2.0.2', date: '2026-12-19', notes: '底栏常驻与折叠 · 点名与表扬合并 · 独立倒计时页 · 幼儿卡通动效与 5×7 点阵时钟' },
+    { tag: 'v2.0.1', date: '2026-12-19', notes: '布局遮挡修复 · 幼儿插画清单与流程 · 多合作目标 · 侧栏多彩图标' }
+  ];
+  function mergeLocalLog(list) {
+    var out = Array.isArray(list) ? list.slice() : [];
+    var byTag = {};
+    out.forEach(function (r) { byTag[String(r.tag).replace(/^v/i, '')] = r; });
+    LOCAL_LOG.forEach(function (l) {
+      var k = l.tag.replace(/^v/i, '');
+      var hit = byTag[k];
+      if (!hit) {
+        var rel = { tag: l.tag, date: l.date, notes: l.notes, asset: null, page: '', src: '' };
+        byTag[k] = rel; out.push(rel);
+      } else {
+        if (!hit.notes) hit.notes = l.notes;
+        if (!hit.date) hit.date = l.date;
+      }
+    });
+    out.sort(function (a, b) { return verCmp(b.tag, a.tag); });
+    return out;
+  }
   function fetchReleaseList() {
     var jobs = UPDATE_SRC.map(function (s) {
       return fetchRelease(s.list, s.timeout).then(function (arr) {
@@ -1694,7 +1721,7 @@
         });
       });
       out.sort(function (a, b) { return verCmp(b.tag, a.tag); });
-      return out;
+      return mergeLocalLog(out);
     });
   }
   function relNotes(txt) {
@@ -1723,7 +1750,10 @@
         (r.asset
           ? '<a class="btn sm" href="' + esc(r.asset.url) + '" target="_blank" rel="noopener" download>' +
             '<svg class="ic"><use href="#ic-save"/></svg>下载 ' + esc(r.asset.name) + '</a>'
-          : '<span class="small muted">该版本没有附安装包</span>') +
+          : (isDesktop()
+            ? '<button type="button" class="btn sm ghost" data-upd-act="open-local">' +
+              '<svg class="ic"><use href="#ic-save"/></svg>本机安装包目录</button>'
+            : '<span class="small muted">网页版请到发布页下载</span>')) +
         (r.page ? '<a class="btn sm ghost" href="' + esc(r.page) + '" target="_blank" rel="noopener">发布说明</a>' : '') +
         '</div></article>';
     }).join('');
@@ -1875,7 +1905,7 @@
       '</div></div></section>' +
 
       '<section class="panel about-card ab-update"><div class="p-h"><span class="ic"><svg class="ic"><use href="#ic-refresh"/></svg></span>' +
-      '<h3>检测在线更新</h3><div class="right"><span class="small muted">Gitee 优先 · GitHub 备用</span></div></div><div class="p-b">' +
+      '<h3>检测在线更新</h3><div class="right"><span class="small muted">GitHub 优先 · Gitee 备用</span></div></div><div class="p-b">' +
       '<div class="about-upd-state" id="updState" role="status" aria-live="polite">' + updHTML(st) + '</div>' +
       '<div class="row about-src">' +
       '<button class="btn primary" id="updCheck"><svg class="ic"><use href="#ic-refresh"/></svg>检测更新</button>' +
@@ -1932,6 +1962,10 @@
           A.state.aboutRels = list;
           updLogList.dataset.done = '1';
           updLogList.innerHTML = updLogHTML(list, window.APP_VERSION || App.VERSION);
+          /* 没有远端资产的版本走「打开安装包目录」——安装包就在本机更新目录里 */
+          Array.prototype.forEach.call(updLogList.querySelectorAll('[data-upd-act="open-local"]'), function (btn) {
+            btn.onclick = function () { openDesktopDir(); };
+          });
         });
       };
       var lgBtn = $('#updLogBtn', root);

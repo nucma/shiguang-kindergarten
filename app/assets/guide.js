@@ -18,11 +18,11 @@
   var ANN_KEY = 'sg_ann_cache', ANN_READ = 'sg_ann_read', TOUR_KEY = 'sg_tour_done';
   /* 公告地址必须是「允许跨域」的静态地址：
      - Gitee 的 raw 不回 Access-Control-Allow-Origin，浏览器里一律被拦，别用；
-     - jsDelivr 走 GitHub 镜像，带 CORS 且国内可访问，做首选；
-     - raw.githubusercontent.com 同样带 CORS，做兜底。 */
+     - raw.githubusercontent.com 实测 200 且自带 CORS:*，做首选；
+     - jsDelivr 是 GitHub 的镜像，突发访问快，但国内经常连不上，只做兜底。 */
   var ANN_CLOUD = [
-    'https://cdn.jsdelivr.net/gh/nucma/shiguang-kindergarten@main/announce.json',
-    'https://raw.githubusercontent.com/nucma/shiguang-kindergarten/main/announce.json'
+    'https://raw.githubusercontent.com/nucma/shiguang-kindergarten/main/announce.json',
+    'https://cdn.jsdelivr.net/gh/nucma/shiguang-kindergarten@main/announce.json'
   ];
   var CFG_DEFAULT = { announceUrl: '', announceUrls: ANN_CLOUD, autoAnnounce: true, autoTour: true };
 
