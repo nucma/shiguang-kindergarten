@@ -4,7 +4,7 @@
 (function () {
   var S = Store, U = UI, esc = UI.esc, $ = UI.$, $$ = UI.$$;
   /* 全端唯一版本号：侧栏、关于页、更新检测都读这一处，别再散落写死 */
-  var APP_VERSION = 'v2.0.1';
+  var APP_VERSION = 'v2.0.2';
   window.APP_VERSION = APP_VERSION;
   var App = {
     VERSION: APP_VERSION,
@@ -48,8 +48,8 @@
 
   /* ---- 应用元信息 + 轻量运行日志（本地 localStorage） ---- */
   App.VERSION = APP_VERSION;
-  App.BUILD_DATE = '2026-12-19';
-  /* v2.0.1：布局遮挡修复、表扬合并、独立倒计时页、红包合成夸张动效、分组/兑换动效与点名更名 */
+  App.BUILD_DATE = '2026-12-20';
+  /* v2.0.2：修复桌面外壳下教室大屏标题栏/设备胶囊遮挡首行与矮窗裁切 */
   App.AUTHOR = '拾光工作室';
   var LOG_KEY = 'sg_runlog', LOG_MAX = 200;
   App.logs = function () {
