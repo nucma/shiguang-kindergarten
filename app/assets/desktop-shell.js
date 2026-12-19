@@ -42,7 +42,7 @@
     shell.setAttribute('data-tauri-drag-region', 'deep');
     shell.innerHTML =
       '<div class="sg-brand">' +
-        '<span class="sg-logo"><svg class="ic"><use href="#ic-flowerBig"/></svg></span>' +
+        '<span class="sg-logo"><img class="bk-logo" src="assets/brand/img/logo-128.png" alt="拾光"></span>' +
         '<span class="sg-bname">拾光</span>' +
       '</div>' +
       '<nav class="sg-tabs" id="sg-tabs" aria-label="切换端">' +

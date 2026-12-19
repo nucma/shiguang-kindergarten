@@ -34,7 +34,7 @@
       }).join('') + '</select>' +
       '<button class="btn" id="gAdd"><svg class="ic"><use href="#ic-plus"/></svg>加礼品</button>');
 
-    if (!c) { root.innerHTML += '<div class="empty">先在名册里添加孩子</div>'; return; }
+    if (!c) { root.innerHTML += '<div class="empty"><img class="empty-mascot" src="assets/brand/img/mascot-128.png" alt="" loading="lazy" decoding="async">先在名册里添加孩子</div>'; return; }
 
     var g0 = S.gradeOf(c);
     var gifts = S.db.gifts.filter(function (g) { return g.active !== false; });
@@ -1609,12 +1609,7 @@
     var backIcon = A.role === 'parent' ? 'parent' : A.role === 'classroom' ? 'screen' : 'home';
 
     var ap = (window.Theme && Theme.get) ? Theme.get() : {};
-    var appMark = '<svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="abG" x1="0" y1="0" x2="1" y2="1">' +
-      '<stop offset="0" stop-color="#FF9A8B"/><stop offset="1" stop-color="#FF6B81"/></linearGradient></defs>' +
-      '<rect x="4" y="4" width="56" height="56" rx="18" fill="url(#abG)"/>' +
-      '<circle cx="32" cy="27" r="8" fill="#FFE27A"/><g fill="#fff"><ellipse cx="32" cy="15" rx="6" ry="8"/><ellipse cx="32" cy="39" rx="6" ry="8"/>' +
-      '<ellipse cx="20" cy="27" rx="8" ry="6"/><ellipse cx="44" cy="27" rx="8" ry="6"/></g>' +
-      '<circle cx="32" cy="27" r="5.5" fill="#FFC53D"/></svg>';
+    var appMark = '<img class="about-app-mark-img" src="assets/brand/img/logo-128.png" alt="拾光标志" loading="lazy" decoding="async">';
     var presetName = ((window.Theme ? Theme.PRESETS : []).filter(function (p) { return p.k === ap.preset; })[0] || {}).n || '晴空乐园';
 
     root.innerHTML = head('关于拾光', '关于这款软件本身',
@@ -1652,6 +1647,14 @@
       '<div class="small muted" style="margin-top:10px">当前皮肤：' + esc(presetName) + ' · ' +
       (ap.mode === 'dark' ? '夜间' : ap.mode === 'auto' ? '跟随系统' : '日间') + '。班级名称、标志、宗旨与幸运元素请在「设置」里修改。</div>' +
       '</div></section>' +
+
+      '<section class="panel about-card ab-mascot-card"><div class="p-h"><span class="ic"><svg class="ic"><use href="#ic-heart"/></svg></span>' +
+      '<h3>认识光芽小拾</h3></div><div class="p-b about-mascot">' +
+      '<img class="about-mascot-img" src="assets/brand/img/mascot-256.png" alt="吉祥物光芽小拾" loading="lazy" decoding="async">' +
+      '<div class="about-mascot-txt"><b>光芽小拾</b>' +
+      '<p>抱着小红花的小光芽，是拾光里的小精灵。谁被表扬、谁换到了礼物、谁被抽中，它都会跳出来一起高兴。</p>' +
+      '<span class="chip"><svg class="ic"><use href="#ic-flower"/></svg>每给一朵花，它都会蹦出来</span>' +
+      '</div></div></section>' +
 
       '<section class="panel about-card ab-update"><div class="p-h"><span class="ic"><svg class="ic"><use href="#ic-refresh"/></svg></span>' +
       '<h3>检测在线更新</h3><div class="right"><span class="small muted">Gitee 优先 · GitHub 备用</span></div></div><div class="p-b">' +

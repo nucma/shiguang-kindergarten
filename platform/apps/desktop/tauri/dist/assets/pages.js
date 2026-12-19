@@ -1028,7 +1028,7 @@
 
     var body = '';
     if (!Object.keys(g).length) {
-      body = '<div class="empty"><span class="ic"><svg><use href="#ic-group"/></svg></span>点「重新分」开始</div>';
+      body = '<div class="empty"><img class="empty-mascot" src="assets/brand/img/mascot-128.png" alt="" loading="lazy" decoding="async">点「重新分」开始</div>';
     } else {
       body = '<div class="grp-cards">' + Object.keys(g).map(function (k, i) {
         return '<div class="grp' + (A.state.groupJust ? ' grp-pop' : '') + '" data-gi="' + i + '" data-gk="' + esc(k) + '">' +

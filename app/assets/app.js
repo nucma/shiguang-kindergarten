@@ -69,9 +69,9 @@
   function renderNav() {
     var alertN = S.zeroAlert(3).length;
     var meta = S.db.meta || {};
-    var logo = window.Theme && Theme.logoSrc ? Theme.logoSrc() : 'assets/bloom.svg';
-    var logoHtml = meta.logo ? '<img class="brand-logo-img" src="' + esc(logo) + '" alt="">'
-      : '<svg class="ic"><use href="#ic-flowerBig"/></svg>';
+    /* 品牌区固定使用「拾光」软件标识（手捧晨光插画）；
+       班级自定义标志仍在主题设置里单独使用，不占用品牌位 */
+    var logoHtml = '<img class="bk-logo" src="assets/brand/img/logo-128.png" alt="拾光">';
     var html = '<div class="brand"><span class="logo">' + logoHtml + '</span>' +
       '<div class="brand-text"><b>' + esc(meta.className || '班级') + '</b><small>大屏管理后台 · ' + esc(APP_VERSION) + '</small></div>' +
       '<button type="button" class="nav-fold" id="navFold" title="收起侧栏" aria-label="收起侧栏"><svg class="ic"><use href="#ic-prev"/></svg></button>' +
@@ -827,6 +827,12 @@
 
   /** 取 Remix sprite 的路径本体：线描身份牌与徽章同族，零新素材。 */
   function kwIconHTML(id, outline) {
+    /* 优先用绘本土贴纸图标（自带纸底与配色），孩子看得懂也更有温度；
+       没收录的仍回落到 Remix 系统图标，保证任何新图形都不会开天窗 */
+    if (window.GlyphIllusHTML) {
+      var illus = window.GlyphIllusHTML(id, 'kw-ico kw-ico-illus');
+      if (illus) return illus;
+    }
     var host = document.getElementById('__remixSprite');
     var sym = host ? host.querySelector('symbol[id="' + id + '"]') : null;
     var inner = sym ? sym.innerHTML : '';
@@ -1209,7 +1215,7 @@
         '<div class="kp-top"><div class="kp-title">我们的小组</div>' +
         '<div class="kp-sub">' + (kids.length ? '全班 ' + kids.length + ' 位小朋友 · 分成 ' + keys.length + ' 组' : '还没有小朋友') + '</div></div>' +
         (keys.length ? '<div class="kg-grid">' + cards + '</div>' :
-          '<div class="empty"><span class="ic"><svg><use href="#ic-group"/></svg></span>点「重新分组」开始</div>') +
+          '<div class="empty"><img class="empty-mascot" src="assets/brand/img/mascot-128.png" alt="" loading="lazy" decoding="async">点「重新分组」开始</div>') +
         '<div class="kp-actions kg-actions">' +
         '<select class="sel kg-sel" id="kgN" aria-label="分几组">' + [2, 3, 4, 5, 6].map(function (n) {
           return '<option value="' + n + '"' + (n === nGroup ? ' selected' : '') + '>' + n + ' 组</option>';
@@ -1298,7 +1304,7 @@
         headHtml = '<div class="kp-top"><div class="kp-title">礼物屋</div><div class="kp-sub">攒够小红花，就能换喜欢的礼物</div>' +
           '<div class="kgift-rule">' + flowerRuleHTML() + '</div></div>';
         bodyHtml = gifts.length ? '<div class="kgift-grid">' + gifts.map(function (g) { return giftCard(g, null); }).join('') + '</div>'
-          : '<div class="empty"><span class="ic"><svg><use href="#ic-gift"/></svg></span>老师还没上架礼物</div>';
+          : '<div class="empty"><img class="empty-mascot" src="assets/brand/img/mascot-128.png" alt="" loading="lazy" decoding="async">老师还没上架礼物</div>';
         footHtml = '<div class="kp-actions"><button type="button" class="kp-go" id="kfMine"><svg class="ic"><use href="#ic-redflower"/></svg>看看我的小红花</button></div>';
       }
       root.innerHTML = '<div class="kgift-shell kp-shell">' + headHtml + bodyHtml + footHtml + '</div>';

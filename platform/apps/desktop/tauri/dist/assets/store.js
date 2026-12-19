@@ -206,7 +206,7 @@
         safety: { tapWindowSec: 3, batchOn: false },
         term: { name: '2026 秋季学期', start: today(dateAdd(-30)), carryOver: false },
         appearance: {
-          mode: 'light', preset: 'sky', mascot: 'lucky', mascotCustom: '',
+          mode: 'light', preset: 'sky', mascot: 'shiguang', mascotCustom: '',
           luckyColor: '#FF8B84', luckyAnimal: 'rabbit', luckySymbol: 'flower',
           luckyWord: '每天进步一点点', zodiacBg: 'lucky'
         },
@@ -340,7 +340,7 @@
     if (!c.term.start) c.term.start = today();
     if (c.term.carryOver == null) c.term.carryOver = false;
     if (!c.storage) c.storage = { keepPhotoDays: 3 };
-    if (!c.appearance) c.appearance = { mode: 'light', preset: 'sky', mascot: 'lucky', mascotCustom: '', luckyColor: '#FF8B84', luckyAnimal: 'rabbit', luckySymbol: 'flower', luckyWord: '每天进步一点点', zodiacBg: 'lucky' };
+    if (!c.appearance) c.appearance = { mode: 'light', preset: 'sky', mascot: 'shiguang', mascotCustom: '', luckyColor: '#FF8B84', luckyAnimal: 'rabbit', luckySymbol: 'flower', luckyWord: '每天进步一点点', zodiacBg: 'lucky' };
     if (!c.voice) c.voice = { pack: 'auto', style: 'full' };
     if (!c.voice.pack) c.voice.pack = 'auto';
     if (!c.voice.style) c.voice.style = 'full';

@@ -32,6 +32,7 @@
   var ZMAP = {}; ZODIAC.forEach(function (z) { ZMAP[z.k] = z; });
 
   var MASCOTS = [
+    { k: 'shiguang', n: '光芽小拾', d: '拾光自己的小精灵：太阳、新芽和小红花' },
     { k: 'lucky', n: '幸运动物', d: '跟随下面选择的幸运动物' },
     { k: 'bunny', n: '小兔', d: '蹦蹦跳跳的草地伙伴' },
     { k: 'bear', n: '小熊', d: '抱抱小熊，温暖陪伴' },
@@ -53,7 +54,7 @@
 
   function defaults() {
     return {
-      mode: 'light', preset: 'sky', mascot: 'lucky', mascotCustom: '',
+      mode: 'light', preset: 'sky', mascot: 'shiguang', mascotCustom: '',
       luckyColor: '#FF8B84', luckyAnimal: 'rabbit', luckySymbol: 'flower',
       luckyWord: '每天进步一点点', zodiacBg: 'lucky'
     };
@@ -103,7 +104,8 @@
 
   function mascotSrc(a, force) {
     a = a || get();
-    var m = force || a.mascot || 'lucky';
+    var m = force || a.mascot || 'shiguang';
+    if (m === 'shiguang') return 'assets/brand/img/mascot-256.png';
     var key = m === 'lucky' ? a.luckyAnimal : m;
     if (m === 'custom' && a.mascotCustom) return a.mascotCustom;
     if (ZMAP[key]) return zodiacSrc(key);
@@ -115,6 +117,7 @@
   }
   function mascotName(a) {
     a = a || get();
+    if (a.mascot === 'shiguang') return '光芽小拾';
     if (a.mascot === 'custom') return '班级吉祥物';
     if (a.mascot === 'lucky') return '幸运动物 · ' + zodiacInfo(a.luckyAnimal).n;
     for (var i = 0; i < MASCOTS.length; i++) if (MASCOTS[i].k === a.mascot) return MASCOTS[i].n;
@@ -298,6 +301,15 @@
     var ico = type === 'gift' ? 'gift' : (type === 'pick' ? 'star' : 'redflowerBig');
     function mk(tag, cls) { var e = document.createElement(tag); e.className = cls; host.appendChild(e); return e; }
     mk('span', 'fx-ring r1'); mk('span', 'fx-ring r2'); mk('span', 'fx-ring r3');
+    // 光芽小拾跟着礼花一起蹦出来：庆祝是它的主场，每次成功都露一脸
+    try {
+      var mas = document.createElement('img');
+      mas.className = 'fx-mascot';
+      mas.src = 'assets/brand/img/mascot-256.png';
+      mas.alt = '';
+      mas.setAttribute('aria-hidden', 'true');
+      host.appendChild(mas);
+    } catch (e) { }
     for (var i = 0; i < n; i++) {
       var ang = (Math.PI * 2 * i / n) + (Math.random() * 0.5 - 0.25);
       var dist = 120 + Math.random() * (type === 'pick' ? 360 : 250);

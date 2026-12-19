@@ -464,14 +464,15 @@
   function buildTabs(label) {
     if ($('.ctabs')) return;
     var dev = S.deviceBound();   // 设备授权记录仍保留给设置页，但教室端不再拿它当门禁
-    var tabs = [['kidwall', '总览', 'users'], ['show', '今日展示', 'sun'], ['attend', '点名', 'calendar'],
+    var tabs = [['kidwall', '总览', 'users'], ['show', '今日展示', 'sun'], ['attend', '点名', 'checklist'],
     ['duty', '值日', 'broom'], ['water', '喝水', 'water'],
     ['pick', '抽签', 'wheel'], ['group', '分组', 'group'], ['gift', '礼物屋', 'gift'],
     ['praise', '表扬', 'flower'], ['cd', '倒计时', 'timer']];
     var bar = document.createElement('div');
     bar.className = 'ctabs';
     bar.innerHTML = tabs.map(function (t) {
-      return '<button data-r="' + t[0] + '"><svg class="ic"><use href="#ic-' + t[2] + '"/></svg>' + t[1] + '</button>';
+      var illus = window.GlyphIllusHTML ? window.GlyphIllusHTML('ic-' + t[2], 'ic ct-illus') : null;
+      return '<button data-r="' + t[0] + '">' + (illus || '<svg class="ic"><use href="#ic-' + t[2] + '"/></svg>') + t[1] + '</button>';
     }).join('');
     document.body.appendChild(bar);
     var decor = document.createElement('div');

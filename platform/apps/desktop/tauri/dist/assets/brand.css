@@ -1,0 +1,578 @@
+/* =========================================================
+   brand.css · 绘本插画质感层（最后加载）
+   ---------------------------------------------
+   目标：把「拾光」从扁平卡通推进到儿童绘本质感，
+   让 logo（手捧晨光）、吉祥物（光芽小拾）、插画书、
+   图标与按钮落在同一套笔触与纸张语言里。
+
+   三条规矩（与既有主题、cartoon、theme-v4 共存）：
+   1) 只加质感，不改布局：不设 width/height/position 以外的排版属性；
+   2) 一律以 body[data-preset] 前缀提高优先级，避免与基础层打架；
+   3) 动效只做元素级轻动（呼吸 / 摇摆 / 微浮），不做整图循环播放，
+      且 prefers-reduced-motion 下全部关闭。
+   ========================================================= */
+
+/* ---------------- 1. 绘本色板（只新增，不改旧 token） ---------------- */
+body[data-preset] {
+  --bk-cream: #FFF8EE;      /* 奶油纸 */
+  --bk-cream-2: #FFFDF8;    /* 纸白高光 */
+  --bk-ink: #4A3229;        /* 暖墨棕 */
+  --bk-ink-2: #8C6F60;      /* 暖墨淡 */
+  --bk-line: #E7C7A6;       /* 手绘描边 */
+  --bk-line-2: #F3DFC8;     /* 浅描边 */
+  --bk-coral: #FF8B78;
+  --bk-peach: #FFB27A;
+  --bk-sun: #FFD86B;
+  --bk-leaf: #6FCB84;
+  --bk-sky: #7DC3EE;
+  --bk-berry: #F2727F;
+  --bk-shadow: rgba(122, 78, 52, .16);
+  --bk-shadow-soft: rgba(122, 78, 52, .08);
+  /* 水彩晕染：一层中心亮、边缘自然淡出的手绘感底 */
+  --bk-wash: radial-gradient(circle at 32% 26%, rgba(255, 255, 255, .92) 0%, rgba(255, 255, 255, .34) 46%, rgba(255, 255, 255, 0) 72%);
+}
+
+body[data-theme-mode="dark"][data-preset] {
+  --bk-cream: #2B2320;
+  --bk-cream-2: #362C27;
+  --bk-ink: #F3E6DA;
+  --bk-ink-2: #C0A894;
+  --bk-line: rgba(255, 214, 168, .26);
+  --bk-line-2: rgba(255, 214, 168, .14);
+  --bk-shadow: rgba(0, 0, 0, .42);
+  --bk-shadow-soft: rgba(0, 0, 0, .26);
+  --bk-wash: radial-gradient(circle at 32% 26%, rgba(255, 240, 214, .16) 0%, rgba(255, 240, 214, .05) 48%, rgba(255, 240, 214, 0) 74%);
+}
+
+/* ---------------- 2. 纸张质感：卡片与面板 ---------------- */
+/* 极细纤维纹（两个方向的 1px 线交替），只在纸面类容器上，不铺满整屏 */
+body[data-preset] .card,
+body[data-preset] .panel,
+body[data-preset] .box,
+body[data-preset] .p-card {
+  background-image:
+    var(--bk-wash),
+    repeating-linear-gradient(90deg, rgba(196, 148, 122, .035) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(0deg, rgba(196, 148, 122, .028) 0 1px, transparent 1px 4px);
+  background-blend-mode: normal, multiply, normal;
+}
+
+body[data-theme-mode="dark"][data-preset] .card,
+body[data-theme-mode="dark"][data-preset] .panel,
+body[data-theme-mode="dark"][data-preset] .box,
+body[data-theme-mode="dark"][data-preset] .p-card {
+  background-image:
+    var(--bk-wash),
+    repeating-linear-gradient(90deg, rgba(255, 232, 200, .028) 0 1px, transparent 1px 3px);
+  background-blend-mode: normal, normal;
+}
+
+/* ---------------- 3. 品牌标识：手捧晨光 ---------------- */
+/* 插画标识在 24–32px 会丢细节，所以给它一枚奶油色「纸片托底」：
+   外圈是裁纸边 + 极淡落影，里面才是插画本身。小尺寸也能认出形状。 */
+.sg-brand .sg-logo,
+.brand .logo {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background:
+    radial-gradient(circle at 34% 24%, #FFFDF8 0%, #FFF3E2 58%, #FFE7CE 100%) !important;
+  box-shadow:
+    0 1px 0 rgba(150, 96, 62, .18),
+    0 3px 7px -2px rgba(150, 88, 52, .26),
+    inset 0 0 0 1px rgba(255, 255, 255, .9),
+    inset 0 0 0 2px rgba(232, 190, 152, .38) !important;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  position: relative;
+  flex: none;
+}
+
+/* 旧的内联花朵图标（未换图前的兜底）保持居中，不再需要渐变底 */
+.sg-brand .sg-logo > .ic,
+.brand .logo > .ic {
+  color: var(--bk-coral);
+  font-size: 20px;
+  transform: rotate(-6deg);
+}
+
+/* logo 本身：贴进托底里，留一点呼吸，像贴纸压在纸上 */
+.sg-brand .sg-logo .bk-logo,
+.brand .logo .bk-logo {
+  width: 92%;
+  height: 92%;
+  display: block;
+  object-fit: contain;
+  transform-origin: 50% 78%;
+  animation: bk-logo-float 6.2s ease-in-out infinite;
+}
+
+.brand .logo .brand-logo-img { width: 100%; height: 100%; object-fit: contain; }
+
+/* 极轻的呼吸式浮动：整枚 logo 只有 1.5px 上下幅度，不旋转、不变形 */
+@keyframes bk-logo-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-1.5px); }
+}
+
+/* ---------------- 4. 吉祥物：光芽小拾 ---------------- */
+.bk-mascot {
+  display: inline-grid;
+  place-items: center;
+  position: relative;
+  flex: none;
+  line-height: 0;
+}
+
+.bk-mascot > img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  filter: drop-shadow(0 4px 6px rgba(150, 88, 52, .2));
+  transform-origin: 50% 88%;
+  animation: bk-mascot-breathe 5.4s ease-in-out infinite;
+}
+
+/* 脚下一小圈暖影，让它像站在纸面上 */
+.bk-mascot::after {
+  content: "";
+  position: absolute;
+  left: 18%;
+  right: 18%;
+  bottom: -2%;
+  height: 8%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(150, 92, 58, .22) 0%, rgba(150, 92, 58, 0) 72%);
+  z-index: -1;
+}
+
+@keyframes bk-mascot-breathe {
+  0%, 100% { transform: translateY(0) rotate(-1.2deg); }
+  50% { transform: translateY(-3px) rotate(1.2deg); }
+}
+
+/* 说话 / 重点提示时的小跳：给祝福、恭喜、抽签结果用 */
+.bk-mascot.is-hop > img { animation: bk-mascot-hop .72s cubic-bezier(.34, 1.56, .64, 1) 2; }
+@keyframes bk-mascot-hop {
+  0%, 100% { transform: translateY(0) scale(1); }
+  35% { transform: translateY(-9px) scale(1.04) rotate(-3deg); }
+  70% { transform: translateY(0) scale(.97); }
+}
+
+/* 尺寸档位 */
+.bk-mascot.xs > img { }
+.bk-mascot.xs { width: 28px; height: 28px; }
+.bk-mascot.sm { width: 44px; height: 44px; }
+.bk-mascot.md { width: 72px; height: 72px; }
+.bk-mascot.lg { width: 120px; height: 120px; }
+.bk-mascot.xl { width: 168px; height: 168px; }
+
+/* ---------------- 5. 插画书（方案 C）：装饰用，不承载信息 ---------------- */
+.bk-book {
+  display: block;
+  object-fit: contain;
+  opacity: .96;
+  pointer-events: none;
+  filter: drop-shadow(0 6px 10px rgba(150, 88, 52, .16));
+}
+.bk-deco { position: absolute; pointer-events: none; z-index: 0; }
+.bk-deco.tr { top: 10px; right: 12px; width: 76px; transform: rotate(6deg); }
+.bk-deco.bl { bottom: 8px; left: 10px; width: 64px; transform: rotate(-7deg); }
+
+/* ---------------- 6. 图标：从贴纸升级为水彩徽章 ---------------- */
+/* 保留 theme-v4 的每项配色（--ico-bg / --ico-ink / --ico-rot），
+   只把「平涂 + 硬投影」换成「水彩晕染 + 手绘描边 + 纸面落影」。 */
+body[data-preset] .nav-item > .ic.nav-ico {
+  border-radius: 12px 13px 11px 12px;      /* 四角不等，模拟手剪 */
+  border: 1.5px solid rgba(255, 255, 255, .92);
+  background-image:
+    radial-gradient(circle at 30% 24%, rgba(255, 255, 255, .85) 0%, rgba(255, 255, 255, 0) 62%),
+    radial-gradient(circle at 76% 82%, rgba(255, 255, 255, .34) 0%, rgba(255, 255, 255, 0) 58%);
+  box-shadow:
+    0 2px 0 rgba(120, 82, 56, .13),
+    0 4px 8px -2px var(--bk-shadow-soft),
+    inset 0 1px 0 rgba(255, 255, 255, .85);
+}
+
+body[data-preset] .nav-item.on > .ic.nav-ico {
+  border-color: rgba(255, 255, 255, .82) !important;
+  box-shadow:
+    0 2px 0 rgba(120, 82, 56, .18),
+    0 5px 10px -2px rgba(120, 60, 40, .22),
+    inset 0 1px 0 rgba(255, 255, 255, .55) !important;
+}
+
+/* 插画版导航图标：给它一枚奶白纸底，与新的贴纸图标同一种语言，
+   而不是让它单独做一个扁平彩块 */
+body[data-preset] .nav-item .nav-ico-ill {
+  width: 30px;
+  height: 30px;
+  border-radius: 10px 11px 9px 10px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(circle at 32% 24%, #FFFDF8 0%, #FFF4E6 58%, #FFE9D3 100%) !important;
+  border-color: transparent !important;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, .95),
+    inset 0 0 0 2px rgba(232, 190, 152, .3),
+    0 1px 0 rgba(120, 82, 56, .14),
+    0 3px 7px -3px var(--bk-shadow) !important;
+}
+body[data-preset] .nav-item .nav-ico-ill > svg {
+  width: 23px;
+  height: 23px;
+  filter: none;
+}
+body[data-preset] .nav-item.on .nav-ico-ill {
+  background: radial-gradient(circle at 32% 24%, #FFFFFF 0%, #FFF8EE 62%, #FFEBD6 100%) !important;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, .95),
+    0 1px 0 rgba(120, 82, 56, .18),
+    0 4px 9px -3px rgba(120, 60, 40, .3) !important;
+}
+
+/* 页面标题前的小图标：给一个水彩圆点托底 */
+body[data-preset] .p-h > .ic,
+body[data-preset] .phead > .ic {
+  background-image: radial-gradient(circle at 34% 28%, rgba(255, 255, 255, .9), rgba(255, 255, 255, 0) 70%);
+  color: var(--bk-ink);
+  border-radius: 11px 12px 10px 13px;
+  box-shadow: 0 1px 0 rgba(120, 82, 56, .12), inset 0 0 0 1px var(--bk-line-2);
+}
+
+/* ---------------- 7. 按钮：绘本土贴纸 ---------------- */
+/* 在 cartoon 的硬投影之上，补三层绘本笔触：
+   ① 左上内高光（纸面受光）② 底部实色厚度（贴纸咬住纸）③ 极淡纤维纹 */
+body[data-preset] .btn {
+  position: relative;
+  isolation: isolate;
+  background-image:
+    radial-gradient(circle at 28% 22%, rgba(255, 255, 255, .78) 0%, rgba(255, 255, 255, 0) 58%),
+    repeating-linear-gradient(90deg, rgba(140, 110, 90, .05) 0 1px, transparent 1px 3px);
+  letter-spacing: .02em;
+}
+
+body[data-preset] .btn::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .72);
+  z-index: -1;
+}
+
+/* 主按钮：珊瑚水彩，字压在色上仍保持对比 */
+body[data-preset] .btn.primary {
+  background-image:
+    linear-gradient(178deg, rgba(255, 255, 255, .26) 0%, rgba(255, 255, 255, 0) 44%),
+    radial-gradient(circle at 26% 20%, rgba(255, 236, 214, .5) 0%, rgba(255, 236, 214, 0) 62%);
+  text-shadow: 0 1px 0 rgba(120, 48, 40, .22);
+}
+
+body[data-preset] .btn.gold {
+  color: #6B4A10;
+  background-image:
+    linear-gradient(178deg, rgba(255, 255, 255, .45) 0%, rgba(255, 255, 255, 0) 46%),
+    radial-gradient(circle at 74% 78%, rgba(255, 214, 120, .5) 0%, rgba(255, 214, 120, 0) 60%);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, .55);
+}
+
+body[data-preset] .btn.ghost {
+  background-image: none;
+}
+
+/* 按下：贴纸被按进纸面 —— 厚度消失、向上位移，替代整块缩放 */
+body[data-preset] .btn:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--ct-hard), inset 0 2px 4px rgba(120, 82, 56, .14) !important;
+}
+
+/* 危险按钮：柔一点的莓红，不刺眼 */
+body[data-preset] .btn.danger {
+  background-image: linear-gradient(178deg, rgba(255, 255, 255, .5) 0%, rgba(255, 255, 255, 0) 52%);
+}
+
+/* ---------------- 8. 芯片 / 标签：绘本小贴纸 ---------------- */
+body[data-preset] .chip,
+body[data-preset] .pill {
+  background-image: radial-gradient(circle at 30% 26%, rgba(255, 255, 255, .8) 0%, rgba(255, 255, 255, 0) 64%);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .66), 0 1px 0 rgba(120, 82, 56, .1);
+}
+
+/* ---------------- 9. 装饰：纸上的小物件 ---------------- */
+/* 页头右侧的书本插画（方案 C 的落点之一），桌面端才会出现，避免挤占小屏 */
+html.sg-desktop body[data-preset] .p-h { position: relative; }
+
+.bk-header-peek {
+  display: none;
+}
+
+@media (min-width: 900px) {
+  html.sg-desktop .bk-header-peek {
+    display: block;
+    position: absolute;
+    right: 6px;
+    top: 50%;
+    width: 54px;
+    height: 54px;
+    margin-top: -27px;
+    object-fit: contain;
+    opacity: .9;
+    pointer-events: none;
+    transform: rotate(4deg);
+    filter: drop-shadow(0 4px 7px rgba(150, 88, 52, .14));
+    animation: bk-sway 7.5s ease-in-out infinite;
+  }
+}
+
+@keyframes bk-sway {
+  0%, 100% { transform: rotate(4deg) translateY(0); }
+  50% { transform: rotate(7deg) translateY(-2px); }
+}
+
+/* ---------------- 10. 空状态：让吉祥物出来陪着 ---------------- */
+body[data-preset] .empty .bk-mascot,
+body[data-preset] .empty-state .bk-mascot { margin-bottom: 8px; }
+
+/* ---------------- 11. 无障碍与低性能兜底 ---------------- */
+@media (prefers-reduced-motion: reduce) {
+  .sg-brand .sg-logo .bk-logo,
+  .brand .logo .bk-logo,
+  .bk-mascot > img,
+  .bk-mascot.is-hop > img,
+  html.sg-desktop .bk-header-peek {
+    animation: none !important;
+  }
+}
+
+/* 窗口很矮时（教室电视横条 / 小笔记本），收掉浮动与页头插画，优先保证内容 */
+@media (max-height: 640px) {
+  .sg-brand .sg-logo .bk-logo,
+  .brand .logo .bk-logo,
+  .bk-mascot > img { animation: none; }
+  html.sg-desktop .bk-header-peek { display: none; }
+}
+
+/* 窄侧栏纯图标模式：图标碗保持正方，不被拉扁 */
+body[data-preset] .nav.is-mini .nav-item > .ic.nav-ico,
+body[data-preset] .nav.mini .nav-item > .ic.nav-ico {
+  flex: none;
+}
+
+/* =========================================================
+   12. 教室大屏：把「色块图标」变成绘本土贴纸
+   只在教室端生效，且不改任何宽高与间距 —— 教室电视上
+   一像素的尺寸变化都可能顶掉一整排孩子。
+   ========================================================= */
+
+/* 插画图标自带纸底，底栏不再叠一层圆色底，避免双重圆 */
+body[data-preset] .ctabs button .ic.ct-illus {
+  background: transparent !important;
+  box-shadow: 0 3px 7px -3px rgba(90, 60, 40, .34) !important;
+  padding: 0 !important;
+  width: 44px !important;
+  height: 44px !important;
+}
+
+/* 孩子头像里的插画身份牌：白纸圆放大到 54px，只留一圈细彩环，
+   让插画自己占满头像，而不是被粗框套住 */
+body[data-preset].role-classroom .kw-face .kw-ico-illus {
+  width: 54px;
+  height: 54px;
+}
+
+/* 底栏：圆形色底 → 水彩球 */
+body[data-preset].role-classroom .ctabs button .ic {
+  background-image:
+    radial-gradient(circle at 32% 26%, rgba(255, 255, 255, .62) 0%, rgba(255, 255, 255, 0) 58%),
+    linear-gradient(168deg, rgba(255, 255, 255, .18) 0%, rgba(255, 255, 255, 0) 46%);
+  box-shadow:
+    inset 0 0 0 1.5px rgba(255, 255, 255, .62),
+    inset 0 -3px 0 rgba(0, 0, 0, .1),
+    0 3px 0 rgba(0, 0, 0, .07),
+    0 4px 8px -3px rgba(90, 60, 40, .28);
+}
+
+/* 孩子卡片：纸质照片卡，四角略不等，像手工裁的 */
+body[data-preset].role-classroom .kw-card {
+  border-radius: 20px 18px 21px 19px !important;
+  border-color: rgba(255, 255, 255, .92) !important;
+  background-image:
+    radial-gradient(circle at 30% 16%, rgba(255, 255, 255, .9) 0%, rgba(255, 255, 255, 0) 56%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .9),
+    inset 0 0 0 1.5px rgba(255, 255, 255, .5),
+    0 4px 10px -4px var(--bk-shadow);
+}
+
+/* 卡片上的小徽章（有花 / 值日 / 考勤）：方形色块 → 圆角水彩贴纸 */
+body[data-preset].role-classroom .kw-badge {
+  border-radius: 999px;
+  background-image:
+    radial-gradient(circle at 30% 24%, rgba(255, 255, 255, .85) 0%, rgba(255, 255, 255, 0) 62%);
+  box-shadow:
+    inset 0 0 0 1.5px rgba(255, 255, 255, .7),
+    0 1px 0 rgba(120, 82, 56, .12),
+    0 3px 6px -3px rgba(120, 82, 56, .26);
+}
+
+body[data-preset].role-classroom .kw-badge.is-empty {
+  box-shadow: inset 0 0 0 1.5px rgba(120, 100, 84, .16);
+}
+
+/* 头像：加一圈手绘白边与暖影，脸从纸上立起来 */
+body[data-preset].role-classroom .kw-face {
+  box-shadow:
+    0 0 0 2.5px #fff,
+    0 0 0 3.5px rgba(255, 255, 255, .55),
+    0 4px 9px -3px rgba(120, 82, 56, .3);
+}
+
+/* 教室顶栏的按钮（切换班级 / 关于 / 全屏 / 后台）：统一成贴纸手感 */
+body[data-preset].role-classroom .cdev-act {
+  background-image:
+    radial-gradient(circle at 28% 22%, rgba(255, 255, 255, .92) 0%, rgba(255, 255, 255, 0) 60%);
+}
+
+/* =========================================================
+   13. 教师端：卡片水彩与按钮厚度（不改尺寸，只叠质感）
+   ========================================================= */
+body[data-preset].role-teacher .kid-card {
+  background-image:
+    radial-gradient(circle at 26% 14%, rgba(255, 255, 255, .92) 0%, rgba(255, 255, 255, 0) 58%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .9),
+    0 4px 10px -5px var(--bk-shadow);
+}
+
+/* 表格行：不加边框，改用极淡的横向纸纹，读起来更像本子 */
+body[data-preset].role-teacher .tbl tbody tr {
+  background-image: repeating-linear-gradient(0deg, rgba(190, 150, 120, .03) 0 1px, transparent 1px 2px);
+}
+
+/* 选中态：一朵很淡的水彩晕，替代整块高饱和色 */
+body[data-preset].role-teacher .nav-item.on {
+  background-image:
+    radial-gradient(circle at 18% 30%, rgba(255, 255, 255, .5) 0%, rgba(255, 255, 255, 0) 62%),
+    linear-gradient(96deg, rgba(255, 255, 255, .22) 0%, rgba(255, 255, 255, 0) 60%);
+}
+
+/* 页头标题条：只加纸面受光，不改底色，避免盖掉主题色 */
+body[data-preset] .p-h {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .65);
+}
+
+/* =========================================================
+   14. 吉祥物登场：庆祝礼花里蹦出来的光芽小拾
+   ========================================================= */
+.sg-fx .fx-mascot {
+  position: absolute;
+  left: var(--fx, 50%);
+  top: 28%;
+  width: 152px;
+  height: 152px;
+  margin-left: -76px;
+  object-fit: contain;
+  opacity: 0;
+  z-index: 3;
+  pointer-events: none;
+  filter: drop-shadow(0 12px 18px rgba(120, 68, 40, .32));
+  animation: fxMascotPop 2.4s cubic-bezier(.2, 1.5, .36, 1) forwards;
+}
+@keyframes fxMascotPop {
+  0%   { transform: translateY(30px) scale(.35) rotate(-16deg); opacity: 0; }
+  16%  { transform: translateY(-10px) scale(1.12) rotate(7deg); opacity: 1; }
+  30%  { transform: translateY(0) scale(1) rotate(-4deg); opacity: 1; }
+  44%  { transform: translateY(-7px) scale(1.04) rotate(4deg); opacity: 1; }
+  62%  { transform: translateY(0) scale(1) rotate(-2deg); opacity: 1; }
+  82%  { transform: translateY(-3px) scale(1) rotate(1deg); opacity: 1; }
+  100% { transform: translateY(-20px) scale(.92) rotate(0deg); opacity: 0; }
+}
+/* 矮窗口里缩小出场，别把小朋友的脸挡住 */
+@media (max-height: 700px) {
+  .sg-fx .fx-mascot { width: 118px; height: 118px; margin-left: -59px; top: 26%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sg-fx .fx-mascot { display: none; }
+}
+
+/* 空态：不再用灰色的占位图标，直接让光芽小拾站在那里招呼人 */
+.empty .empty-mascot {
+  display: block;
+  width: 84px;
+  height: 84px;
+  object-fit: contain;
+  margin: 0 auto 10px;
+  filter: drop-shadow(0 6px 10px rgba(120, 82, 56, .18));
+  animation: bkMascotFloat 4.2s ease-in-out infinite;
+}
+@media (max-height: 640px) {
+  .empty .empty-mascot { width: 64px; height: 64px; margin-bottom: 6px; }
+}
+
+/* =========================================================
+   15. 关于拾光：真 logo 上场 + 吉祥物介绍卡
+   ========================================================= */
+.ab-hero-left .about-brand .about-app-mark-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.about-card .about-mascot {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+/* 通栏摆放：左图右文，不留在半列里留白 */
+body[data-preset] .about-grid .ab-mascot-card,
+body[data-preset] .about-grid.about-grid-v3 .ab-mascot-card {
+  grid-column: 1 / -1;
+}
+.ab-mascot-card .about-mascot .about-mascot-txt { max-width: 640px; }
+.about-mascot .about-mascot-img {
+  width: 112px;
+  height: 112px;
+  flex: none;
+  object-fit: contain;
+  border-radius: 28px;
+  background:
+    radial-gradient(circle at 42% 30%, #FFFDF8 0%, #FFF2E2 56%, #FFE6CE 100%);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, .95),
+    0 3px 0 rgba(214, 168, 120, .28),
+    0 7px 14px -6px rgba(120, 82, 56, .34);
+  animation: bkMascotFloat 3.8s ease-in-out infinite;
+  padding: 6px;
+}
+.about-mascot .about-mascot-txt { min-width: 0; }
+.about-mascot .about-mascot-txt b {
+  display: block;
+  font-family: var(--title);
+  font-size: 17px;
+  letter-spacing: .02em;
+  margin-bottom: 4px;
+}
+.about-mascot .about-mascot-txt p {
+  margin: 0 0 8px;
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: var(--ink2);
+}
+body[data-theme-mode="dark"] .about-mascot .about-mascot-img {
+  background: radial-gradient(circle at 42% 30%, #3B3760 0%, #322E52 60%, #2A2645 100%);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, .12),
+    0 3px 0 rgba(0, 0, 0, .35),
+    0 7px 14px -6px rgba(0, 0, 0, .5);
+}
+@media (max-width: 720px) {
+  .about-card .about-mascot { flex-direction: column; align-items: flex-start; gap: 10px; }
+}
+
