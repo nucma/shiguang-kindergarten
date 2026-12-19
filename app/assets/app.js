@@ -18,6 +18,7 @@
     nav: [
       { sec: '今日概览' },
       { r: 'overview', n: '今日工作台', i: 'users' },
+      { r: 'showcase', n: '大屏展示', i: 'screen' },
       { sec: '晨间与到园' },
       { r: 'attend', n: '每日签到', i: 'calendar' },
       { r: 'absence', n: '缺勤追踪', i: 'calendar' },
@@ -71,28 +72,45 @@
     var logoHtml = meta.logo ? '<img class="brand-logo-img" src="' + esc(logo) + '" alt="">'
       : '<svg class="ic"><use href="#ic-flowerBig"/></svg>';
     var html = '<div class="brand"><span class="logo">' + logoHtml + '</span>' +
-      '<div><b>' + esc(meta.className || '班级') + '</b><small>大屏管理后台 · ' + esc(APP_VERSION) + '</small></div></div>';
+      '<div class="brand-text"><b>' + esc(meta.className || '班级') + '</b><small>大屏管理后台 · ' + esc(APP_VERSION) + '</small></div>' +
+      '<button type="button" class="nav-fold" id="navFold" title="收起侧栏" aria-label="收起侧栏"><svg class="ic"><use href="#ic-prev"/></svg></button>' +
+      '</div>';
     App.nav.forEach(function (it) {
-      if (it.sec) { html += '<div class="nav-sec">' + it.sec + '</div>'; return; }
-      html += '<button class="nav-item' + (App.route === it.r ? ' on' : '') + '" data-r="' + it.r + '">' +
-        '<span class="ic"><svg><use href="#ic-' + it.i + '"/></svg></span>' + it.n +
+      if (it.sec) { html += '<div class="nav-sec"><span>' + it.sec + '</span></div>'; return; }
+      html += '<button class="nav-item' + (App.route === it.r ? ' on' : '') + '" data-r="' + it.r + '"' +
+        ' aria-current="' + (App.route === it.r ? 'page' : 'false') + '" title="' + it.n + '">' +
+        '<span class="ic nav-ico"><svg><use href="#ic-' + it.i + '"/></svg></span>' +
+        '<span class="nav-label">' + it.n + '</span>' +
         (it.r === 'data' && alertN ? '<span class="dot">' + alertN + '</span>' : '') + '</button>';
     });
     var mode = window.Theme && Theme.resolveMode ? Theme.resolveMode(Theme.get()) : 'light';
-    html += '<div class="nav-foot"><div class="nav-foot-info">' + esc(S.db.config.term.name) +
-      '<br>数据存在本机浏览器 · 记得定期导出备份</div>' +
-      '<button type="button" class="nav-theme-toggle" id="navThemeToggle"><svg class="ic"><use href="#' +
+    html += '<div class="nav-foot"><div class="nav-foot-info"><span class="nav-label">' + esc(S.db.config.term.name) +
+      '<br>数据存在本机浏览器 · 记得定期导出备份</span></div>' +
+      '<button type="button" class="nav-theme-toggle" id="navThemeToggle" title="' +
+      (mode === 'dark' ? '切换日间主题' : '切换夜间主题') + '"><svg class="ic"><use href="#' +
       (mode === 'dark' ? 'ic-sun' : 'ic-moon') + '"/></svg>' +
-      (mode === 'dark' ? '切换日间主题' : '切换夜间主题') + '</button></div>';
+      '<span class="nav-label">' + (mode === 'dark' ? '切换日间主题' : '切换夜间主题') + '</span></button></div>';
     var n = $('#nav'); n.innerHTML = html;
-    $$('.nav-item', n).forEach(function (b) { b.onclick = function () { App.go(b.dataset.r); }; });
+    $$('.nav-item', n).forEach(function (b) {
+      b.onclick = function () {
+        if (App.route === b.dataset.r) {
+          var m = $('#main');
+          if (m && m.scrollTo) m.scrollTo({ top: 0, behavior: 'smooth' }); else if (m) m.scrollTop = 0;
+          return;
+        }
+        App.go(b.dataset.r);
+      };
+    });
     var nt = $('#navThemeToggle', n);
     if (nt && window.Theme) nt.onclick = function () {
       var cur = Theme.resolveMode(Theme.get());
       Theme.save({ mode: cur === 'dark' ? 'light' : 'dark' });
       if (window.UI && UI.toast) UI.toast(cur === 'dark' ? '已切换日间主题' : '已切换夜间主题', 'ok');
     };
+    var nf = $('#navFold', n);
+    if (nf) nf.onclick = function () { if (window.SG && SG.setNavHidden) SG.setNavHidden(true); };
     placeNavUnderline(n);
+    if (window.SG && SG.syncResizer) SG.syncResizer();
   }
 
   /* 竖版 Underline Tabs —— 照抄 DawnUI 的 stretch() 蠕虫滑动：
@@ -149,18 +167,64 @@
     });
   }
 
+  /* 大屏后台统一「页面顶栏」：把各页 .phead / .wb-head 提升到 #view 之外的独立块，
+     与左侧导航、下方滚动内容彻底分层；菜单按钮同时负责侧栏收起/展开。 */
+  function clearChrome() {
+    var ch = $('#pageChrome');
+    if (ch) ch.remove();
+    var main = $('#main');
+    if (main) main.classList.remove('has-chrome');
+    document.body.classList.remove('chrome-on');
+  }
+  function mountChrome(v) {
+    var main = $('#main'); if (!main) return;
+    clearChrome();
+    var chrome = document.createElement('div');
+    chrome.id = 'pageChrome'; chrome.className = 'page-chrome';
+    var hid = document.documentElement.classList.contains('nav-hidden');
+    chrome.innerHTML = '<button type="button" class="chrome-menu" id="navToggle" title="' +
+      (hid ? '展开侧栏' : '收起侧栏') + '（Ctrl+B）" aria-label="' + (hid ? '展开侧栏' : '收起侧栏') + '" aria-expanded="' + (!hid) + '">' +
+      '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="3.5" width="19" height="17" rx="5.5" fill="currentColor" opacity=".16"/><rect x="4" y="5" width="6.5" height="14" rx="3" fill="currentColor"/><circle cx="15.6" cy="9.2" r="1.35" fill="currentColor"/><rect x="13.2" y="12.4" width="6" height="1.9" rx=".95" fill="currentColor"/><rect x="13.2" y="15.6" width="4" height="1.6" rx=".8" fill="currentColor" opacity=".65"/></svg></button><div class="chrome-head" id="chromeHead"></div>';
+    main.insertBefore(chrome, main.firstChild);
+    main.classList.add('has-chrome');
+    document.body.classList.add('chrome-on');
+    var headWrap = chrome.querySelector('#chromeHead');
+    var headEl = v.querySelector('.phead, .wb-head');
+    if (headEl) {
+      headEl.classList.add('in-chrome');
+      headWrap.appendChild(headEl);
+    } else {
+      var cur = null;
+      for (var i = 0; i < App.nav.length; i++) if (App.nav[i].r === App.route) { cur = App.nav[i]; break; }
+      headWrap.innerHTML = '<div class="phead in-chrome"><div><h1>' + esc(cur ? cur.n : '班级工作台') + '</h1></div></div>';
+    }
+    var btn = chrome.querySelector('#navToggle');
+    if (btn) btn.onclick = function () { if (window.SG && SG.toggleNav) SG.toggleNav(); };
+  }
+  App.clearChrome = clearChrome;
+
+  function syncHash(r) {
+    if (!/(^|\s)role-teacher(\s|$)/.test(document.body.className || '')) return;
+    try { history.replaceState(null, '', location.pathname + location.search + '#/teacher/' + r); }
+    catch (e) { /* file:// 或受限环境忽略，不影响页面切换 */ }
+  }
+
   function go(r) {
     if (r === 'tree') r = 'score';          // 历史 hash / 残留调用兜底：不再有空页
+    if (!r || !App.pages[r]) r = 'overview';
     App.route = r; App.sel = {};
     document.body.dataset.route = r;
     document.body.classList.remove('page-tree');
     renderNav();
+    clearChrome();
     var v = $('#view'); v.innerHTML = '';
     var fn = App.pages[r] || App.pages.overview;
     fn(v);
     if (window.UI && UI.enhanceSelects) UI.enhanceSelects(v);
+    if (/(^|\s)role-teacher(\s|$)/.test(document.body.className || '')) mountChrome(v);
     if (window.Theme && Theme.apply) Theme.apply();
     if (window.Ambient && Ambient.paint) Ambient.paint();
+    syncHash(r);
     window.scrollTo(0, 0);
     var m = $('#main'); if (m) m.scrollTop = 0;   // 现在 .main 才是滚动容器
     if (window.SG && window.SG.syncResizer) window.SG.syncResizer();

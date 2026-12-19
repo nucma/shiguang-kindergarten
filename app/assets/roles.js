@@ -43,11 +43,18 @@
     var v = $('#view'); if (v) v.innerHTML = '';
     A.role = role;
     document.body.className = 'role-' + role;
+    if (A.clearChrome) A.clearChrome();
     /* 三端共用 A.route：切端时落到本端默认页，避免教师端首页与大屏串页。
-       教师端默认「今日工作台」；教室端默认「幼儿视图」零文字脸墙；
+       教师端支持 #/teacher/<页面> 刷新后停留原页；教室端默认「幼儿视图」零文字脸墙；
        红花树已两端全删，历史 #/tree 在 boot 里被清掉，家长端由 parentHome 独立管理。 */
-    if (role === 'teacher') A.route = 'overview';
-    else if (role === 'classroom') A.route = 'kidwall';
+    if (role === 'teacher') {
+      var tm = (location.hash || '').match(/^#\/?teacher\/([a-z0-9_]+)/i);
+      A.route = (tm && A.pages && A.pages[tm[1]]) ? tm[1] : 'overview';
+    }
+    else if (role === 'classroom') {
+      var cm = (location.hash || '').match(/^#\/?classroom\/(kidShow)/i);
+      A.route = cm ? 'kidShow' : 'kidwall';
+    }
     if (role === 'classroom') classroom();
     else if (role === 'parent') parent();
     else teacher();
@@ -457,7 +464,7 @@
   function buildTabs(label) {
     if ($('.ctabs')) return;
     var dev = S.deviceBound();   // 设备授权记录仍保留给设置页，但教室端不再拿它当门禁
-    var tabs = [['kidwall', '总览', 'users'], ['attend', '签到', 'calendar'],
+    var tabs = [['kidwall', '总览', 'users'], ['show', '今日展示', 'sun'], ['attend', '签到', 'calendar'],
     ['duty', '值日', 'broom'], ['water', '喝水', 'water'],
     ['pick', '抽签', 'wheel'], ['group', '分组', 'group'], ['gift', '礼物屋', 'gift'],
     ['praise', '表扬', 'flower'], ['cd', '倒计时', 'timer']];
@@ -500,7 +507,7 @@
       b.onclick = function () {
         if (b.dataset.r === 'cd') { countdownBoard(); return; }
         // 抽签/分组/礼物屋/表扬在教室大屏走幼儿向版本；教师端仍是原页面
-        var KID_ROUTES = { pick: 'kidPick', group: 'kidGroup', gift: 'kidGift', praise: 'kidPraise' };
+        var KID_ROUTES = { pick: 'kidPick', group: 'kidGroup', gift: 'kidGift', praise: 'kidPraise', show: 'kidShow' };
         var kidR = KID_ROUTES[b.dataset.r];
         A.go(A.role === 'classroom' && kidR && A.pages[kidR] ? kidR : b.dataset.r);
         $$('.ctabs button').forEach(function (x) { x.classList.remove('on'); });

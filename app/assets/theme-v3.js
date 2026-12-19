@@ -221,7 +221,7 @@
     var nt = document.getElementById('navThemeToggle');
     if (nt) {
       nt.innerHTML = '<svg class="ic"><use href="#' + (mode === 'dark' ? 'ic-sun' : 'ic-moon') + '"/></svg>' +
-        (mode === 'dark' ? '切换日间主题' : '切换夜间主题');
+        '<span class="nav-label">' + (mode === 'dark' ? '切换日间主题' : '切换夜间主题') + '</span>';
     }
   }
 

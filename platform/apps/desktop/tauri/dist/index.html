@@ -10,14 +10,8 @@
    红花积分系统 · 样式
    纸质暖白底 / 低饱和花红与金 / 触屏友好（点击区 ≥44px）
    ========================================================= */
-/* 标题字体：快看世界体（本机已装则直接用；也可把字体文件放进 assets/fonts/） */
-@font-face {
-  font-family: 'KuaikanWorld';
-  src: url('fonts/KuaikanWorld.woff2') format('woff2'),
-       url('fonts/KuaikanWorld.ttf') format('truetype');
-  font-weight: 400 700;
-  font-display: swap;
-}
+/* 字体策略：正文与标题统一使用清晰、端正的中文无衬线字体；
+   卡通感由标题后的柔和底色贴片、描边和圆角卡片来承载，不依赖幼稚字体。 */
 
 :root {
   /* —— 唯一视觉 token 定义点：改这里一处，全站生效 —— */
@@ -95,10 +89,10 @@
   --kw-shade: rgba(43, 52, 64, .34);      /* 取景框外部压暗，不与品牌色混用 */
   --kw-face-ink: #23313A;                 /* 头像身份图标/末字墨色：明快底上白字最低 1.56:1，全端统一深墨 */
 
-  /* —— 字体栈：快看世界体只留在展示位（契约 §5.4） —— */
-  --sans:  -apple-system, "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+  /* —— 字体栈：统一使用端正清晰的中文无衬线，卡通氛围交给背景与组件 —— */
+  --sans: "HarmonyOS Sans SC", "MiSans", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans SC", system-ui, -apple-system, sans-serif;
   --serif: "Songti SC", "Source Han Serif SC", "SimSun", Georgia, serif;
-  --title: "KuaikanWorld", "PingFang SC", "HarmonyOS Sans SC", system-ui, sans-serif;
+  --title: "HarmonyOS Sans SC", "MiSans", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans SC", system-ui, -apple-system, sans-serif;
 
   /* —— 可拖拽侧栏：宽度令牌（用户拖拽后 JS 写 --nav-w 到 html，覆盖自动档） —— */
   --nav-w-auto: 220px;
@@ -124,8 +118,10 @@ body.role-classroom {
   --kw-face-ink: #23313A;
 }
 /* 侧栏随窗口宽度自动收窄；用户一旦拖拽（inline --nav-w）即覆盖此档 */
-@media (min-width: 721px) and (max-width: 1100px) { :root { --nav-w-auto: 180px; } }
-@media (min-width: 1101px) and (max-width: 1180px) { :root { --nav-w-auto: 200px; } }
+@media (min-width: 721px) and (max-width: 1500px) { :root { --nav-w-auto: 212px; } }
+@media (min-width: 721px) and (max-width: 1280px) { :root { --nav-w-auto: 196px; } }
+@media (min-width: 721px) and (max-width: 1100px) { :root { --nav-w-auto: 176px; } }
+@media (min-width: 721px) and (max-width: 900px)  { :root { --nav-w-auto: 104px; } }
 @supports (corner-shape: squircle) {
   .panel, .btn, .inp, .sel, .ta, .att-card, .duty-card, .grp, .gift-card,
   .modal, .gate, .give-bar, #sg-shell { corner-shape: squircle; }
@@ -4023,6 +4019,8 @@ body.role-classroom .kgift-shell, body.role-classroom .kpr-shell { justify-conte
 </style>
 <link rel="stylesheet" href="assets/theme-play.css">
 <link rel="stylesheet" href="assets/theme-v3.css">
+<link rel="stylesheet" href="assets/theme-v4.css">
+<link rel="stylesheet" href="assets/showcase.css">
 </head>
 <body>
 
@@ -4046,6 +4044,7 @@ body.role-classroom .kgift-shell, body.role-classroom .kpr-shell { justify-conte
 <script src="/assets/pages.js"></script>
 <script src="/assets/pages2.js"></script>
 <script src="/assets/pages3.js"></script>
+<script src="/assets/showcase.js"></script>
 <script src="/assets/classroom-mode.js"></script>
 <script src="/assets/roles.js"></script>
 <script src="/assets/desktop-shell.js"></script>

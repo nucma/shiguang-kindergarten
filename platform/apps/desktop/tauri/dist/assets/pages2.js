@@ -27,7 +27,7 @@
       $$('.phead, .panel', root).forEach(function (el) { el.classList.add('no-anim'); });
     }
 
-    root.innerHTML = head('兑换台', '礼品按大红花定价，各班合成比不同，实际难度自动不同',
+    root.innerHTML = head('礼物屋', '兑换与礼品管理都在这里',
       gseg(A.grade) +
       '<select class="sel" id="gk" style="width:132px">' + kids.map(function (k) {
         return '<option value="' + k.id + '"' + (k.id === cur ? ' selected' : '') + '>' + esc(k.name) + ' · ' + S.balance(k.id) + ' 朵</option>';
@@ -63,7 +63,9 @@
         (g.type === 'item' ? ' · 库存 ' + g.stock : '') + '</div></div>' +
         '<div class="bar"><i style="width:' + pct + '%"></i></div>' +
         '<div class="small muted">' + (bal >= cost ? '可以换了' : '还差 ' + (cost - bal) + ' 朵') + '</div>' +
-        '<button class="btn sm primary" data-go' + (can ? '' : ' disabled') + '>兑换</button>' +
+        '<div class="gift-ops"><button class="btn sm primary" data-go' + (can ? '' : ' disabled') + '>兑换</button>' +
+        '<button class="btn sm icon-btn" data-ged="' + g.id + '" title="编辑礼品" aria-label="编辑 ' + esc(g.name) + '"><svg class="ic"><use href="#ic-edit"/></svg></button>' +
+        '<button class="btn sm ghost icon-btn" data-gdel="' + g.id + '" title="删除礼品" aria-label="删除 ' + esc(g.name) + '"><svg class="ic"><use href="#ic-trash"/></svg></button></div>' +
         '</div>';
     }).join('');
 
@@ -117,6 +119,18 @@
     });
     $$('[data-ok]', root).forEach(function (b) {
       b.onclick = function () { S.fulfillRedeem(b.dataset.ok); U.toast('已标记兑现'); paint(); };
+    });
+    $$('[data-ged]', root).forEach(function (b) {
+      b.onclick = function (e) { e.stopPropagation(); editGift(S.gift(b.dataset.ged), paint); };
+    });
+    $$('[data-gdel]', root).forEach(function (b) {
+      b.onclick = function (e) {
+        e.stopPropagation();
+        U.confirm('删除礼品', '已兑换的记录会保留。', function () {
+          S.db.gifts = S.db.gifts.filter(function (g) { return g.id !== b.dataset.gdel; });
+          S.save(); U.toast('已删除礼品'); paint();
+        }, '删除');
+      };
     });
     $$('[data-void]', root).forEach(function (b) {
       b.onclick = function () {
@@ -496,10 +510,12 @@
   A.pages.setting = function (root) {
     var tab = A.state.stab || 'class';
     var groups = [
-      ['班级与外观', [['class', '班级信息'], ['theme', '主题与外观'], ['voice', '语音播报'], ['grade', '分年龄规则']]],
-      ['内容与规则', [['tag', '理由标签'], ['duty', '值日项目'], ['gift', '礼品库'], ['rule', '签到与值日']]],
-      ['系统与数据', [['safe', '安全与找回'], ['store', '存储'], ['data', '导出与恢复'], ['icon', '图标定制']]]
+      ['班级与外观', [['class', '班级信息'], ['theme', '主题与外观'], ['voice', '语音播报']]],
+      ['内容与规则', [['grade', '分年龄规则'], ['tag', '理由标签'], ['duty', '值日项目'], ['rule', '签到与值日']]],
+      ['系统与数据', [['safe', '安全与找回'], ['store', '存储'], ['data', '导出与恢复'], ['icon', '自定义图标']]]
     ];
+    /* 礼品管理统一收口到「礼物屋」页（唯一入口），设置里不再重复一份礼品库 */
+    if (tab === 'gift' || tab === 'parent') { tab = 'class'; A.state.stab = 'class'; }
     var valid = groups.some(function (g) { return g[1].some(function (t) { return t[0] === tab; }); });
     if (!valid) tab = 'class';
 
@@ -527,10 +543,8 @@
       else if (tab === 'grade') el.innerHTML = tabGrade();
       else if (tab === 'tag') el.innerHTML = tabTag();
       else if (tab === 'duty') el.innerHTML = tabDuty();
-      else if (tab === 'gift') el.innerHTML = tabGift();
       else if (tab === 'rule') el.innerHTML = tabRule();
       else if (tab === 'safe') el.innerHTML = tabSafe();
-      else if (tab === 'parent') el.innerHTML = tabParent();
       else if (tab === 'icon') el.innerHTML = tabIcon();
       else if (tab === 'store') el.innerHTML = tabStore();
       else el.innerHTML = tabData();

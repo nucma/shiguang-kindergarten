@@ -179,6 +179,15 @@
   ];
 
   function seed() {
+    // 示例数据里的生日只用于演示生日墙；正式使用请在「大屏展示」里按真实生日登记
+    function demoBirthday(i) {
+      var d = new Date();
+      if (i === 0) return pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+      if (i === 1) return pad(d.getMonth() + 1) + '-08';
+      if (i === 2) return pad(d.getMonth() + 1) + '-22';
+      if (i === 3) { var nd = new Date(d.getFullYear(), d.getMonth() + 1, 15); return pad(nd.getMonth() + 1) + '-15'; }
+      return '';
+    }
     var db = {
       version: 1,
       meta: { className: '太阳花班', school: '第三实验幼儿园', createdAt: iso(),
@@ -201,7 +210,27 @@
           luckyColor: '#FF8B84', luckyAnimal: 'rabbit', luckySymbol: 'flower',
           luckyWord: '每天进步一点点', zodiacBg: 'lucky'
         },
-        voice: { pack: 'auto', style: 'full' }
+        voice: { pack: 'auto', style: 'full' },
+        showcase: {
+          routine: {
+            items: [
+              { t: '07:50', n: '入园晨检', i: 'sun' },
+              { t: '08:10', n: '早餐时间', i: 'bowl' },
+              { t: '08:40', n: '晨圈活动', i: 'users' },
+              { t: '09:20', n: '喝水如厕', i: 'water' },
+              { t: '09:40', n: '户外游戏', i: 'sprout' },
+              { t: '10:40', n: '集体教学', i: 'book' },
+              { t: '11:20', n: '午餐时光', i: 'bowl' },
+              { t: '12:10', n: '午睡休息', i: 'moon' },
+              { t: '14:30', n: '起床整理', i: 'sun' },
+              { t: '15:10', n: '点心游戏', i: 'star' },
+              { t: '16:20', n: '离园准备', i: 'home' }
+            ]
+          },
+          goal: { title: '一起点亮班级小花园', target: 100, reward: '凑满后一起去草坪野餐！', start: today() },
+          pack: { title: '今天记得带回家', items: ['水杯', '汗巾', '成长册'], note: '请家长检查书包，谢谢配合' },
+          festival: { enabled: true }
+        }
       },
       auth: {
         teacherPin: '1234',          // 教师端登录口令
@@ -218,6 +247,7 @@
         id: uid('c'), name: n[0], gender: n[1],
         color: COLORS[(idx * 3 + 1) % COLORS.length], active: true,
         photo: '', joinedAt: today(), note: '',
+        birthday: demoBirthday(idx),
         parentCode: genParentCode(db.children)
       });
     });
@@ -314,6 +344,31 @@
     if (!c.voice) c.voice = { pack: 'auto', style: 'full' };
     if (!c.voice.pack) c.voice.pack = 'auto';
     if (!c.voice.style) c.voice.style = 'full';
+    // 大屏展示配置：老数据补齐默认结构（不覆盖老师已经改过的内容）
+    if (!c.showcase) c.showcase = {};
+    var sc = c.showcase;
+    if (!sc.routine || !Array.isArray(sc.routine.items) || !sc.routine.items.length) {
+      sc.routine = { items: [
+        { t: '07:50', n: '入园晨检', i: 'sun' }, { t: '08:10', n: '早餐时间', i: 'bowl' },
+        { t: '08:40', n: '晨圈活动', i: 'users' }, { t: '09:20', n: '喝水如厕', i: 'water' },
+        { t: '09:40', n: '户外游戏', i: 'sprout' }, { t: '10:40', n: '集体教学', i: 'book' },
+        { t: '11:20', n: '午餐时光', i: 'bowl' }, { t: '12:10', n: '午睡休息', i: 'moon' },
+        { t: '14:30', n: '起床整理', i: 'sun' }, { t: '15:10', n: '点心游戏', i: 'star' },
+        { t: '16:20', n: '离园准备', i: 'home' }
+      ] };
+    }
+    if (!sc.goal) sc.goal = { title: '一起点亮班级小花园', target: 100, reward: '凑满后一起去草坪野餐！', start: today() };
+    if (sc.goal.target == null || !(sc.goal.target > 0)) sc.goal.target = 100;
+    if (!sc.goal.start) sc.goal.start = today();
+    if (!sc.goal.title) sc.goal.title = '一起点亮班级小花园';
+    if (sc.goal.reward == null) sc.goal.reward = '';
+    if (!sc.pack) sc.pack = { title: '今天记得带回家', items: ['水杯', '汗巾', '成长册'], note: '请家长检查书包，谢谢配合' };
+    if (!Array.isArray(sc.pack.items)) sc.pack.items = [];
+    if (!sc.pack.title) sc.pack.title = '今天记得带回家';
+    if (sc.pack.note == null) sc.pack.note = '';
+    if (!sc.festival) sc.festival = { enabled: true };
+    if (sc.festival.enabled == null) sc.festival.enabled = true;
+    DB.children.forEach(function (ch) { if (ch.birthday == null) ch.birthday = ''; });
     Object.keys(GRADE_RULES).forEach(function (k) {
       var g = GRADE_RULES[k];
       if (!c.grades[k]) c.grades[k] = clone(g);

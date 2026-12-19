@@ -15,7 +15,7 @@
   var attached = false;
 
   var LABELS = {
-    kidwall: '总览', attend: '签到', duty: '值日', water: '喝水',
+    kidwall: '总览', show: '今日展示', attend: '签到', duty: '值日', water: '喝水',
     pick: '抽签', group: '分组', gift: '礼物屋', praise: '表扬', cd: '倒计时'
   };
 
@@ -672,6 +672,7 @@
         if (handleKidTab(b)) { e.stopPropagation(); e.preventDefault(); return; }
         if (mode !== 'kids') return;
         var TAB_TALK = {
+          show: '一起来看看今天的精彩安排吧！｜现在是什么时间呢？',
           pick: '我们来抽签啦！｜看看今天的小幸运是谁呢？',
           group: '我们来分组啦！｜看看你和哪个好朋友在一组。',
           gift: '欢迎来到礼物屋！｜看看你的小红花能换什么小礼物。',

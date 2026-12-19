@@ -1,18 +1,22 @@
 /* =========================================================
-   sidebar-resize.js · 侧栏宽度拖拽 + 窗口自适应
+   sidebar-resize.js · 侧栏宽度拖拽 / 收起隐藏 / 紧凑图标栏 / 窗口自适应
    - 纯原生 Pointer Events，零依赖；浏览器单机版与 Tauri 桌面端共用
    - 宽度写进 --nav-w（inline on <html>），覆盖 CSS 的 --nav-w-auto 自动档
-   - 只在教师端、侧栏可见、宽度 > 720px 时激活手柄
+   - 宽度 < 184px 自动进入紧凑图标栏；支持收起/展开并记忆状态；Ctrl+B 快捷键
+   - 只在教师端、侧栏可见、宽度 > 720px 时激活拖拽手柄
    - resize / 拖拽后复用 App.fitTree() 重算花朵尺寸（100ms debounce）
    ========================================================= */
 (function () {
   'use strict';
 
-  var MIN = 160, MAX = 360, DEF = 220, KEY = 'sg_nav_w';
+  var MIN = 96, MAX = 360, DEF = 228, RAIL_BREAK = 184;
+  var KEY = 'sg_nav_w', HIDE_KEY = 'sg_nav_hidden';
   var html = document.documentElement;
   var nav = null, handle = null, dragging = false, startX = 0, startW = 0, resizeTimer = 0;
 
   function clamp(w) { return Math.max(MIN, Math.min(MAX, Math.round(w))); }
+  function isTeacher() { return /(^|\s)role-teacher(\s|$)/.test(document.body.className || ''); }
+  function isHidden() { return html.classList.contains('nav-hidden'); }
 
   function cssNum(name, fallback) {
     var v = parseFloat(getComputedStyle(html).getPropertyValue(name));
@@ -30,22 +34,49 @@
     if (window.App && typeof App.fitTree === 'function') App.fitTree();
   }
 
+  function syncCompact() {
+    var compact = !isHidden() && window.innerWidth > 720 && currentWidth() < RAIL_BREAK;
+    html.classList.toggle('nav-compact', compact);
+  }
+
+  function updateToggleUi() {
+    var btn = document.getElementById('navToggle');
+    if (!btn) return;
+    var hidden = isHidden();
+    btn.title = (hidden ? '展开侧栏' : '收起侧栏') + '（Ctrl+B）';
+    btn.setAttribute('aria-label', hidden ? '展开侧栏' : '收起侧栏');
+    btn.setAttribute('aria-expanded', String(!hidden));
+  }
+
+  function syncResizer() {
+    nav = nav || document.getElementById('nav');
+    syncCompact();
+    updateToggleUi();
+    if (!handle) return;
+    if (!nav) { handle.hidden = true; return; }
+    var visible = isTeacher() && !isHidden() &&
+      getComputedStyle(nav).display !== 'none' && window.innerWidth > 720;
+    handle.hidden = !visible;
+  }
+
   /** 写宽度；save=true 时落 localStorage（拖拽结束 / 键盘 / 双击） */
   function setWidth(w, save) {
     w = clamp(w);
     html.style.setProperty('--nav-w', w + 'px');
     if (save) { try { localStorage.setItem(KEY, String(w)); } catch (e) { } }
+    syncCompact();
     fitTree();
   }
 
-  /** 手柄可见性：教师端 + 侧栏未隐藏 + 非窄屏 */
-  function syncResizer() {
-    if (!handle) return;
-    nav = nav || document.getElementById('nav');
-    if (!nav) { handle.hidden = true; return; }
-    var visible = /(^|\s)role-teacher(\s|$)/.test(document.body.className || '') &&
-      getComputedStyle(nav).display !== 'none' && window.innerWidth > 720;
-    handle.hidden = !visible;
+  function setNavHidden(h, save) {
+    html.classList.toggle('nav-hidden', !!h);
+    if (save) { try { localStorage.setItem(HIDE_KEY, h ? '1' : '0'); } catch (e) { } }
+    syncResizer();
+    fitTree();
+  }
+
+  function toggleNav(force) {
+    setNavHidden(force === undefined ? !isHidden() : !force, true);
   }
 
   function build() {
@@ -53,20 +84,21 @@
     nav = document.getElementById('nav');
     if (!nav) return;
 
+    // 恢复用户上次的宽度与收起状态
+    try {
+      var saved = parseInt(localStorage.getItem(KEY), 10);
+      if (saved >= MIN && saved <= MAX) html.style.setProperty('--nav-w', saved + 'px');
+      if (localStorage.getItem(HIDE_KEY) === '1') html.classList.add('nav-hidden');
+    } catch (e) { }
+
     handle = document.createElement('div');
     handle.id = 'navResizer';
     handle.setAttribute('role', 'separator');
     handle.setAttribute('aria-orientation', 'vertical');
     handle.setAttribute('aria-label', '调整侧栏宽度，左右方向键微调，双击复位');
     handle.tabIndex = 0;
-    handle.title = '拖动调整侧栏宽度 · 双击复位 220px';
+    handle.title = '拖动调整侧栏宽度 · 双击复位 · 收窄自动变为图标栏';
     document.body.appendChild(handle);
-
-    // 恢复用户上次拖拽的宽度（自动档不被污染：未拖拽时不写 --nav-w）
-    try {
-      var saved = parseInt(localStorage.getItem(KEY), 10);
-      if (saved >= MIN && saved <= MAX) html.style.setProperty('--nav-w', saved + 'px');
-    } catch (e) { }
 
     handle.addEventListener('pointerdown', function (e) {
       if (handle.hidden) return;
@@ -76,11 +108,11 @@
       startW = currentWidth();
       try { handle.setPointerCapture(e.pointerId); } catch (err) { }
       handle.classList.add('dragging');
+      document.body.classList.add('nav-resizing');
     });
 
     handle.addEventListener('pointermove', function (e) {
       if (!dragging) return;
-      // 跟随指针，不抖动；每次都读 startW 保证往返一致
       setWidth(startW + (e.clientX - startX), false);
     });
 
@@ -88,8 +120,10 @@
       if (!dragging) return;
       dragging = false;
       handle.classList.remove('dragging');
+      document.body.classList.remove('nav-resizing');
       try { handle.releasePointerCapture(e.pointerId); } catch (err) { }
       try { localStorage.setItem(KEY, String(currentWidth())); } catch (err) { }
+      syncResizer();
     }
     handle.addEventListener('pointerup', endDrag);
     handle.addEventListener('pointercancel', endDrag);
@@ -97,20 +131,33 @@
     handle.addEventListener('dblclick', function () {
       html.style.removeProperty('--nav-w');            // 交回窗口宽度自动档
       try { localStorage.removeItem(KEY); } catch (e) { }
+      syncResizer();
       fitTree();
     });
 
     handle.addEventListener('keydown', function (e) {
       var d = e.key === 'ArrowLeft' ? -16 : (e.key === 'ArrowRight' ? 16 : 0);
       if (d) { e.preventDefault(); setWidth(currentWidth() + d, true); }
-      else if (e.key === 'Home') { e.preventDefault(); html.style.removeProperty('--nav-w');
-        try { localStorage.removeItem(KEY); } catch (err) { } fitTree(); }
+      else if (e.key === 'Home') {
+        e.preventDefault();
+        html.style.removeProperty('--nav-w');
+        try { localStorage.removeItem(KEY); } catch (err) { }
+        syncResizer(); fitTree();
+      }
     });
 
-    // 窗口尺寸变化：自动档由 CSS 媒体查询处理；这里只做花朵重算（100ms debounce）
+    // 窗口尺寸变化：自动档由 CSS 媒体查询处理；这里同步紧凑态与花朵尺寸
     window.addEventListener('resize', function () {
       clearTimeout(resizeTimer);
       resizeTimer = setTimeout(function () { syncResizer(); fitTree(); }, 100);
+    });
+
+    // Ctrl/Cmd + B 收起/展开侧栏
+    document.addEventListener('keydown', function (e) {
+      if ((e.ctrlKey || e.metaKey) && (e.key === 'b' || e.key === 'B') && isTeacher()) {
+        e.preventDefault();
+        toggleNav();
+      }
     });
 
     // 端切换（gate → teacher / classroom）会改 body.className 与 nav.style.display，补一次同步
@@ -120,6 +167,9 @@
     window.SG = window.SG || {};
     window.SG.syncResizer = syncResizer;
     window.SG.fitTree = fitTree;
+    window.SG.toggleNav = toggleNav;
+    window.SG.setNavHidden = setNavHidden;
+    window.SG.isNavHidden = isHidden;
     syncResizer();
   }
 
