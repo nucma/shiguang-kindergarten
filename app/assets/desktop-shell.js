@@ -21,9 +21,10 @@
     });
   }
 
-  /* 桌面端是教师/教室场景，不提供家长端入口（浏览器单机版仍完整保留三端） */
+  /* 桌面端是教师/教室场景，不提供家长端入口（浏览器单机版仍完整保留三端）
+     教室端右上角已有独立「后台」按钮，顶部不再重复放大屏后台入口；
+     教师端顶部只保留「教室大屏」入口，便于一键进入教室大屏。 */
   var ROLES = [
-    { key: 'teacher', label: '大屏后台', icon: 'ic-cog' },
     { key: 'classroom', label: '教室大屏', icon: 'ic-screen' }
   ];
 
@@ -101,6 +102,8 @@
   function syncActive() {
     if (!tabBar || !window.Roles) return;
     var cur = window.Roles.detectRole();
+    /* 教室端顶部不再显示任何切换页签：返回后台走页面右上角的「后台」按钮 */
+    if (shell) shell.classList.toggle('is-classroom', cur === 'classroom');
     Array.prototype.forEach.call(tabBar.querySelectorAll('.sg-tab'), function (b) {
       var on = b.getAttribute('data-role') === cur;
       b.classList.toggle('on', on);

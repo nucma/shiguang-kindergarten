@@ -505,8 +505,8 @@
     if (!$('#toTeacher')) {
       var fab = document.createElement('button');
       fab.type = 'button'; fab.id = 'toTeacher'; fab.className = 'cdev-admin-fab';
-      fab.setAttribute('aria-label', '进入大屏后台（需口令）');
-      fab.title = '大屏后台';
+      fab.setAttribute('aria-label', '进入后台（需口令）');
+      fab.title = '后台';
       fab.innerHTML = '<svg class="ic"><use href="#ic-cog"/></svg><span>后台</span>';
       document.body.appendChild(fab);
     }
