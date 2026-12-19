@@ -43,7 +43,7 @@
     shell.innerHTML =
       '<div class="sg-brand">' +
         '<span class="sg-logo"><svg class="ic"><use href="#ic-flowerBig"/></svg></span>' +
-        '<span class="sg-bname">拾光<small>班级成长记录</small></span>' +
+        '<span class="sg-bname">拾光</span>' +
       '</div>' +
       '<nav class="sg-tabs" id="sg-tabs" aria-label="切换端">' +
         ROLES.map(function (r) {
