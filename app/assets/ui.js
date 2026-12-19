@@ -20,6 +20,10 @@
 
   function toast(msg, kind) {
     var box = $('#toasts');
+    // 相同内容不重复堆叠，避免连续切换设置时刷屏。
+    for (var i = 0; i < box.children.length; i++) {
+      if (box.children[i].textContent === String(msg)) return;
+    }
     var t = h('<div class="toast ' + (kind || '') + '">' + esc(msg) + '</div>');
     if (box.children.length >= 2) box.removeChild(box.firstElementChild);
     box.appendChild(t);

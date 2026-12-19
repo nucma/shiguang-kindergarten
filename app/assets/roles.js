@@ -145,8 +145,7 @@
 
     function renderSetup() {
       $('#view').innerHTML = shell(
-        '<div class="ga-title">第一次使用，先给后台加把锁</div>' +
-        '<div class="ga-sub">设置一个属于自己的管理密码，之后每次进入后台都要输入它。</div>' +
+        '<div class="ga-title">第一次使用，请设置管理密码</div>' +
         '<div class="field mt16"><label>新管理密码（4–12 位数字）</label>' +
         '<input class="inp ga-inp" id="setPin" type="password" inputmode="numeric" maxlength="12" placeholder="请输入新密码" autocomplete="new-password"></div>' +
         '<div class="field mt8"><label>再输一次</label>' +
@@ -158,8 +157,7 @@
         '<div class="field"><label>答案</label><input class="inp" id="setA" placeholder="留空就不设置密保" autocomplete="off"></div></div></div>' +
         '<button class="btn primary big mt16 ga-main" id="setupGo"><svg class="ic"><use href="#ic-save"/></svg>保存密码并进入后台</button>' +
         '<div id="err" class="ga-err"></div>' +
-        '<div class="gate-note">忘记密码时，可用密保问题或内置应急密码 <b>112233</b> 进入后台后修改。<br>' +
-        '密码只保存在这台电脑上，不会上传网络。</div>',
+        '<div class="gate-note">忘记密码可用密保问题或应急密码 <b>112233</b> 找回。</div>',
         'gate-setup');
       var p1 = $('#setPin'), p2 = $('#setPin2'), a = $('#setA');
       function submit() {
@@ -171,7 +169,6 @@
         if (!r.ok) { $('#err').textContent = r.msg; return; }
         S.loginTeacher(x);
         try { history.replaceState(null, '', location.pathname + location.search + '#/teacher'); } catch (e) { }
-        if (window.UI && UI.toast) UI.toast('后台密码已设置', 'ok');
         start('teacher');
       }
       $('#setupGo').onclick = submit;
@@ -183,7 +180,6 @@
     function renderLogin() {
       $('#view').innerHTML = shell(
         '<div class="ga-title">后台管理验证</div>' +
-        '<div class="ga-sub">输入管理密码，进入大屏的班级管理后台。</div>' +
         (msg ? '<div class="ga-msg">' + esc(msg) + '</div>' : '') +
         '<div class="field mt16"><label>管理密码</label>' +
         '<div class="ga-pin-wrap"><input class="inp ga-inp ga-pin" id="pin" type="password" inputmode="numeric" maxlength="12" placeholder="请输入管理密码" autocomplete="off">' +
@@ -193,7 +189,7 @@
         '<div class="ga-row-links"><button type="button" class="ga-textbtn" id="forgotBtn">忘记密码？</button>' +
         '<button type="button" class="ga-textbtn" id="setupAgain">重新设置密码</button></div>' +
         backLinks() +
-        '<div class="gate-note">忘记密码可用密保问题找回，也可用内置应急密码 <b>112233</b> 进入后台后立即修改。</div>',
+        '<div class="gate-note">忘记密码可用密保问题或应急密码 <b>112233</b> 找回。</div>',
         'gate-login');
       var go = $('#go'), pin = $('#pin'), eye = $('#pinEye');
       function tryLogin() {

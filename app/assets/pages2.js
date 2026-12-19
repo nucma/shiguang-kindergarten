@@ -503,7 +503,7 @@
     var valid = groups.some(function (g) { return g[1].some(function (t) { return t[0] === tab; }); });
     if (!valid) tab = 'class';
 
-    root.innerHTML = head('设置', '所有内容都能改 · 改完立即生效', '') +
+    root.innerHTML = head('设置', '', '') +
       '<div class="set-nav" role="tablist">' + groups.map(function (grp) {
         return '<div class="set-group"><span class="set-group-name">' + grp[0] + '</span>' +
           grp[1].map(function (t) {
@@ -551,7 +551,7 @@
         '<div class="right"><span class="small muted">全部选填 · 留空就不显示</span></div></div><div class="p-b">' +
         '<div class="id-edit-row">' +
         '<div class="id-logo-prev" id="idLogoPrev">' + logoInner + '</div>' +
-        '<div class="id-logo-tip"><b>班级 Logo</b><div class="small muted">会显示在登录页、后台侧栏、大屏顶栏和关于页。建议用圆形或方形透明底图片。</div>' +
+        '<div class="id-logo-tip"><b>班级 Logo</b>' +
         '<div class="row mt8" style="gap:8px;flex-wrap:wrap">' +
         '<label class="btn sm" for="m_logoFile"><svg class="ic"><use href="#ic-camera"/></svg>上传 / 更换</label>' +
         '<input type="file" id="m_logoFile" accept="image/*" class="sr-file">' +
@@ -564,8 +564,7 @@
         '<div class="field"><label>教育理念</label><input class="inp" id="m_philo" value="' + esc(m.philosophy || '') + '" placeholder="例：在游戏中学习，在爱里成长"></div>' +
         '<div class="field"><label>班级特色 / 口号</label><input class="inp" id="m_feat" value="' + esc(m.feature || '') + '" placeholder="例：爱阅读 · 会分享 · 敢尝试"></div>' +
         '</div>' +
-        '<div class="row mt12"><button class="btn primary" id="mSave"><svg class="ic"><use href="#ic-save"/></svg>保存班级名片</button>' +
-        '<span class="small muted">保存后登录页、侧栏、大屏与关于页立即更新</span></div>' +
+        '<div class="row mt12"><button class="btn primary" id="mSave"><svg class="ic"><use href="#ic-save"/></svg>保存班级名片</button></div>' +
         '</div></div>' +
 
         '<div class="panel"><div class="p-h"><span class="ic"><svg><use href="#ic-calendar"/></svg></span><h3>学期与本班规则</h3></div><div class="p-b">' +
@@ -630,23 +629,23 @@
           return '<button type="button" class="th-mode' + (a.mode === ml[0] ? ' on' : '') + '" data-mode="' + ml[0] + '"><b>' + ml[1] + '</b><span>' + ml[2] + '</span></button>';
         }).join('') + '</div></div></div>' +
 
-        '<div class="panel th-panel"><div class="p-h"><span class="ic"><svg><use href="#ic-sticker"/></svg></span><h3>主题风格</h3><div class="right"><span class="small muted">换一套背景与配色气质</span></div></div><div class="p-b">' +
+        '<div class="panel th-panel"><div class="p-h"><span class="ic"><svg><use href="#ic-sticker"/></svg></span><h3>主题风格</h3></div><div class="p-b">' +
         '<div class="th-presets">' + presetHtml + '</div></div></div>' +
 
-        '<div class="panel th-panel"><div class="p-h"><span class="ic"><svg><use href="#ic-crown"/></svg></span><h3>幸运色</h3><div class="right"><span class="small muted">按钮、选中项、强调色都会跟着变</span></div></div><div class="p-b">' +
+        '<div class="panel th-panel"><div class="p-h"><span class="ic"><svg><use href="#ic-crown"/></svg></span><h3>幸运色</h3></div><div class="p-b">' +
         '<div class="th-colors">' + colorHtml + '</div>' +
         '<div class="row mt12"><label class="small muted" for="thColorCustom">自定义颜色</label>' +
         '<input type="color" id="thColorCustom" value="' + Theme.normalizeHex(a.luckyColor) + '">' +
         '<span class="small muted">当前 ' + Theme.normalizeHex(a.luckyColor) + '</span></div></div></div>' +
 
-        '<div class="panel th-panel"><div class="p-h"><span class="ic"><svg><use href="#ic-heart"/></svg></span><h3>班级吉祥物</h3><div class="right"><span class="small muted">会出现在大屏角落陪伴小朋友</span></div></div><div class="p-b">' +
+        '<div class="panel th-panel"><div class="p-h"><span class="ic"><svg><use href="#ic-heart"/></svg></span><h3>班级吉祥物</h3></div><div class="p-b">' +
         '<div class="th-mascots">' + mascotHtml + '</div>' +
         '<div class="th-custom-row' + (a.mascot === 'custom' ? ' on' : '') + '"><label class="btn sm" for="thMascotFile"><svg class="ic"><use href="#ic-camera"/></svg>上传自定义吉祥物</label>' +
         '<input type="file" id="thMascotFile" accept="image/*" class="sr-file">' +
         (a.mascotCustom ? '<button type="button" class="btn sm ghost" id="thMascotClr">清除自定义图片</button>' : '') +
-        '<span class="small muted">建议透明底 PNG，自动压缩保存</span></div></div></div>' +
+        '</div></div></div>' +
 
-        '<div class="panel th-panel"><div class="p-h"><span class="ic"><svg><use href="#ic-star"/></svg></span><h3>幸运动物与生肖背景</h3><div class="right"><span class="small muted">十二生肖各有专属动态背景</span></div></div><div class="p-b">' +
+        '<div class="panel th-panel"><div class="p-h"><span class="ic"><svg><use href="#ic-star"/></svg></span><h3>幸运动物与生肖背景</h3></div><div class="p-b">' +
         '<div class="th-zodiacs">' + zHtml + '</div>' +
         '<div class="field mt12"><label>大屏生肖动态背景</label><select class="sel" id="thZbg">' + zSel + '</select></div></div></div>' +
 
@@ -656,8 +655,7 @@
         '<input class="inp" id="thWord" maxlength="24" value="' + esc(a.luckyWord || '') + '" placeholder="例：每天进步一点点"></div>' +
         '<button type="button" class="btn primary" id="thWordSave"><svg class="ic"><use href="#ic-save"/></svg>保存幸运词</button></div>' +
         '</div></div>' +
-        '<div class="row mt12"><button type="button" class="btn ghost" id="thReset"><svg class="ic"><use href="#ic-refresh"/></svg>恢复默认主题</button>' +
-        '<span class="small muted">恢复默认不会修改班级名片和已有数据</span></div>' +
+        '<div class="row mt12"><button type="button" class="btn ghost" id="thReset"><svg class="ic"><use href="#ic-refresh"/></svg>恢复默认主题</button></div>' +
         '</div>' +
 
         '<aside class="theme-preview-col"><div class="th-preview" id="thPreview">' +
@@ -671,7 +669,6 @@
         (Theme.PRESETS.filter(function (p) { return p.k === a.preset; })[0] || {}).n + '</span><span>' +
         Theme.zodiacInfo(Theme.activeZodiacBg(a)).n + '年动态背景</span></div>' +
         '<div class="thp-btns"><span class="thp-btn">给小红花</span><span class="thp-btn ghost">看看礼物</span></div>' +
-        '<div class="thp-tip">预览 · 所有选择保存后立即生效</div>' +
         '</div></aside></div>';
     }
 
@@ -693,24 +690,21 @@
         ? '本机检测到 <b>' + zh.length + '</b> 个中文语音：' + esc(zh.map(function (x) { return x.name; }).join('、'))
         : '本机暂未检测到中文语音引擎。语音会自动静音，屏幕文字提示照常显示；可在系统设置里安装中文语音包后重试。';
       return '<div class="voice-layout">' +
-        '<div class="panel"><div class="p-h"><span class="ic"><svg><use href="#ic-flag"/></svg></span><h3>语音包</h3><div class="right"><span class="small muted">选一个陪小朋友说话的声音</span></div></div><div class="p-b">' +
+        '<div class="panel"><div class="p-h"><span class="ic"><svg><use href="#ic-flag"/></svg></span><h3>语音包</h3></div><div class="p-b">' +
         '<div class="vc-packs">' + packHtml + '</div>' +
-        '<div class="small muted mt12">语音包会优先匹配系统里的晓晓 / 晓伊 / 慧慧等中文女声；如果这台电脑只装了一个中文语音，会用不同语速、音调和停顿来区分风格，不会没有声音。</div>' +
         '</div></div>' +
-        '<div class="panel"><div class="p-h"><span class="ic"><svg><use href="#ic-cog"/></svg></span><h3>播报风格</h3><div class="right"><span class="small muted">控制什么时候说、说多少</span></div></div><div class="p-b">' +
+        '<div class="panel"><div class="p-h"><span class="ic"><svg><use href="#ic-cog"/></svg></span><h3>播报风格</h3></div><div class="p-b">' +
         '<div class="vc-styles">' + styleHtml + '</div>' +
         '<div class="vc-test"><div class="vc-test-txt">试听：<b>“小朋友们好！欢迎来到拾光乐园｜今天也要开开心心哦！”</b></div>' +
         '<button type="button" class="btn primary" id="vTest"><svg class="ic"><use href="#ic-flag"/></svg>试听当前语音</button></div></div></div>' +
         '<div class="panel"><div class="p-h"><span class="ic"><svg><use href="#ic-info"/></svg></span><h3>本机语音引擎</h3></div><div class="p-b">' +
-        '<div class="vc-zhinfo">' + zhLine + '</div>' +
-        '<div class="small muted mt8">修改后无需重启：下一次大屏播报就会按新语音包和播报风格执行。</div></div></div>' +
+        '<div class="vc-zhinfo">' + zhLine + '</div></div></div>' +
         '</div>';
     }
 
     function tabGrade() {
       var gs = S.db.config.grades;
       return '<div class="panel"><div class="p-h"><h3>三个年级各一套参数</h3></div>' +
-        '<div class="p-b small muted" style="padding-bottom:0">合成比 = 几朵小红花换一朵大红花。这是全系统唯一需要按年龄调的数字，它一改，所有礼品的实际难度跟着变。</div>' +
         '<div class="p-b"><table class="tbl"><thead><tr><th>年级</th><th>合成比</th><th>每日上限</th><th>连点确认</th><th>当场兑现</th><th>荣誉折扣</th><th></th></tr></thead><tbody>' +
         ['tuo', 'small', 'mid', 'big'].map(function (k) {
           var g = gs[k];
@@ -722,8 +716,7 @@
             '<td><input class="inp" data-gr="' + k + ':honorRatio" type="number" step="0.1" min="0.1" max="2" value="' + g.honorRatio + '" style="width:60px;min-height:32px;padding:4px 8px"></td>' +
             '<td class="small muted" style="max-width:220px">' + esc(g.note) + '</td></tr>';
         }).join('') + '</tbody></table>' +
-        '<div class="row mt12"><button class="btn primary" id="gSave">保存</button>' +
-        '<span class="small muted">每日上限只在超过时提醒，不阻止老师加分</span></div>' +
+        '<div class="row mt12"><button class="btn primary" id="gSave">保存</button></div>' +
         '</div></div>';
     }
 
@@ -731,7 +724,6 @@
     function tabTag() {
       return '<div class="panel"><div class="p-h"><h3>理由标签</h3>' +
         '<div class="right"><button class="btn sm" id="tgAdd"><svg class="ic"><use href="#ic-plus"/></svg>添加</button></div></div>' +
-        '<div class="p-b small muted" style="padding-bottom:0">每次加花都打一个标签。期末这一点点麻烦，换回来的是现成的成长档案。</div>' +
         '<div class="p-b"><table class="tbl"><thead><tr><th>名称</th><th>图标</th><th>颜色</th><th>适用年级</th><th></th></tr></thead><tbody>' +
         S.db.tags.map(function (t) {
           return '<tr><td><b>' + esc(t.name) + '</b></td>' +
@@ -757,10 +749,7 @@
             '<td style="text-align:right;white-space:nowrap">' +
             '<button class="btn sm ghost" data-ded="' + d.id + '"><svg class="ic"><use href="#ic-edit"/></svg></button> ' +
             '<button class="btn sm ghost" data-ddel="' + d.id + '"><svg class="ic"><use href="#ic-trash"/></svg></button></td></tr>';
-        }).join('') + '</tbody></table></div>' +
-        '<div class="p-b tight small muted" style="border-top:1px solid var(--line2)">' +
-        '当前四项：收发餐巾纸、收小毛巾（小班起）· 擦桌子（中班起）· 扫地（大班起）。' +
-        '想让小班也扫地，直接在上面勾选。</div></div>';
+        }).join('') + '</tbody></table></div></div>';
     }
 
     /* ---- 礼品库 ---- */
@@ -780,9 +769,7 @@
             '<td style="text-align:right;white-space:nowrap">' +
             '<button class="btn sm ghost" data-ged="' + g.id + '"><svg class="ic"><use href="#ic-edit"/></svg></button> ' +
             '<button class="btn sm ghost" data-gdel="' + g.id + '"><svg class="ic"><use href="#ic-trash"/></svg></button></td></tr>';
-        }).join('') + '</tbody></table></div>' +
-        '<div class="p-b tight small muted" style="border-top:1px solid var(--line2)">' +
-        '价格统一用<b>大红花</b>标，系统按各年级合成比自动折算。荣誉类建议务必设周名额。</div></div>';
+        }).join('') + '</tbody></table></div></div>';
     }
 
     /* ---- 签到与值日规则 ---- */
@@ -801,12 +788,9 @@
         '<div class="field"><label>连续 10 天（朵）</label><input class="inp" id="a_s10" type="number" value="' + ((a.streak || {})['10'] || 0) + '"></div>' +
         '<div class="field"><label>连续 20 天（朵）</label><input class="inp" id="a_s20" type="number" value="' + ((a.streak || {})['20'] || 0) + '"></div>' +
         '</div>' +
-        '<div class="small muted mt8">连续天数每到一档就发一次；同一档同一个孩子不会重复发。填 0 表示这一档不给。' +
-        '结算在签到页点「结算今日奖励」，或打开签到页时自动结算昨天。</div>' +
         '</div>' +
         '<div class="mt12"><label class="sw"><input type="checkbox" id="a_ln"' + (a.lateNoPunish ? ' checked' : '') + '><i></i><span>迟到与请假不扣花</span></label></div>' +
         '<div class="row mt12"><button class="btn primary" id="aSave">保存</button></div>' +
-        '<div class="small muted mt8">说明：早到与全勤的花由系统自动结算，不需要老师手动加。</div>' +
         '</div></div>' +
         '<div class="panel"><div class="p-h"><h3>值日与操作</h3></div><div class="p-b">' +
         '<div class="fgrid">' +
@@ -826,39 +810,33 @@
       return '<div class="panel"><div class="p-h"><span class="ic"><svg><use href="#ic-shield"/></svg></span><h3>管理密码</h3>' +
         '<div class="right"><span class="chip">' + (S.pinNeedInit && S.pinNeedInit() ? '还没自定义' : '已设置独立密码') + '</span></div></div>' +
         '<div class="p-b"><div class="safe-note"><svg class="ic"><use href="#ic-info"/></svg>' +
-        '内置应急密码 <b>112233</b> 永远可用：忘记密码时在登录页点「忘记密码」输入它即可重置，不用清空数据。' +
+        '应急密码 <b>112233</b> 可在忘记密码时用于重置。' +
         (S.pinNeedInit && S.pinNeedInit() ? '<br><b style="color:var(--warn)">你还在使用初始口令，建议现在修改。</b>' : '') + '</div>' +
         '<div class="fgrid mt16">' +
         '<div class="field"><label>现在的密码</label><input class="inp" id="p_old" type="password" inputmode="numeric" maxlength="12" autocomplete="off"></div>' +
         '<div class="field"><label>新密码（4–12 位数字）</label><input class="inp" id="p_new" type="password" inputmode="numeric" maxlength="12" autocomplete="new-password"></div>' +
         '<div class="field"><label>再输一次新密码</label><input class="inp" id="p_new2" type="password" inputmode="numeric" maxlength="12" autocomplete="new-password"></div>' +
         '</div>' +
-        '<div class="row mt12"><button class="btn primary" id="pSave"><svg class="ic"><use href="#ic-save"/></svg>修改管理密码</button>' +
-        '<span class="small muted">改完下次进后台用新密码；当前登录不会被打断。内置 112233 仍可应急。</span></div>' +
+        '<div class="row mt12"><button class="btn primary" id="pSave"><svg class="ic"><use href="#ic-save"/></svg>修改管理密码</button></div>' +
         '</div></div>' +
 
         '<div class="panel"><div class="p-h"><span class="ic"><svg><use href="#ic-key"/></svg></span><h3>密保问题</h3>' +
         '<div class="right"><span class="small muted">' + (sec.hasAnswer ? '已设置：' + esc(sec.question) : '未设置 · 强烈建议设置') + '</span></div></div>' +
-        '<div class="p-b"><div class="small muted">忘记密码时，除了应急密码 112233，还可以答对密保问题直接重设密码。</div>' +
+        '<div class="p-b">' +
         '<div class="fgrid mt12">' +
         '<div class="field"><label>密保问题</label><input class="inp" id="p_q" maxlength="40" value="' + esc(sec.question || '') + '" placeholder="例：我最喜欢的小动物是什么？"></div>' +
         '<div class="field"><label>密保答案</label><input class="inp" id="p_a" autocomplete="off" placeholder="' + (sec.hasAnswer ? '留空则保持原答案不变' : '填写答案') + '"></div>' +
         '</div>' +
-        '<div class="row mt12"><button class="btn primary" id="pSecSave"><svg class="ic"><use href="#ic-save"/></svg>保存密保问题</button>' +
-        '<span class="small muted">答案不区分大小写，会做摘要保存，不直接显示明文。</span></div>' +
+        '<div class="row mt12"><button class="btn primary" id="pSecSave"><svg class="ic"><use href="#ic-save"/></svg>保存密保问题</button></div>' +
         '</div></div>' +
 
-        '<div class="panel"><div class="p-h"><span class="ic"><svg><use href="#ic-screen"/></svg></span><h3>教室端授权码</h3>' +
-        '<div class="right"><span class="small muted">只给教室里那台设备</span></div></div>' +
-        '<div class="p-b">' +
+        '<div class="panel"><div class="p-h"><span class="ic"><svg><use href="#ic-screen"/></svg></span><h3>教室端授权码</h3></div><div class="p-b">' +
         '<div class="row" style="gap:24px">' +
         '<div><div class="small muted">当日码 · 仅今天有效</div>' +
         '<div class="codebox" id="codeDay">' + S.deviceCode(0) + '</div></div>' +
         '<div><div class="small muted">长期码 · 随时可用</div>' +
         '<div class="codebox" id="codeLong">' + S.deviceCode(null) + '</div></div>' +
         '</div>' +
-        '<div class="small muted mt12">在教室那台设备上打开「教室端」，输入任意一个码、给设备起个名，即完成授权。' +
-        '授权后可用 180 天。设备丢了、换新机器，在这里解除绑定，那台机器就进不去了。</div>' +
         '<div class="mt16"><div class="small muted" style="margin-bottom:8px">已授权的设备</div>' +
         (devs.length ? '<table class="tbl"><thead><tr><th>名称</th><th>类型</th><th>授权时间</th><th>到期</th><th></th></tr></thead><tbody>' +
           devs.map(function (d) {
@@ -892,17 +870,12 @@
     function tabIcon() {
       /* 红花树已两端移除：原「红花树背景」上传设置同步下架（树背景不再有承载页面）。 */
       var custom = (S.db.ui && S.db.ui.icons) || {};
-      return '<div class="panel"><div class="p-h"><span class="ic"><svg><use href="#ic-sticker"/></svg></span><h3>图标</h3>' +
-        '<div class="right"><span class="small muted">共 ' + U.ICON_NAMES.length + ' 个 · 点任意一个可替换</span></div></div>' +
+      return '<div class="panel"><div class="p-h"><span class="ic"><svg><use href="#ic-sticker"/></svg></span><h3>图标</h3></div>' +
         '<div class="p-b"><div class="icongrid">' + U.ICON_NAMES.map(function (n) {
           return '<div class="icocell' + (custom[n] ? ' custom' : '') + '" data-ic="' + n + '">' +
             '<span class="ic" style="font-size:21px;color:var(--ink2)"><svg><use href="#ic-' + n + '"/></svg></span>' +
             '<span class="small muted">' + n + '</span></div>';
-        }).join('') + '</div></div>' +
-        '<div class="p-b small muted" style="border-top:1px solid var(--line2);line-height:1.8">' +
-        '现在这套默认是 <b>Remix Icon 4.5</b>（Apache 2.0，已内置在本机，离线可用）。<br>' +
-        '想换成 iconfont.cn 的图标：在 iconfont 选中图标 → 复制 SVG 代码 → 点上面任意一个格子 → 粘贴保存，立刻生效。' +
-        '带绿点的表示已经被替换过。</div></div>';
+        }).join('') + '</div></div></div>';
     }
 
     /* ---- 存储 ---- */
@@ -926,8 +899,7 @@
         '<div style="height:8px;border-radius:6px;background:var(--paper2);overflow:hidden;margin:12px 0 8px">' +
         '<div style="height:100%;width:' + pct + '%;background:' + col + ';border-radius:6px;transition:width .4s"></div></div>' +
         '<div class="small muted" style="line-height:1.9">' +
-        '记账与名册 <b>' + fmtKB(u.main) + '</b>　照片与背景 <b>' + fmtKB(u.media) + '</b>（' + u.count + ' 张，其中签到留痕 ' + u.photos + ' 张）<br>' +
-        '照片存在独立的图片库里：<b>写满了只会丢照片，记账数据永远能保存</b>。' +
+        '记账与名册 <b>' + fmtKB(u.main) + '</b>　照片与背景 <b>' + fmtKB(u.media) + '</b>（' + u.count + ' 张）' +
         '</div>' +
         (pct > 70 ? '<div class="warn mt12" style="background:var(--gold-soft,#F6EEDC);border-color:#E3C27E">' +
           '空间吃紧。建议先「导出备份」，再清理照片。</div>' : '') +
@@ -937,9 +909,6 @@
         '<div class="p-b">' +
         '<div class="field"><label>签到照片保留天数（0 = 不保存照片，只记时间与方式）</label>' +
         '<input class="inp" id="st_days" type="number" min="0" max="30" value="' + days + '"></div>' +
-        '<div class="small muted mt8" style="line-height:1.8">' +
-        '摄像头签到拍的留痕照是最占空间的东西。设成 3 天足够回溯争议，设成 0 则完全不占空间。<br>' +
-        '照片尺寸已压到 160px / 质量 0.55，单张约 15 KB。</div>' +
         '<div class="row mt12"><button class="btn primary" id="st_save">保存</button>' +
         '<button class="btn" id="st_prune">立即清理过期照片</button></div>' +
         '</div></div>' +
@@ -950,7 +919,6 @@
         '<button class="btn" id="st_cp"><svg class="ic"><use href="#ic-camera"/></svg>删掉全部签到照片</button>' +
         '<button class="btn" id="st_ca"><svg class="ic"><use href="#ic-trash"/></svg>删掉全部照片（含头像/背景）</button>' +
         '</div>' +
-        '<div class="small muted mt8">只删图片，不动任何积分与记录。删掉后头像自动回退成姓名末字。</div>' +
         '</div></div>';
     }
 
@@ -967,27 +935,24 @@
         '<div class="p-b"><div class="row">' +
         '<span class="chip">孩子 ' + n.c + '</span><span class="chip">流水 ' + n.l + '</span>' +
         '<span class="chip">签到 ' + n.a + '</span><span class="chip">值日 ' + n.d + '</span>' +
-        '<span class="chip">兑换 ' + n.r + '</span></div>' +
-        '<div class="small muted mt12">所有数据都存在这台电脑里，不上传服务器。换电脑、重装系统或给新老师接手前，先导出完整数据包。</div></div></div>' +
+        '<span class="chip">兑换 ' + n.r + '</span></div></div></div>' +
 
         '<div class="backup-grid">' +
         '<div class="panel"><div class="p-h"><span class="ic"><svg><use href="#ic-export"/></svg></span><h3>导出数据</h3></div><div class="p-b">' +
-        '<div class="bk-item bk-main"><div><b>完整数据包（推荐）</b><span>包含全部孩子、小红花流水、签到、值日、礼物、班级名片、主题设置和照片，可在另一台电脑完整恢复。</span></div>' +
+        '<div class="bk-item bk-main"><div><b>完整数据包（推荐）</b><span>可在另一台电脑完整恢复。</span></div>' +
         '<button class="btn primary" id="bExp"><svg class="ic"><use href="#ic-export"/></svg>导出 .json</button></div>' +
-        '<div class="bk-item"><div><b>幼儿名册</b><span>姓名、性别、状态、小红花余额、大红花、打卡次数，可用 Excel 打开。</span></div>' +
+        '<div class="bk-item"><div><b>幼儿名册</b><span>可用 Excel 打开。</span></div>' +
         '<button class="btn" id="bExpKids"><svg class="ic"><use href="#ic-export"/></svg>导出 .csv</button></div>' +
-        '<div class="bk-item"><div><b>小红花流水</b><span>每一笔加减分、时间、原因、标签与是否撤销，可用 Excel 打开。</span></div>' +
+        '<div class="bk-item"><div><b>小红花流水</b><span>可用 Excel 打开。</span></div>' +
         '<button class="btn" id="bExpLedger"><svg class="ic"><use href="#ic-export"/></svg>导出 .csv</button></div>' +
         '</div></div>' +
 
         '<div class="panel"><div class="p-h"><span class="ic"><svg><use href="#ic-import"/></svg></span><h3>恢复数据</h3></div><div class="p-b">' +
-        '<div class="bk-item bk-main"><div><b>从数据包恢复</b><span>在新电脑上打开拾光 → 进入后台 → 设置 → 导出与恢复 → 选择旧电脑导出的 .json 文件。恢复前会先显示文件内容摘要，确认后才覆盖。</span></div>' +
+        '<div class="bk-item bk-main"><div><b>从数据包恢复</b><span>选择旧电脑导出的 .json 文件，确认后覆盖当前数据。</span></div>' +
         '<button class="btn primary" id="bImp"><svg class="ic"><use href="#ic-import"/></svg>选择备份文件</button></div>' +
-        '<div class="bk-steps"><span><i>1</i>旧电脑导出完整数据包</span><span><i>2</i>用 U 盘 / 微信把文件拷到新电脑</span><span><i>3</i>新电脑进入后台导入恢复</span></div>' +
-        '<div class="small muted mt12">恢复后会同步旧电脑的班级名片、主题、老师名单与登录密码；如果旧电脑改过密码，请用旧电脑的密码登录。</div></div></div>' +
-        '</div>' +
+        '</div></div>' +
 
-        '<div class="panel bk-danger"><div class="p-h"><span class="ic"><svg><use href="#ic-warn"/></svg></span><h3>危险操作</h3><div class="right"><span class="small muted">先导出备份再操作</span></div></div>' +
+        '<div class="panel bk-danger"><div class="p-h"><span class="ic"><svg><use href="#ic-warn"/></svg></span><h3>危险操作</h3></div>' +
         '<div class="p-b"><div class="row">' +
         '<button class="btn ghost" id="bSeed">重置为示例数据</button>' +
         '<button class="btn danger" id="bClr">清空全部数据</button>' +
@@ -1012,7 +977,6 @@
         if (r && r.ok === false) { U.toast('保存失败：本地空间不足，请先清理照片', 'bad'); return; }
         if (window.Theme) Theme.apply();
         if (window.Ambient && Ambient.refresh) Ambient.refresh();
-        U.toast('班级名片已保存', 'ok');
         A.go('setting');
       };
       if (q('#m_logoFile')) {
@@ -1022,20 +986,17 @@
             if (err) { U.toast('图片读取失败：' + (err.message || ''), 'bad'); return; }
             tempLogo = url;
             q('#idLogoPrev').innerHTML = '<img src="' + url + '" alt="班级 logo">';
-            U.toast('Logo 已选好，点「保存班级名片」生效', 'ok');
           }, 192);
         };
       }
       if (q('#m_logoClr')) q('#m_logoClr').onclick = function () {
         tempLogo = '';
         q('#idLogoPrev').innerHTML = '<svg class="ic"><use href="#ic-flowerBig"/></svg>';
-        U.toast('已清除，保存后生效');
       };
 
       /* ---- 主题与外观 ---- */
       function applyThemePatch(patch) {
         Theme.save(patch);
-        U.toast('已应用并保存', 'ok');
         stay();
       }
       if (tab === 'theme') {
@@ -1060,7 +1021,7 @@
         if (q('#thMascotClr')) q('#thMascotClr').onclick = function () { applyThemePatch({ mascot: 'lucky', mascotCustom: '' }); };
         if (q('#thReset')) q('#thReset').onclick = function () {
           U.confirm('恢复默认主题', '会恢复默认明暗、主题风格、幸运色、吉祥物、幸运动物与符号；不会改班级名片和数据。', function () {
-            Theme.reset(); U.toast('已恢复默认主题', 'ok'); stay();
+            Theme.reset(); stay();
           }, '恢复默认');
         };
       }
@@ -1069,7 +1030,7 @@
       if (tab === 'voice') {
         function voiceSave(pack, style) {
           S.db.config.voice = { pack: pack, style: style }; S.save();
-          U.toast('语音设置已保存', 'ok'); stay();
+          stay();
         }
         $$('[data-vpack]', el).forEach(function (b) {
           b.onclick = function () {
@@ -1509,7 +1470,7 @@
       return head + '<div class="about-upd-tip">仓库暂未提供可下载安装包，请手动打开下方仓库链接查看并下载。</div>';
     }
     if (st.state === 'error') return '<i class="about-dot bad"></i>' + esc(st.text || '检测失败');
-    return '<i class="about-dot idle"></i>尚未检测 · 点「检测更新」查看公开仓库；发现新版本会下载到更新目录';
+    return '<i class="about-dot idle"></i>尚未检测更新';
   }
   function updHTML(st) {
     if (st && st.desktop) return updHTMLDesktop(st);
@@ -1532,7 +1493,7 @@
       return head + '<div class="about-upd-tip">仓库暂未提供可下载安装包，请手动打开下方仓库链接查看并下载。</div>';
     }
     if (st.state === 'error') return '<i class="about-dot bad"></i>' + esc(st.text || '检测失败');
-    return '<i class="about-dot idle"></i>尚未检测 · 点「检测更新」查看公开仓库；发现新版本会自动下载安装包';
+    return '<i class="about-dot idle"></i>尚未检测更新';
   }
   function logStamp(t) {
     var s = String(t || '');
@@ -1570,7 +1531,7 @@
     var presetName = ((window.Theme ? Theme.PRESETS : []).filter(function (p) { return p.k === ap.preset; })[0] || {}).n || '晴空乐园';
     var symName = ((window.Theme ? Theme.SYMBOLS : []).filter(function (s) { return s.k === ap.luckySymbol; })[0] || {}).n || '小红花';
 
-    root.innerHTML = head('关于拾光', '园所文化、版本与本机运行记录 · 这里不含任何孩子数据',
+    root.innerHTML = head('关于拾光', '',
       '<button class="btn ghost sm" id="aboutBack"><svg class="ic"><use href="#ic-' + backIcon + '"/></svg>返回</button>') +
       '<div class="about-wrap about-v3">' +
       '<section class="panel about-hero about-hero-v3">' +
@@ -1605,9 +1566,6 @@
       '<button class="btn primary" id="updCheck"><svg class="ic"><use href="#ic-refresh"/></svg>检测更新</button>' +
       '<a class="btn" href="' + UPDATE_SRC[1].repo + '" target="_blank" rel="noopener">GitHub 仓库</a>' +
       '<a class="btn" href="' + UPDATE_SRC[0].repo + '" target="_blank" rel="noopener">Gitee 仓库</a></div>' +
-      '<div class="small muted mt8">' + (isDesktop()
-        ? '发现新版本后由桌面版在后台下载到更新目录，状态区显示真实进度；下载完成后需你点「立即安装」，安装时系统会弹出提示（UAC），请点「是」。应用不会自动运行或安装任何程序。优先查 Gitee，失败再查 GitHub；8 秒超时。离线环境请手动打开仓库查看。'
-        : '发现新版本会自动下载安装包到浏览器下载目录，下载后请手动双击安装（不会自动运行）。优先查 Gitee，失败再查 GitHub；8 秒超时。离线或 file:// 环境请手动打开仓库查看。') + '</div>' +
       '</div></section></div>' +
 
       '<section class="panel about-logs"><div class="p-h"><span class="ic"><svg class="ic"><use href="#ic-warn"/></svg></span>' +
