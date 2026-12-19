@@ -1,0 +1,535 @@
+/* =========================================================
+   拾光 · 视觉收口 v22  （必须在 ui-v21.css 之后加载）
+   =========================================================
+   为什么还要一层？
+   cartoon.css 写的是 body[data-preset].role-teacher .btn{…!important}
+   （特异性 0,3,1 + !important），而 v21 写的是 body .btn（0,1,1），
+   特异性输一档，所以「2px 浅蓝描边 + 4px 蓝色硬投影」一直没被收掉，
+   顶栏/底栏/表单看起来都是同一个"泡泡"。这里统一用
+     :is(body[data-preset].role-teacher, body[data-preset].role-classroom)
+   作前缀（0,3,1，同权重但后加载），才真正压得住。
+
+   栅格：所有 padding / margin / gap / 高度 / 圆角都取 4 的倍数，
+   8 是主步长，4 是紧凑半档。
+   ========================================================= */
+
+/* ---------------- 玻璃：0 关 / 1 轻 / 2 中 / 3 重 ---------------- */
+:root {
+  --g-a: .88;          /* 面板底色不透明度 */
+  --g-bar: .86;        /* 顶栏底栏 */
+  --g-blur: 10px;      /* 模糊半径 */
+  --g-sat: 120%;
+  --g-line: rgba(64, 58, 86, .10);
+  --g-line-2: rgba(64, 58, 86, .06);
+  --g-sh: 0 1px 2px rgba(24, 32, 48, .04), 0 8px 24px rgba(24, 32, 48, .05);
+  --g-sh-2: 0 2px 4px rgba(24, 32, 48, .05), 0 12px 32px rgba(24, 32, 48, .08);
+}
+body[data-glass="0"] { --g-a: 1; --g-bar: 1; --g-blur: 0px; --g-sat: 100%; }
+body[data-glass="1"] { --g-a: .88; --g-bar: .86; --g-blur: 10px; --g-sat: 120%; }
+body[data-glass="2"] { --g-a: .78; --g-bar: .72; --g-blur: 16px; --g-sat: 135%; }
+body[data-glass="3"] { --g-a: .66; --g-bar: .58; --g-blur: 24px; --g-sat: 150%; }
+
+body[data-theme-mode="dark"] {
+  --g-line: rgba(255, 255, 255, .12);
+  --g-line-2: rgba(255, 255, 255, .07);
+  --g-sh: 0 1px 2px rgba(0, 0, 0, .28), 0 8px 24px rgba(0, 0, 0, .30);
+  --g-sh-2: 0 2px 4px rgba(0, 0, 0, .34), 0 12px 32px rgba(0, 0, 0, .38);
+}
+body[data-theme-mode="dark"][data-glass="0"] { --g-a: 1; --g-bar: 1; }
+body[data-theme-mode="dark"][data-glass="1"] { --g-a: .90; --g-bar: .88; }
+body[data-theme-mode="dark"][data-glass="2"] { --g-a: .82; --g-bar: .76; }
+body[data-theme-mode="dark"][data-glass="3"] { --g-a: .72; --g-bar: .64; }
+
+/* 面板：一层表面 + 一条细线 + 一档很轻的投影；半透由 --g-a 控制 */
+:is(body[data-preset].role-teacher, body[data-preset].role-classroom) .panel {
+  background: rgba(255, 255, 255, var(--g-a)) !important;
+  border: 1px solid var(--g-line) !important;
+  border-radius: 20px !important;
+  box-shadow: var(--g-sh) !important;
+  -webkit-backdrop-filter: saturate(var(--g-sat)) blur(var(--g-blur));
+  backdrop-filter: saturate(var(--g-sat)) blur(var(--g-blur));
+}
+body[data-theme-mode="dark"] :is(.role-teacher, .role-classroom) .panel {
+  background: rgba(30, 34, 46, var(--g-a)) !important;
+}
+/* 嵌套块同心：外 20 → 内 12 → 元素 8，且不再叠第二层投影 */
+:is(body[data-preset].role-teacher, body[data-preset].role-classroom) :is(.att-card, .duty-card, .grp, .gift-card, .p-b .panel, .p-b .card) {
+  border-radius: 12px !important;
+  border: 1px solid var(--g-line-2) !important;
+  box-shadow: none !important;
+}
+
+/* ---------------- 按钮：1px 细线，去掉 2px 描边与 4px 硬投影 ---------------- */
+:is(body[data-preset].role-teacher, body[data-preset].role-classroom) .btn {
+  min-height: 32px !important;
+  padding: 0 12px !important;
+  gap: 6px;
+  border: 1px solid var(--g-line) !important;
+  border-radius: 10px !important;
+  background: rgba(255, 255, 255, calc(var(--g-a) * .92)) !important;
+  color: var(--ink2, #4A445E) !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  box-shadow: none !important;
+  transition: background .18s ease, border-color .18s ease, color .18s ease, transform .18s ease !important;
+}
+:is(body[data-preset].role-teacher, body[data-preset].role-classroom) .btn:hover:not(:disabled) {
+  background: rgba(64, 58, 86, .06) !important;
+  border-color: rgba(64, 58, 86, .16) !important;
+  color: var(--ink, #403A56) !important;
+  transform: translateY(-1px) !important;
+  box-shadow: none !important;
+}
+:is(body[data-preset].role-teacher, body[data-preset].role-classroom) .btn:active:not(:disabled) {
+  transform: none !important;
+  box-shadow: none !important;
+}
+:is(body[data-preset].role-teacher, body[data-preset].role-classroom) .btn.primary {
+  background: var(--red-d, #F26666) !important;
+  border-color: transparent !important;
+  color: #fff !important;
+  box-shadow: 0 1px 2px rgba(242, 102, 102, .32) !important;
+}
+:is(body[data-preset].role-teacher, body[data-preset].role-classroom) .btn.primary:hover:not(:disabled) {
+  background: var(--red-d, #F26666) !important;
+  color: #fff !important;
+  filter: brightness(1.04);
+  box-shadow: 0 2px 8px rgba(242, 102, 102, .30) !important;
+}
+:is(body[data-preset].role-teacher, body[data-preset].role-classroom) .btn.ghost {
+  background: transparent !important;
+  border-style: solid !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+:is(body[data-preset].role-teacher, body[data-preset].role-classroom) .btn.ghost:hover:not(:disabled) {
+  background: rgba(64, 58, 86, .06) !important;
+  border-color: transparent !important;
+}
+:is(body[data-preset].role-teacher, body[data-preset].role-classroom) .btn.sm {
+  min-height: 28px !important;
+  padding: 0 8px !important;
+  border-radius: 8px !important;
+  font-size: 12.5px !important;
+  box-shadow: none !important;
+}
+:is(body[data-preset].role-teacher, body[data-preset].role-classroom) .btn:disabled {
+  opacity: .45 !important;
+  box-shadow: none !important;
+}
+:is(body[data-preset].role-teacher, body[data-preset].role-classroom) .btn .ic { width: 16px !important; height: 16px !important; }
+
+/* ---------------- 顶栏：教室端设备胶囊收成一条细工具条 ---------------- */
+:is(body[data-preset].role-teacher, body[data-preset].role-classroom) .cdevtag {
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  gap: 4px !important;
+  min-height: 36px !important;
+  height: 36px !important;
+  padding: 0 4px 0 10px !important;
+  border: 1px solid var(--g-line) !important;
+  border-radius: 999px !important;
+  background: rgba(255, 255, 255, var(--g-bar)) !important;
+  box-shadow: var(--g-sh) !important;
+  -webkit-backdrop-filter: saturate(var(--g-sat)) blur(var(--g-blur));
+  backdrop-filter: saturate(var(--g-sat)) blur(var(--g-blur));
+  font-size: 12px !important;
+  color: var(--ink3, #7C7690) !important;
+  overflow: visible !important;
+}
+body[data-theme-mode="dark"] .cdevtag { background: rgba(30, 34, 46, var(--g-bar)) !important; }
+.cdevtag > .ic { width: 15px !important; height: 15px !important; opacity: .7; }
+.cdevtag .cdev-label { display: inline-flex; align-items: center; gap: 6px; max-width: 132px; }
+.cdevtag .cdev-label-txt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
+.cdevtag .cdev-mini-logo { width: 18px; height: 18px; border-radius: 6px; object-fit: cover; }
+.cdevtag :is(.cdev-act, #fullToggle, #aboutOpen, #classSwitch, #themeQuick, #toTeacher, #annBtn) {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 4px !important;
+  height: 28px !important;
+  min-height: 28px !important;
+  padding: 0 10px !important;
+  border: 1px solid transparent !important;
+  border-radius: 999px !important;
+  background: transparent !important;
+  color: var(--ink2, #4A445E) !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  box-shadow: none !important;
+  white-space: nowrap;
+}
+.cdevtag :is(.cdev-act, #fullToggle, #aboutOpen, #classSwitch, #themeQuick):hover {
+  background: rgba(64, 58, 86, .07) !important;
+  border-color: transparent !important;
+  color: var(--ink, #403A56) !important;
+  transform: none !important;
+  box-shadow: none !important;
+}
+.cdevtag .cdev-act .ic { width: 15px !important; height: 15px !important; }
+.cdevtag .cdev-act.on,
+.cdevtag .cdev-act[aria-pressed="true"] { background: var(--red-soft, #FFEBEB) !important; color: var(--red-text, #D94F4F) !important; }
+.cdevtag #unbind { font-size: 12px; color: var(--ink3, #7C7690) !important; text-decoration: none; padding: 0 6px; }
+
+/* 后台入口：与顶栏同一套线，不再单独一个"大圆按钮" */
+body #toTeacher,
+body .cdev-admin-fab {
+  width: auto !important;
+  height: 36px !important;
+  min-height: 36px !important;
+  padding: 0 12px !important;
+  border: 1px solid var(--g-line) !important;
+  border-radius: 999px !important;
+  background: rgba(255, 255, 255, var(--g-bar)) !important;
+  box-shadow: var(--g-sh) !important;
+  color: var(--ink2, #4A445E) !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  gap: 6px !important;
+  -webkit-backdrop-filter: saturate(var(--g-sat)) blur(var(--g-blur));
+  backdrop-filter: saturate(var(--g-sat)) blur(var(--g-blur));
+}
+body[data-theme-mode="dark"] #toTeacher,
+body[data-theme-mode="dark"] .cdev-admin-fab { background: rgba(30, 34, 46, var(--g-bar)) !important; }
+body #toTeacher:hover,
+body .cdev-admin-fab:hover { transform: none !important; box-shadow: var(--g-sh-2) !important; }
+
+/* ---------------- 底栏：单行工具条，宽屏居中悬浮，不再换行成泡泡团 ---------------- */
+:is(body[data-preset].role-teacher, body[data-preset].role-classroom) .ctabs {
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  align-items: stretch !important;
+  gap: 4px !important;
+  padding: 6px !important;
+  border: 1px solid var(--g-line) !important;
+  border-radius: 20px !important;
+  background: rgba(255, 255, 255, var(--g-bar)) !important;
+  box-shadow: var(--g-sh) !important;
+  -webkit-backdrop-filter: saturate(var(--g-sat)) blur(var(--g-blur));
+  backdrop-filter: saturate(var(--g-sat)) blur(var(--g-blur));
+  overflow: visible !important;
+}
+body[data-theme-mode="dark"] .ctabs { background: rgba(30, 34, 46, var(--g-bar)) !important; }
+
+:is(body[data-preset].role-teacher, body[data-preset].role-classroom) .ctabs button {
+  flex: 1 1 0 !important;
+  min-width: 0 !important;
+  min-height: 48px !important;
+  height: 48px !important;
+  padding: 0 2px !important;
+  gap: 2px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  border: 0 !important;
+  border-radius: 14px !important;
+  background: transparent !important;
+  color: var(--ink2, #4A445E) !important;
+  font-size: 11.5px !important;
+  font-weight: 500 !important;
+  line-height: 1.15 !important;
+  box-shadow: none !important;
+  transition: background .16s ease, color .16s ease, transform .16s ease !important;
+}
+:is(body[data-preset].role-teacher, body[data-preset].role-classroom) .ctabs button .ic {
+  width: 22px !important;
+  height: 22px !important;
+  padding: 0 !important;
+  border-radius: 0 !important;
+  background: none !important;
+  box-shadow: none !important;
+}
+:is(body[data-preset].role-teacher, body[data-preset].role-classroom) .ctabs button:hover {
+  background: rgba(64, 58, 86, .06) !important;
+  color: var(--ink, #403A56) !important;
+  transform: none !important;
+}
+/* 选中：浅红底 + 红字，不再整块大红实心 */
+:is(body[data-preset].role-teacher, body[data-preset].role-classroom) .ctabs button.on,
+:is(body[data-preset].role-teacher, body[data-preset].role-classroom) .ctabs .on {
+  background: var(--red-soft, #FFEBEB) !important;
+  border-color: transparent !important;
+  color: var(--red-text, #D94F4F) !important;
+  font-weight: 600 !important;
+  box-shadow: none !important;
+  transform: none !important;
+}
+:is(body[data-preset].role-teacher, body[data-preset].role-classroom) .ctabs button.on .ic { transform: scale(1.04); }
+
+/* 宽窗：底栏不再拉满整条边，收成一条居中的浮动工具条 */
+@media (min-width: 900px) {
+  :is(body[data-preset].role-classroom, body[data-preset].role-teacher) .ctabs {
+    left: 50% !important;
+    right: auto !important;
+    bottom: 12px !important;
+    transform: translateX(-50%) !important;
+    width: min(1040px, calc(100vw - 24px)) !important;
+    border-radius: 20px !important;
+  }
+  body.role-classroom .main { padding-bottom: 88px !important; }
+  body.role-classroom.show-mode:has(.ctabs.open) .main { padding-bottom: 100px !important; }
+}
+@media (max-width: 720px) {
+  :is(body[data-preset].role-classroom, body[data-preset].role-teacher) .ctabs {
+    left: 8px !important; right: 8px !important; bottom: 8px !important;
+    width: auto !important; transform: none !important;
+    display: grid !important;
+    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+    gap: 4px !important;
+    padding: 6px !important;
+    border-radius: 18px !important;
+  }
+  :is(body[data-preset].role-classroom, body[data-preset].role-teacher) .ctabs button {
+    flex: none !important;
+    min-height: 52px !important;
+    height: auto !important;
+  }
+  body.role-classroom .main { padding-bottom: 148px !important; }
+  /* 窄窗底栏已经是 5 列网格，把手会白占一格，收起来；要收起底栏时另有 .ctabs-reopen */
+  :is(body[data-preset].role-classroom, body[data-preset].role-teacher) .ctabs .ctabs-fold {
+    display: none !important;
+  }
+}
+
+/* ---------------- 表单 / 表头 / 卡片密度：同一套线 ---------------- */
+:is(body[data-preset].role-teacher, body[data-preset].role-classroom) :is(.inp, .sel, .ta) {
+  border: 1px solid var(--g-line) !important;
+  border-radius: 10px !important;
+  background: rgba(255, 255, 255, calc(var(--g-a) * .96)) !important;
+  box-shadow: none !important;
+  font-size: 13px !important;
+}
+:is(body[data-preset].role-teacher, body[data-preset].role-classroom) :is(.inp, .sel, .ta):focus {
+  border-color: var(--red-d, #F26666) !important;
+  box-shadow: 0 0 0 3px rgba(242, 102, 102, .16) !important;
+  outline: none !important;
+}
+:is(body[data-preset].role-teacher, body[data-preset].role-classroom) .p-h {
+  min-height: 48px !important;
+  padding: 12px 16px !important;
+  background: transparent !important;
+  border: 0 !important;
+  border-bottom: 1px solid var(--g-line-2) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+:is(body[data-preset].role-teacher, body[data-preset].role-classroom) .p-h h3 {
+  font-family: var(--title);
+  font-size: 15px !important;
+  font-weight: 600 !important;
+  color: var(--ink, #403A56) !important;
+  letter-spacing: 0 !important;
+}
+:is(body[data-preset].role-teacher, body[data-preset].role-classroom) .p-h > .ic {
+  width: 24px !important; height: 24px !important;
+  border-radius: 8px !important;
+  background: rgba(64, 58, 86, .07) !important;
+  box-shadow: none !important;
+}
+:is(body[data-preset].role-teacher, body[data-preset].role-classroom) .panel > .p-b { padding: 16px !important; }
+
+/* 抽屉里也走同一套，别又回到大圆按钮 */
+body .sg-sheet,
+body .modal {
+  border: 1px solid var(--g-line) !important;
+  border-radius: 20px !important;
+  background: rgba(255, 255, 255, calc(var(--g-a) * .99)) !important;
+  box-shadow: 0 24px 64px rgba(20, 28, 44, .24) !important;
+}
+body[data-theme-mode="dark"] .sg-sheet,
+body[data-theme-mode="dark"] .modal { background: rgba(30, 34, 46, calc(var(--g-a) * .99)) !important; }
+
+/* =========================================================
+   第二段：同一批组件的"更深一层"修正
+   cartoon.css 的顶栏按钮写的是 body[data-preset] .cdevtag .cdev-act（0,3,1），
+   后台圆钮是 body[data-preset] #toTeacher（0,2,1），上一段给的是 0,2,0 与 0,1,1，
+   都差一档，所以描边还是旧的。这里统一再提一档到 0,4,1 / 0,3,1。
+   ========================================================= */
+:is(body[data-preset].role-teacher, body[data-preset].role-classroom) .cdevtag :is(.cdev-act, #fullToggle, #aboutOpen, #classSwitch, #themeQuick, #annBtn) {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 4px !important;
+  height: 28px !important;
+  min-height: 28px !important;
+  min-width: 28px !important;
+  padding: 0 10px !important;
+  border: 1px solid transparent !important;
+  border-radius: 999px !important;
+  background: transparent !important;
+  color: var(--ink2, #4A445E) !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  box-shadow: none !important;
+  transform: none !important;
+  white-space: nowrap;
+  transition: background .16s ease, color .16s ease !important;
+}
+:is(body[data-preset].role-teacher, body[data-preset].role-classroom) .cdevtag :is(.cdev-act, #fullToggle, #aboutOpen, #classSwitch, #themeQuick, #annBtn):hover {
+  background: rgba(64, 58, 86, .07) !important;
+  border-color: transparent !important;
+  color: var(--ink, #403A56) !important;
+  box-shadow: none !important;
+  transform: none !important;
+}
+:is(body[data-preset].role-teacher, body[data-preset].role-classroom) .cdevtag :is(.cdev-act, #fullToggle, #aboutOpen, #classSwitch, #themeQuick, #annBtn):active {
+  transform: none !important;
+  box-shadow: none !important;
+}
+:is(body[data-preset].role-teacher, body[data-preset].role-classroom) .cdevtag .cdev-act.on,
+:is(body[data-preset].role-teacher, body[data-preset].role-classroom) .cdevtag .cdev-act[aria-pressed="true"] {
+  background: var(--red-soft, #FFEBEB) !important;
+  color: var(--red-text, #D94F4F) !important;
+}
+:is(body[data-preset].role-teacher, body[data-preset].role-classroom) .cdevtag .cdev-act .ic {
+  width: 15px !important;
+  height: 15px !important;
+}
+
+:is(body[data-preset].role-teacher, body[data-preset].role-classroom) #toTeacher,
+:is(body[data-preset].role-teacher, body[data-preset].role-classroom) .cdev-admin-fab {
+  width: auto !important;
+  min-width: 36px !important;
+  height: 36px !important;
+  min-height: 36px !important;
+  padding: 0 12px !important;
+  border: 1px solid var(--g-line) !important;
+  border-radius: 999px !important;
+  background: rgba(255, 255, 255, var(--g-bar)) !important;
+  color: var(--ink2, #4A445E) !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  gap: 6px !important;
+  box-shadow: var(--g-sh) !important;
+  opacity: 1 !important;
+  -webkit-backdrop-filter: saturate(var(--g-sat)) blur(var(--g-blur));
+  backdrop-filter: saturate(var(--g-sat)) blur(var(--g-blur));
+}
+:is(body[data-preset].role-teacher, body[data-preset].role-classroom) #toTeacher .ic,
+:is(body[data-preset].role-teacher, body[data-preset].role-classroom) .cdev-admin-fab .ic { width: 16px !important; height: 16px !important; }
+:is(body[data-preset].role-teacher, body[data-preset].role-classroom) #toTeacher:hover,
+:is(body[data-preset].role-teacher, body[data-preset].role-classroom) .cdev-admin-fab:hover {
+  transform: none !important;
+  box-shadow: var(--g-sh-2) !important;
+  background: rgba(255, 255, 255, var(--g-bar)) !important;
+}
+body[data-theme-mode="dark"] :is(#toTeacher, .cdev-admin-fab) { background: rgba(30, 34, 46, var(--g-bar)) !important; }
+
+/* 收起把手：不再竖排「收起」两个字，只留一个居中的小箭头
+   v21 把它做成 position:absolute 贴右端的一条窄边，这里必须收回文档流，
+   否则 top:0 与按钮行的 6px 内距错位，把手会比按钮高出一截。 */
+:is(body[data-preset].role-teacher, body[data-preset].role-classroom) .ctabs {
+  padding-right: 6px !important;
+}
+:is(body[data-preset].role-teacher, body[data-preset].role-classroom) .ctabs .ctabs-fold {
+  position: static !important;
+  inset: auto !important;
+  flex: 0 0 28px !important;
+  width: 28px !important;
+  min-width: 28px !important;
+  height: 48px !important;
+  min-height: 48px !important;
+  padding: 0 !important;
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: center !important;
+  border: 0 !important;
+  border-left: 0 !important;
+  border-radius: 12px !important;
+  background: transparent !important;
+  color: var(--ink3, #7C7690) !important;
+  box-shadow: none !important;
+  z-index: auto !important;
+}
+:is(body[data-preset].role-teacher, body[data-preset].role-classroom) .ctabs .ctabs-fold .cf-tx { display: none !important; }
+:is(body[data-preset].role-teacher, body[data-preset].role-classroom) .ctabs .ctabs-fold:hover {
+  background: rgba(64, 58, 86, .07) !important;
+  color: var(--ink, #403A56) !important;
+}
+/* 收起后的重开钮：一整颗小胶囊，别用竖排文字 */
+body .ctabs-reopen {
+  height: 32px !important;
+  min-height: 32px !important;
+  padding: 0 12px !important;
+  border: 1px solid var(--g-line) !important;
+  border-radius: 999px !important;
+  background: rgba(255, 255, 255, var(--g-bar)) !important;
+  box-shadow: var(--g-sh) !important;
+  color: var(--ink2, #4A445E) !important;
+  font-size: 12px !important;
+  gap: 6px !important;
+}
+body[data-theme-mode="dark"] .ctabs-reopen { background: rgba(30, 34, 46, var(--g-bar)) !important; }
+
+/* 窄屏底栏占两行，内容区要多留一点，别让最后一排小朋友被压住 */
+@media (max-width: 720px) {
+  body.role-classroom .main { padding-bottom: 168px !important; }
+}
+
+/* =========================================================
+   第三段：选中态不再整块实心渐变
+   theme-v3.css:206 / :115 给 .nav-item.on 灌了一条 135° 实体渐变，
+   在侧栏里是一整颗"红药丸"，在深色主题下更沉。改成：
+   浅色底 + 强调色文字 + 左侧 3px 指示条，和底栏 .ctabs button.on 一致。
+   ========================================================= */
+:is(body[data-preset].role-teacher, body[data-preset].role-classroom) .nav-item.on,
+body[data-theme-mode="dark"] :is(.role-teacher, .role-classroom) .nav-item.on {
+  background: var(--red-soft, #FFEBEB) !important;
+  background-image: none !important;
+  color: var(--red-text, #D94F4F) !important;
+  font-weight: 600 !important;
+  box-shadow: none !important;
+  border-color: transparent !important;
+}
+:is(body[data-preset].role-teacher, body[data-preset].role-classroom) .nav-item.on::before {
+  content: '' !important;
+  position: absolute !important;
+  left: 0 !important;
+  top: 50% !important;
+  width: 3px !important;
+  height: 20px !important;
+  margin-top: -10px !important;
+  border-radius: 0 3px 3px 0 !important;
+  background: var(--red-d, #F26666) !important;
+  display: block !important;
+}
+:is(body[data-preset].role-teacher, body[data-preset].role-classroom) .nav-item.on .ic,
+:is(body[data-preset].role-teacher, body[data-preset].role-classroom) .nav-item.on .nav-ico {
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--red-text, #D94F4F) !important;
+  opacity: 1 !important;
+}
+:is(body[data-preset].role-teacher, body[data-preset].role-classroom) .nav-item.on::after { display: none !important; }
+body[data-theme-mode="dark"] :is(.role-teacher, .role-classroom) .nav-item.on { color: #FFC9C9 !important; background: rgba(242, 102, 102, .18) !important; }
+
+/* =========================================================
+   第四段：更新日志（每个版本一行，右侧直接给该版本的安装包）
+   ========================================================= */
+.upd-log { margin-top: 12px; border-top: 1px solid var(--g-line-2); padding-top: 12px; }
+.upd-log[hidden] { display: none !important; }
+.upd-log-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.upd-log-head b { font-size: 13px; color: var(--ink, #403A56); }
+.upd-log-head .btn { margin-left: auto; }
+.upd-log-list { display: flex; flex-direction: column; gap: 8px; max-height: 420px; overflow-y: auto; padding-right: 2px; }
+.upd-rel {
+  padding: 12px; border: 1px solid var(--g-line-2); border-radius: 12px;
+  background: rgba(255, 255, 255, calc(var(--g-a) * .72));
+}
+body[data-theme-mode="dark"] .upd-rel { background: rgba(255, 255, 255, .04); }
+.upd-rel.cur { border-color: rgba(242, 102, 102, .35); background: var(--red-soft, #FFEBEB); }
+.upd-rel-h { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.upd-rel-h b { font-size: 14px; color: var(--ink, #403A56); font-variant-numeric: tabular-nums; }
+.upd-rel-h time { margin-left: auto; font-size: 11.5px; color: var(--ink3, #7C7690); font-variant-numeric: tabular-nums; }
+.upd-rel-b { margin-top: 8px; font-size: 12.5px; line-height: 1.7; color: var(--ink2, #4A445E); }
+.upd-rel-f { display: flex; align-items: center; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+/* 安装包名可能很长，按钮里做单行省略，别把「发布说明」挤走 */
+.upd-rel-f .btn { max-width: 100%; min-width: 0; }
+.upd-rel-f .btn > span, .upd-rel-f .btn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.upd-rel-f .btn .ic { flex: 0 0 auto; }
+
+/* 关于页里那排按钮在窄屏要能换行，别把「更新日志」挤出去 */
+.about-src { flex-wrap: wrap; }

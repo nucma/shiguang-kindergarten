@@ -4,7 +4,7 @@
 (function () {
   var S = Store, U = UI, esc = UI.esc, $ = UI.$, $$ = UI.$$;
   /* 全端唯一版本号：侧栏、关于页、更新检测都读这一处，别再散落写死 */
-  var APP_VERSION = 'v2.0.3';
+  var APP_VERSION = 'v2.0.4';
   window.APP_VERSION = APP_VERSION;
   var App = {
     VERSION: APP_VERSION,
@@ -25,7 +25,6 @@
       { r: 'health', n: '晨检与体温', i: 'heart' },
       { r: 'medicine', n: '服药委托', i: 'shield' },
       { sec: '在园生活' },
-      { r: 'water', n: '喝水打卡', i: 'water' },
       { r: 'duty', n: '班级值日', i: 'broom' },
       { r: 'daily', n: '在园动态', i: 'sun' },
       { r: 'careBoard', n: '保育看板', i: 'shield' },
@@ -41,6 +40,7 @@
       { r: 'data', n: '班级数据', i: 'chart' },
       { r: 'kids', n: '孩子名册', i: 'users' },
       { r: 'setting', n: '设置', i: 'cog' },
+      { r: 'help', n: '使用帮助', i: 'book' },
       { r: 'about', n: '关于拾光', i: 'info' }
     ]
   };
@@ -380,8 +380,13 @@
       } else if (flyId) {
         var b0 = findBadge(flyId); if (b0) b0.classList.remove('wc-flower-flying');
       }
-      if (ids.length === 1) U.toast(first.name + ' +' + (delta || 1) + ' 朵小红花', 'ok');
-      else U.toast(ids.length + ' 位小朋友各 +' + (delta || 1) + ' 朵', 'ok');
+      if (ids.length === 1) {
+        /* 加花时顺手把「离下一朵大红花还差几朵」说清楚，比单纯 +1 更有奔头 */
+        var g1 = S.gradeOf(first), rr = (g1 && g1.mergeRatio) || 10;
+        var bal = S.balance(first.id), left = rr - (bal % rr);
+        U.toast(first.name + ' +' + (delta || 1) + ' 朵 · 共 ' + bal + ' 朵' +
+          (left === rr ? '，凑满 ' + rr + ' 朵就有大红花' : '，还差 ' + left + ' 朵合成大红花'), 'ok');
+      } else U.toast(ids.length + ' 位小朋友各 +' + (delta || 1) + ' 朵', 'ok');
     }
     return res;
   }
@@ -531,8 +536,6 @@
         flower: got > 0 ? { tone: 'gold', icon: 'ic-flower', text: '今天有红花', label: '有花' }
           : zero ? { tone: 'warn', icon: 'ic-flower', text: '3 天没收到红花', label: '3天未夸' }
           : { tone: 'empty', icon: 'ic-flower', hollow: 1, text: '今天还没有红花', label: '无花' },
-        water: cups > 0 ? { tone: 'ink', cups: cups, icon: 'ic-water', text: '喝水' + cups + '杯', label: cups + '杯' }
-          : { tone: 'empty', cups: 0, icon: 'ic-water', text: '还没喝水', label: '未喝' },
         duty: !duty ? { tone: 'dot', dot: 1, text: '今天没有值日安排', label: '无值日' }
           : duty.status === 'done' ? { tone: 'success', icon: 'ic-broom', text: '值日已完成', label: '已完成' }
           : { tone: 'warn', icon: 'ic-broom', text: '值日未完成', label: '未完成' },
@@ -922,12 +925,8 @@
         'fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>' : '') +
       '</span>';
   }
-  /** 喝水：数字只在牌脚小字，幼儿看图标；没喝不渲染，避免 22 张牌全亮。 */
-  function kwWaterHTML(slot) {
-    if (!slot || !(slot.cups > 0) || slot.tone === 'empty') return '';
-    return '<span class="kw-badge b-water" aria-hidden="true">' + kwIconHTML('ic-water', false) +
-      '<span class="kw-cup-num">' + (slot.cups > 9 ? '9+' : slot.cups) + '</span></span>';
-  }
+  /** 喝水已下线：保留旧数据的读法，但不再在幼儿墙渲染任何徽章 */
+  function kwWaterHTML() { return ''; }
   /** 晨检：异常红底盾牌；正常小绿点；未检不渲染。体温数字只在教师端，不上幼儿墙。 */
   function kwHealthHTML(slot) {
     if (!slot || slot.tone === 'empty' || slot.tone === 'danger' && !slot.icon) return '';
@@ -953,9 +952,9 @@
     var flower = S.todayCount(c.id) > 0 ? '今天有花' : '今天还没有花';
     var duty = s.duty.dot ? '没有值日' : s.duty.tone === 'success' ? '值日做完了' : '值日还没做完';
     var att = s.att.tone === 'danger' ? '今天没来' : s.att.tone === 'warn' ? '今天迟到了' : '到园了';
-    var water = s.water && s.water.cups ? '喝了' + s.water.cups + '杯水' : '还没喝水';
+    var water = '';
     var health = s.health.tone === 'danger' ? '晨检异常' : s.health.tone === 'dot' ? '晨检正常' : '还没晨检';
-    return c.name + '，' + mood + '，' + flower + '，' + duty + '，' + att + '，' + water + '，' + health;
+    return c.name + '，' + mood + '，' + flower + '，' + duty + '，' + att + '，' + health;
   }
   /** 幼儿播报：只挑 1-2 件好事；不出现数字/「没」/「异常·发烧」，负面温柔带过。段间用 ｜ 分隔。 */
   function kwSpeech(row) {
@@ -963,7 +962,6 @@
     var good = [], soft = [];
     if (S.todayCount(c.id) > 0) good.push('小红花已经等你啦');
     if (!s.duty.dot && s.duty.tone === 'success') good.push('小任务做好啦，真能干');
-    if (s.water && s.water.cups > 0) good.push('小水杯喝得棒棒的');
     if (!s.mood.hollow && s.mood.tone !== 'warn' && s.mood.tone !== 'danger') good.push('今天的笑脸亮亮的');
     if (s.att.tone === 'danger') soft.push('今天在家休息，我们等你回来');
     if (s.att.tone === 'warn') soft.push('你来啦，刚好一起玩');
@@ -1008,7 +1006,7 @@
         '" data-idx="' + i + '" aria-label="' + esc(kwAria(row)) + '">' +
         '<span class="kw-corner kw-c-tl">' + kwAttHTML(row.slots.att) + '</span>' +
         '<span class="kw-corner kw-c-tr">' + kwHealthHTML(row.slots.health) + kwMoodHTML(row) + '</span>' +
-        '<span class="kw-corner kw-c-bl">' + kwDutyHTML(row.slots.duty) + kwWaterHTML(row.slots.water) + '</span>' +
+        '<span class="kw-corner kw-c-bl">' + kwDutyHTML(row.slots.duty) + '</span>' +
         '<span class="kw-corner kw-c-br">' + kwFlowerHTML(c.id, row.slots.flower) + '</span>' +
         '<span class="kw-face-wrap">' + kwAvatar(c, i) + '</span>' +
         '<span class="kw-name">' + esc(c.name) + '</span>' +
@@ -1073,15 +1071,34 @@
       return '<div class="kp-cell' + (used.indexOf(c.id) >= 0 ? ' is-used' : '') + '" data-pid="' + c.id + '">' +
         kwAvatar(c, i) + '<span class="kp-nm">' + esc(c.name) + '</span></div>';
     }).join('');
+    /* 玩法：跑马灯走网格本身，其余五种由 PickStyles 在舞台里演 */
+    var PST = (window.PickStyles && PickStyles.list) || [{ k: 'lamp', n: '跑马灯', ic: 'wheel', d: '灯沿着小脸一圈圈跑' }];
+    var pkey = 'sg_pick_style';
+    var cur = 'lamp';
+    try { cur = localStorage.getItem(pkey) || 'lamp'; } catch (e) { }
+    if (!PST.some(function (s) { return s.k === cur; })) cur = 'lamp';
     root.innerHTML = '<div class="kp-shell">' +
       '<div class="kp-top"><div class="kp-title">抽到谁？</div>' +
       '<div class="kp-sub" id="kpSub">还有谁 · ' + avail().length + ' 位小朋友</div></div>' +
+      '<div class="kp-styles" id="kpStyles" role="group" aria-label="抽签玩法">' + PST.map(function (s) {
+        return '<button type="button" class="kp-style' + (s.k === cur ? ' on' : '') + '" data-ps="' + s.k + '" title="' + esc(s.d || '') + '">' +
+          '<svg class="ic"><use href="#ic-' + esc(s.ic) + '"/></svg><span>' + esc(s.n) + '</span></button>';
+      }).join('') + '</div>' +
       '<div class="kp-grid" id="kpGrid">' + cards + '</div>' +
+      '<div class="kp-stage" id="kpStage" hidden></div>' +
       '<div class="kp-actions"><button type="button" class="kp-go" id="kpGo"' + (avail().length ? '' : ' disabled') + '>' +
       '<svg class="ic"><use href="#ic-wheel"/></svg>开始抽签</button></div>' +
       '<div class="kp-winner" id="kpWinner" hidden></div>' +
       '<div class="kp-live" aria-live="polite"></div></div>';
     paintBg();
+    $$('.kp-style', root).forEach(function (b) {
+      b.onclick = function () {
+        if (b.classList.contains('is-lock')) return;
+        cur = b.dataset.ps;
+        try { localStorage.setItem(pkey, cur); } catch (e) { }
+        $$('.kp-style', root).forEach(function (x) { x.classList.toggle('on', x === b); });
+      };
+    });
     if (!kids.length) {
       var subEl = $('#kpSub', root);
       if (subEl) subEl.textContent = '还没有小朋友';
@@ -1099,6 +1116,25 @@
       if (win) { win.hidden = true; win.innerHTML = ''; }
       go.disabled = true;
       var gridEl = $('#kpGrid', root);
+      var stageEl = $('#kpStage', root);
+      var chipsEl = $('#kpStyles', root);
+      if (chipsEl) $$('.kp-style', root).forEach(function (x) { x.classList.add('is-lock'); });
+
+      /* 非跑马灯：把舞台交给 PickStyles，演完再落结果 */
+      if (cur !== 'lamp' && window.PickStyles && PickStyles.has(cur) && stageEl) {
+        if (gridEl) gridEl.classList.add('is-stage');
+        stageEl.hidden = false;
+        stageEl.innerHTML = '';
+        var cast = list.map(function (id) { return S.child(id); }).filter(Boolean);
+        var tObj = S.child(target);
+        if (!cast.length || !tObj) { stageEl.hidden = true; if (gridEl) gridEl.classList.remove('is-stage'); go.disabled = false; return; }
+        PickStyles.run(cur, stageEl, cast, tObj, function () {
+          if (stageEl) stageEl.hidden = true;
+          land(target);
+        });
+        return;
+      }
+
       if (gridEl) gridEl.classList.add('is-drawing');
       var cells = $$('.kp-cell:not(.is-used)', root);
       var order = cells.map(function (x) { return x.dataset.pid; });
@@ -1135,7 +1171,10 @@
       if (used.indexOf(id) < 0) used.push(id);
       App.state.used = used; App.state.winner = id; App.state.spin = null;
       var gridEl = $('#kpGrid', root);
-      if (gridEl) gridEl.classList.remove('is-drawing');
+      if (gridEl) { gridEl.classList.remove('is-drawing'); gridEl.classList.remove('is-stage'); }
+      var stageEl = $('#kpStage', root);
+      if (stageEl) { stageEl.hidden = true; stageEl.innerHTML = ''; }
+      $$('.kp-style', root).forEach(function (x) { x.classList.remove('is-lock'); });
       var c = S.child(id);
       if (!c) return;
       var cell = $('.kp-cell[data-pid="' + id + '"]', root);
@@ -1152,13 +1191,13 @@
       if (window.Theme && Theme.celebrate) Theme.celebrate({ type: 'pick' });
       $('#kpAgain', win).onclick = function () {
         if (resetTimer) { clearTimeout(resetTimer); resetTimer = null; }
-        if (!avail().length) { App.state.used = []; say('全部抽完啦，每个人都拿到啦！'); }
+        if (!avail().length) App.state.used = [];
         App.go('kidPick');
       };
       go.disabled = false;
-      say('哇！是' + c.name + '呀！｜今天的小幸运就是你，快跟大家挥挥小手打个招呼吧！');
+      /* 只播一句「抽到某某啦」，其余不赘述 */
+      say('抽到' + c.name + '啦');
       if (!avail().length) {
-        setTimeout(function () { if (App.route === 'kidPick') say('全部抽完啦！｜每个小朋友都抽到过啦，真开心！'); }, 900);
         resetTimer = setTimeout(function () {
           resetTimer = null;
           if (App.route === 'kidPick') { App.state.used = []; App.go('kidPick'); }

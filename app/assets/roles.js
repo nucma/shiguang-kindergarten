@@ -465,7 +465,7 @@
     if ($('.ctabs')) return;
     var dev = S.deviceBound();   // 设备授权记录仍保留给设置页，但教室端不再拿它当门禁
     var tabs = [['kidwall', '总览', 'users'], ['show', '今日展示', 'sun'], ['attend', '点名', 'checklist'],
-    ['duty', '值日', 'broom'], ['water', '喝水', 'water'],
+    ['duty', '值日', 'broom'],
     ['pick', '抽签', 'wheel'], ['group', '分组', 'group'], ['gift', '礼物屋', 'gift'],
     ['praise', '表扬', 'flower'], ['cd', '倒计时', 'timer']];
     var bar = document.createElement('div');
@@ -474,9 +474,9 @@
       var illus = window.GlyphIllusHTML ? window.GlyphIllusHTML('ic-' + t[2], 'ic ct-illus') : null;
       return '<button data-r="' + t[0] + '">' + (illus || '<svg class="ic"><use href="#ic-' + t[2] + '"/></svg>') + t[1] + '</button>';
     }).join('') +
-      /* 收起把手：贴在底栏右端，收起后底部中央会出现小浮钮再打开 */
+      /* 收起把手：底栏右端的竖条，箭头朝下 + 竖排「收起」 */
       '<button type="button" class="ctabs-fold" id="ctabsFold" aria-label="收起底部导航" title="收起底部导航">' +
-      '<span class="cf-grip"></span><span class="cf-arrow"></span></button>';
+      '<span class="cf-arrow"></span><span class="cf-tx">收起</span></button>';
     document.body.appendChild(bar);
     /* 收起后的重开入口：必须一直留在底部，否则底栏就「没了」 */
     if (!$('#ctabsReopen')) {
@@ -486,7 +486,7 @@
       reopen.className = 'ctabs-reopen';
       reopen.setAttribute('aria-label', '展开底部导航');
       reopen.title = '展开底部导航';
-      reopen.innerHTML = '<span class="cr-arrow"></span><b>导航</b>';
+      reopen.innerHTML = '<span class="cr-arrow"></span><span class="cr-tx">展开导航</span>';
       document.body.appendChild(reopen);
     }
     var decor = document.createElement('div');
@@ -508,8 +508,7 @@
     var miniLogo = (S.db.meta && S.db.meta.logo) ? '<img class="cdev-mini-logo" src="' + esc(S.db.meta.logo) + '" alt="">' : '';
     tag.innerHTML = '<svg class="ic"><use href="#ic-device"/></svg> ' +
       '<span class="cdev-label">' + miniLogo + '<span class="cdev-label-txt">' + esc(label) + '</span></span>' +
-      '<button type="button" class="cdev-act" id="classSwitch" aria-label="切换班级">' +
-      '<svg class="ic"><use href="#ic-users"/></svg><span class="cdev-btn-label">切换班级</span></button>' +
+      /* 换班是低频设置，已经挪到后台「班级信息」里；大屏顶栏只留现场要用的按钮 */
       '<button type="button" class="cdev-act" id="aboutOpen" aria-label="关于拾光">' +
       '<svg class="ic"><use href="#ic-info"/></svg><span class="cdev-btn-label">关于</span></button>' +
       '<button type="button" class="cdev-act cdev-full" id="fullToggle" aria-label="切换全屏">' +
@@ -537,10 +536,12 @@
         setTimeout(markReadonly, 20);
       };
     });
-    var sw = $('#classSwitch', tag);
+    /* 换班入口：大屏顶栏不再放按钮，改由后台「班级信息」里的 #clsSwitch 触发，
+       两边共用同一套选班流程与刷新逻辑。 */
+    var sw = $('#clsSwitch');
     if (sw) sw.onclick = function () {
       classPick(function () {
-        var lbl = $('.cdev-label', tag);
+        var lbl = $('.cdev-label', document.querySelector('.cdevtag') || document.body);
         if (lbl) lbl.textContent = classLabel(classInfo());
         A.go('kidwall');
         setTimeout(markReadonly, 20);
@@ -549,7 +550,9 @@
 
     /* 底栏折叠：收起 / 展开都记住，下次打开还是上次的样子 */
     var TABS_KEY = 'sg_ctabs_collapsed';
+    var foldTimer = 0;
     function setTabsCollapsed(off, persist) {
+      var wasOff = document.body.classList.contains('tabs-collapsed');
       document.body.classList.toggle('tabs-collapsed', !!off);
       var fold = $('#ctabsFold');
       if (fold) {
@@ -560,8 +563,20 @@
       var ro = $('#ctabsReopen');
       if (ro) ro.setAttribute('aria-expanded', off ? 'false' : 'true');
       if (persist !== false) { try { localStorage.setItem(TABS_KEY, off ? '1' : '0'); } catch (e) { } }
+      /* 展开时播一次「按钮依次弹起」，只在状态真的变化时播 */
+      var b2 = $('.ctabs');
+      if (b2) {
+        clearTimeout(foldTimer);
+        if (!off && wasOff) {
+          b2.classList.add('just-open');
+          foldTimer = setTimeout(function () { b2.classList.remove('just-open'); }, 700);
+        } else {
+          b2.classList.remove('just-open');
+        }
+      }
       if (window.ClassroomMode && ClassroomMode.syncReserve) ClassroomMode.syncReserve();
       else window.dispatchEvent(new Event('resize'));
+      if (!off) armIdle();
     }
     var foldBtn = $('#ctabsFold', bar);
     if (foldBtn) foldBtn.onclick = function (e) { e.stopPropagation(); setTabsCollapsed(true); };
@@ -570,6 +585,28 @@
     var savedCollapsed = false;
     try { savedCollapsed = localStorage.getItem(TABS_KEY) === '1'; } catch (e) { }
     setTabsCollapsed(savedCollapsed, false);
+
+    /* 自动收起：连续 90 秒没有任何点按/按键，就把底栏让给内容；
+       任何一次操作都会把它叫回来。开关在「设置 › 美化」里，默认开。 */
+    var idleT = 0;
+    function autoHideOn() {
+      try { return localStorage.getItem('sg_ctabs_autohide') !== '0'; } catch (e) { return true; }
+    }
+    function armIdle() {
+      clearTimeout(idleT);
+      if (!autoHideOn() || document.body.classList.contains('tabs-collapsed')) return;
+      idleT = setTimeout(function () {
+        if (document.body.classList.contains('tabs-collapsed')) return;
+        if (document.querySelector('.kid-layer.open, .mask.open, .modal-open')) return;
+        setTabsCollapsed(true);
+      }, 90000);
+    }
+    ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach(function (ev) {
+      document.addEventListener(ev, function () {
+        if (!document.body.classList.contains('tabs-collapsed')) armIdle();
+      }, { passive: true });
+    });
+    armIdle();
     var ab = $('#aboutOpen', tag);
     if (ab) ab.onclick = openAbout;
     var tt = $('#toTeacher');
@@ -874,5 +911,5 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();
 
-  window.Roles = { boot: boot, start: start, goHash: goHash, detectRole: detectRole };
+  window.Roles = { boot: boot, start: start, goHash: goHash, detectRole: detectRole, classPick: classPick };
 })();

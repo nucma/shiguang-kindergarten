@@ -45,16 +45,6 @@
         '<span class="sg-logo"><img class="bk-logo" src="assets/brand/img/logo-128.png" alt="拾光"></span>' +
         '<span class="sg-bname">拾光</span>' +
       '</div>' +
-      /* 页面导航（返回 / 前进 / 主页）收进标题栏：页面内不再放返回按钮，
-         把本来就不宽裕的内容区整条让出来。 */
-      '<nav class="sg-nav" id="sg-nav" aria-label="页面导航">' +
-        '<button type="button" class="sg-nb" data-nav="back" title="返回（Alt+←）" aria-label="返回">' +
-          '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5L8 12l6.5 6.5"/></svg></button>' +
-        '<button type="button" class="sg-nb" data-nav="forward" title="前进（Alt+→）" aria-label="前进">' +
-          '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 5.5L16 12l-6.5 6.5"/></svg></button>' +
-        '<button type="button" class="sg-nb" data-nav="home" title="回到主页（Alt+Home）" aria-label="回到主页">' +
-          '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 11.2L12 4.8l7.5 6.4"/><path d="M6.8 10.4v8.2h10.4v-8.2"/></svg></button>' +
-      '</nav>' +
       '<nav class="sg-tabs" id="sg-tabs" aria-label="切换端">' +
         ROLES.map(function (r) {
           return '<button type="button" class="sg-tab" data-role="' + r.key + '">' +
@@ -72,6 +62,25 @@
     document.body.insertBefore(shell, document.body.firstChild);
     tabBar = $('#sg-tabs', shell);
 
+    /* 页面导航（返回 / 前进 / 主页）不再占标题栏：改成左下角悬浮胶囊，
+       平时半透明贴着底边，鼠标移上去才实心。标题栏因此只留品牌与窗口按钮，
+       中间整条让给「教室大屏」，窄窗也不会被六颗按钮挤满。 */
+    if (!$('#sgFloat')) {
+      var fn = document.createElement('div');
+      fn.id = 'sgFloat';
+      fn.className = 'sg-fn';
+      fn.setAttribute('role', 'navigation');
+      fn.setAttribute('aria-label', '页面导航');
+      fn.innerHTML =
+        '<button type="button" class="sg-fb" data-nav="back" title="返回（Alt+←）" aria-label="返回">' +
+          '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5L8 12l6.5 6.5"/></svg></button>' +
+        '<button type="button" class="sg-fb" data-nav="home" title="回到主页（Alt+Home）" aria-label="回到主页">' +
+          '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 11.2L12 4.8l7.5 6.4"/><path d="M6.8 10.4v8.2h10.4v-8.2"/></svg></button>' +
+        '<button type="button" class="sg-fb" data-nav="forward" title="前进（Alt+→）" aria-label="前进">' +
+          '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 5.5L16 12l-6.5 6.5"/></svg></button>';
+      document.body.appendChild(fn);
+    }
+
     // 窗口按钮
     Array.prototype.forEach.call(shell.querySelectorAll('.sg-wb'), function (b) {
       b.addEventListener('click', function (e) {
@@ -85,7 +94,7 @@
     });
 
     // 页面导航：走 App 的页面历史，不再各自 iframe 式地跳转
-    Array.prototype.forEach.call(shell.querySelectorAll('[data-nav]'), function (b) {
+    Array.prototype.forEach.call(document.querySelectorAll('#sgFloat [data-nav]'), function (b) {
       b.addEventListener('click', function (e) {
         e.stopPropagation();
         var k = b.getAttribute('data-nav');
@@ -142,9 +151,11 @@
 
   /* 前进/后退/主页的可用态：栈底禁用返回，栈顶禁用前进 */
   function syncNav() {
-    if (!shell || !window.App || !App.hist) return;
+    if (!window.App || !App.hist) return;
     var h = App.hist;
-    var back = $('[data-nav="back"]', shell), fwd = $('[data-nav="forward"]', shell);
+    var host = document.getElementById('sgFloat') || shell;
+    if (!host) return;
+    var back = $('[data-nav="back"]', host), fwd = $('[data-nav="forward"]', host);
     if (back) { back.disabled = h.idx <= 0; back.setAttribute('aria-disabled', h.idx <= 0 ? 'true' : 'false'); }
     if (fwd) { fwd.disabled = h.idx >= h.stack.length - 1; fwd.setAttribute('aria-disabled', h.idx >= h.stack.length - 1 ? 'true' : 'false'); }
   }

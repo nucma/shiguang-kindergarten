@@ -70,7 +70,8 @@
   function readVoiceCfg() {
     var v = (window.Store && Store.db && Store.db.config && Store.db.config.voice) || {};
     var pack = VOICE_PACKS[v.pack] ? v.pack : 'auto';
-    var style = VOICE_STYLES[v.style] ? v.style : 'full';
+    /* 默认静音：教室大屏一开就说话会打扰正在进行的活动，需要时在设置里打开 */
+    var style = VOICE_STYLES[v.style] ? v.style : 'off';
     return { pack: pack, style: style };
   }
   function zhVoices() {
@@ -210,7 +211,8 @@
     var bar = $('.ctabs');
     if (bar) bar.classList.remove('open');
     closeKidLayer();
-    if (announce) speak('小朋友们好！欢迎来到拾光乐园｜动动小手指，我们一起点一点吧！');
+    /* 进页面不播欢迎语：教室大屏常在活动进行中切过来，突然开口会打断老师。
+       announce 参数保留只为兼容调用方，实际不再发声。 */
   }
 
   /* ---------- 互动模式：小朋友自己签到 / 选值日 ---------- */
@@ -448,12 +450,11 @@
     layer.classList.add('open');
   }
 
-  /** 教室端底部图标：签到 / 值日 / 喝水一律走儿童面板（展示与互动模式一致），其余交给页面路由 */
+  /** 教室端底部图标：签到 / 值日走儿童面板（展示与互动模式一致），其余交给页面路由 */
   function handleKidTab(b) {
     var r = b.dataset.r;
     if (r === 'attend') { kidAttend(); speak('小朋友们，我们来点名啦！｜听到名字，就轻轻点一下自己的小头像。', { mood: 'invite' }); }
     else if (r === 'duty') { kidDuty(); speak('今天的值日小帮手是谁呀？｜点一点你的小头像来报名吧！', { mood: 'invite' }); }
-    else if (r === 'water') { kidWater(); speak('小朋友们，来喝水打卡啦！｜点一下自己的小头像，记下一杯水。', { mood: 'invite' }); }
     else return false;
     $$('.ctabs button').forEach(function (x) { x.classList.toggle('on', x === b); });
     return true;
@@ -656,16 +657,8 @@
         var b = e.target && e.target.closest ? e.target.closest('button[data-r]') : null;
         if (!b) return;
         if (handleKidTab(b)) { e.stopPropagation(); e.preventDefault(); return; }
-        var TAB_TALK = {
-          show: '一起来看看今天的精彩安排吧！｜现在是什么时间呢？',
-          pick: '我们来抽签啦！｜看看今天的小幸运是谁呢？',
-          group: '我们来分组啦！｜看看你和哪个好朋友在一组。',
-          gift: '欢迎来到礼物屋！｜看看你的小红花能换什么小礼物。',
-          praise: '哇，今天又有小朋友得到表扬啦！｜我们一起来听听。',
-          cd: '我们来玩倒计时吧！｜准备好了吗？'
-        };
-        var r = b.dataset.r;
-        speak(TAB_TALK[r] || (LABELS[r] ? '我们一起来看' + LABELS[r] + '吧！' : ''), { mood: 'invite' });
+        /* 切页面不主动开口：欢迎语会打断正在进行的活动，也吵到别的班。
+           真正需要反馈的动作（签到、喝水、抽签结果）仍然照常播报。 */
       }, true);
     }
 

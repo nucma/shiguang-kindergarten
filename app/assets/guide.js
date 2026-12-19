@@ -1,0 +1,457 @@
+/* =========================================================
+   guide.js · 使用帮助 / 公告弹窗 / 聚焦引导
+   ---------------------------------------------------------
+   三件事共用一套「同时只弹一个」的排队器：
+     公告（云端）→ 关闭后才有机会弹引导 → 引导 → 结束。
+   只要有一个在屏幕上，另一个就排队等着，不会叠在一起。
+
+   公告的来源：后台「公告与引导」里填一个 JSON 地址（任何静态托管都行，
+   比如 Gitee/GitHub 的 raw、对象存储、自己的服务器）。格式：
+     { "version": 2026-12-20-1,
+       "items": [ { "id":"a1", "title":"…", "body":"…", "date":"2026-12-20", "tag":"更新" } ] }
+   拉不到就用本地内置的一条兜底，绝不因为网络问题挡住老师干活。
+   ========================================================= */
+(function () {
+  'use strict';
+  var S = window.Store, U = window.UI, A = window.App;
+  var esc = U.esc, $ = U.$, $$ = U.$$;
+  var ANN_KEY = 'sg_ann_cache', ANN_READ = 'sg_ann_read', TOUR_KEY = 'sg_tour_done';
+  var ANN_CLOUD = [
+    'https://gitee.com/nucma/shiguang-kindergarten/raw/main/announce.json',
+    'https://raw.githubusercontent.com/nucma/shiguang-kindergarten/main/announce.json'
+  ];
+  var CFG_DEFAULT = { announceUrl: '', announceUrls: ANN_CLOUD, autoAnnounce: true, autoTour: true };
+
+  /** 公告地址：设置页填过就用它（可用 | 分隔多个），没填就用仓库里的约定地址 */
+  function annUrls() {
+    var g = cfg();
+    var own = (g.announceUrl || '').trim();
+    if (own) return own.split('|').map(function (s) { return s.trim(); }).filter(Boolean);
+    return (g.announceUrls && g.announceUrls.length ? g.announceUrls : ANN_CLOUD).slice();
+  }
+
+  function cfg() {
+    if (!S || !S.db) return CFG_DEFAULT;
+    S.db.config = S.db.config || {};
+    var g = S.db.config.guide || {};
+    if (g.announceUrl == null) g.announceUrl = CFG_DEFAULT.announceUrl;
+    if (!Array.isArray(g.announceUrls) || !g.announceUrls.length) g.announceUrls = ANN_CLOUD.slice();
+    if (g.autoAnnounce == null) g.autoAnnounce = CFG_DEFAULT.autoAnnounce;
+    if (g.autoTour == null) g.autoTour = CFG_DEFAULT.autoTour;
+    S.db.config.guide = g;
+    return g;
+  }
+  function ls(k, v) {
+    try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { }
+    return null;
+  }
+
+  /* ---------------- 排队器：一次只弹一个 ---------------- */
+  var queue = [], busy = false;
+  function enqueue(fn) { queue.push(fn); pump(); }
+  function pump() {
+    if (busy || !queue.length) return;
+    busy = true;
+    var fn = queue.shift();
+    fn(function () { busy = false; setTimeout(pump, 280); });
+  }
+  function clearQueue() { queue.length = 0; }
+  function isBusy() { return busy; }
+
+  /* ---------------- 公告 ---------------- */
+  var BUILTIN = {
+    version: 'builtin-1',
+    items: [{
+      id: 'welcome',
+      title: '欢迎使用拾光',
+      body: '左侧选功能、中间看内容、右边加红花。第一次用建议跟着引导走一遍，只要 1 分钟。',
+      date: '2026-12-20',
+      tag: '新手'
+    }]
+  };
+
+  function readCache() {
+    try { return JSON.parse(ls(ANN_KEY) || 'null'); } catch (e) { return null; }
+  }
+  function saveCache(d) { try { ls(ANN_KEY, JSON.stringify(d)); } catch (e) { } }
+
+  /** 拉取云端公告：成功就更新缓存；失败沿用缓存或内置
+   *  多个来源依次尝试（Gitee 优先、GitHub 兜底），4 秒超时，离线时秒回落缓存。 */
+  function fetchAnnJson(url) {
+    var ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+    var t = setTimeout(function () { if (ctrl) ctrl.abort(); }, 4000);
+    return fetch(url + (url.indexOf('?') < 0 ? '?' : '&') + '_t=' + Date.now(), { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined })
+      .then(function (r) { clearTimeout(t); if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .catch(function (e) { clearTimeout(t); throw e; });
+  }
+
+  function loadAnnounce(force) {
+    var list = annUrls();
+    var cached = readCache();
+    if (!list.length) { if (!cached) { cached = BUILTIN; saveCache(cached); } return Promise.resolve(cached); }
+    if (cached && !force && Date.now() - (cached._at || 0) < 60 * 1000) return Promise.resolve(cached);
+    var i = 0;
+    function step() {
+      if (i >= list.length) return Promise.resolve(cached || BUILTIN);
+      var url = list[i++];
+      return fetchAnnJson(url).then(function (d) {
+        if (!d || !Array.isArray(d.items)) throw new Error('bad json');
+        var out = { version: d.version || String(Date.now()), items: d.items };
+        out._at = Date.now();
+        saveCache(out);
+        return out;
+      }).catch(function () { return step(); });
+    }
+    return step();
+  }
+
+  function unread(data) {
+    if (!data || !data.items || !data.items.length) return [];
+    var read = ls(ANN_READ) || '';
+    var ids = read.split(',');
+    return data.items.filter(function (it) { return it && it.id && ids.indexOf(it.id) < 0; });
+  }
+  function markRead(data) {
+    if (!data || !data.items) return;
+    var read = (ls(ANN_READ) || '').split(',').filter(Boolean);
+    data.items.forEach(function (it) { if (it && it.id && read.indexOf(it.id) < 0) read.push(it.id); });
+    ls(ANN_READ, read.slice(-80).join(','));
+  }
+
+  var annEl = null;
+  function buildAnnounce() {
+    if (annEl) return annEl;
+    annEl = document.createElement('div');
+    annEl.className = 'sg-modal sg-ann';
+    annEl.hidden = true;
+    annEl.innerHTML = '<div class="sg-modal-mask" data-close="1"></div>' +
+      '<div class="sg-sheet" role="dialog" aria-modal="true" aria-labelledby="annTitle">' +
+      '<div class="sg-sheet-h"><span class="sg-sheet-ic"><svg class="ic"><use href="#ic-info"/></svg></span>' +
+      '<h2 id="annTitle">公告</h2><button type="button" class="sg-x" data-close="1" aria-label="关闭"><svg class="ic"><use href="#ic-close"/></svg></button></div>' +
+      '<div class="sg-sheet-b" id="annBody"></div>' +
+      '<div class="sg-sheet-f"><span class="small muted" id="annMeta"></span>' +
+      '<button type="button" class="btn primary" data-close="1" id="annOk">知道了</button></div></div>';
+    document.body.appendChild(annEl);
+    annEl.addEventListener('click', function (e) {
+      if (e.target.closest('[data-close]')) closeAnnounce();
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && annEl && !annEl.hidden) closeAnnounce();
+    });
+    return annEl;
+  }
+
+  function renderAnnounce(data) {
+    var body = $('#annBody', annEl);
+    var items = (data && data.items) || [];
+    body.innerHTML = items.length
+      ? items.map(function (it) {
+        return '<article class="ann-item">' +
+          '<div class="ann-item-h"><b>' + esc(it.title || '公告') + '</b>' +
+          (it.tag ? '<span class="chip">' + esc(it.tag) + '</span>' : '') +
+          (it.date ? '<span class="ann-date">' + esc(it.date) + '</span>' : '') + '</div>' +
+          '<p>' + esc(it.body || '').replace(/\n/g, '<br>') + '</p></article>';
+      }).join('')
+      : '<div class="ann-empty">暂时没有新公告</div>';
+    $('#annMeta', annEl).textContent = data && data.version ? '版本 ' + data.version : '';
+  }
+
+  function openAnnounce(data, done) {
+    buildAnnounce();
+    if (data) renderAnnounce(data);
+    annEl.hidden = false;
+    document.body.classList.add('sg-modal-open');
+    if (data) markRead(data);
+    annEl._done = done || null;
+    var btn = $('#annOk', annEl);
+    if (btn) btn.focus();
+  }
+  function closeAnnounce() {
+    if (!annEl || annEl.hidden) return;
+    annEl.hidden = true;
+    document.body.classList.remove('sg-modal-open');
+    var d = annEl._done; annEl._done = null;
+    if (d) d();
+  }
+
+  /* ---------------- 公告按钮 ---------------- */
+  function mountAnnButton() {
+    if ($('#annBtn')) return;
+    var host = document.querySelector('.nav-foot') || document.querySelector('.cdevtag');
+    if (!host) return;
+    var b = document.createElement('button');
+    b.type = 'button'; b.id = 'annBtn'; b.className = 'ann-btn';
+    b.innerHTML = '<svg class="ic"><use href="#ic-info"/></svg><span>公告</span>';
+    b.title = '查看公告';
+    b.onclick = function () {
+      loadAnnounce(true).then(function (d) { openAnnounce(d); });
+    };
+    host.appendChild(b);
+    refreshAnnDot();
+  }
+  function refreshAnnDot() {
+    var b = $('#annBtn');
+    if (!b) return;
+    var d = readCache();
+    b.classList.toggle('has-new', unread(d).length > 0);
+  }
+
+  /* ---------------- 聚焦引导 ---------------- */
+  function role() {
+    return /role-classroom/.test(document.body.className) ? 'classroom' : 'teacher';
+  }
+  var STEPS = {
+    teacher: [
+      { sel: '#nav', title: '左边是全部功能', body: '点名、表扬、值日、礼物屋都在这儿。窄窗口会自动收成图标栏，点左上角箭头还能折叠。', place: 'right' },
+      { sel: '.page-chrome', title: '这一条是当前页', body: '标题、日期筛选都在这一行，下面的内容就是这一页真正要干的活。', place: 'bottom' },
+      { sel: '#sg-shell .sg-tab', title: '切到教室大屏', body: '点这里把界面换成孩子看的大屏：大脸、加花、抽签、倒计时。', place: 'bottom' },
+      { sel: '[data-r="praise"]', title: '加红花就在这', body: '点孩子的卡片加一朵，攒够了自动合成大红花，语音可关可开。', place: 'right' },
+      { sel: '[data-r="setting"]', title: '班级名片 / 周计划', body: '在这里改班名、换主题、导入 Word 周计划，周计划会变成大屏的一日活动流程。', place: 'right' },
+      { sel: '#annBtn', title: '公告在这儿', body: '有新通知会亮一个小红点，点开就是同一条弹窗，随时可以回看。', place: 'top' }
+    ],
+    classroom: [
+      { sel: '.ctabs', title: '底部这一排是玩法', body: '总览、今日展示、点名、值日、抽签……点一下直接切过去。', place: 'top' },
+      { sel: '.kw-card', title: '点小朋友加花', body: '点一下头像就加一朵小红花，长按可以减花或看记录。', place: 'top' },
+      { sel: '.ctabs button[data-r="pick"]', title: '抽签有六种玩法', body: '跑马灯、老虎机、抓娃娃、开盲盒、翻卡片、抽签筒，随便挑一个。', place: 'top' },
+      { sel: '#sgFloat', title: '返回与主页', body: '右下角这一小条是返回、主页、前进，平时不挡内容。', place: 'left' }
+    ]
+  };
+  var tour = null, tIdx = 0, tSteps = [], tDone = null;
+
+  function buildTour() {
+    if (tour) return tour;
+    tour = document.createElement('div');
+    tour.className = 'sg-tour';
+    tour.hidden = true;
+    tour.innerHTML = '<div class="tour-ring" id="tourRing"></div>' +
+      '<div class="tour-tip" id="tourTip" role="dialog" aria-live="polite">' +
+      '<div class="tour-step" id="tourStepNum"></div>' +
+      '<h3 id="tourTitle"></h3><p id="tourBody"></p>' +
+      '<div class="tour-f"><button type="button" class="btn ghost sm" id="tourSkip">跳过引导</button>' +
+      '<span class="tour-gap"></span>' +
+      '<button type="button" class="btn sm" id="tourPrev">上一步</button>' +
+      '<button type="button" class="btn primary sm" id="tourNext">下一步</button></div></div>';
+    document.body.appendChild(tour);
+    $('#tourSkip', tour).onclick = function () { endTour(true); };
+    $('#tourPrev', tour).onclick = function () { goStep(tIdx - 1); };
+    $('#tourNext', tour).onclick = function () { goStep(tIdx + 1); };
+    document.addEventListener('keydown', function (e) {
+      if (!tour || tour.hidden) return;
+      if (e.key === 'Escape') endTour(true);
+      else if (e.key === 'ArrowRight') goStep(tIdx + 1);
+      else if (e.key === 'ArrowLeft') goStep(tIdx - 1);
+    });
+    window.addEventListener('resize', function () { if (tour && !tour.hidden) placeStep(tSteps[tIdx]); });
+    return tour;
+  }
+
+  function visible(el) {
+    if (!el) return false;
+    var b = el.getBoundingClientRect();
+    if (b.width < 8 || b.height < 8) return false;
+    var cs = getComputedStyle(el);
+    return cs.display !== 'none' && cs.visibility !== 'hidden' && parseFloat(cs.opacity) > .05;
+  }
+
+  function startTour(done, force) {
+    if (ls(TOUR_KEY) === '1' && !force) { if (done) done(); return; }
+    buildTour();
+    tSteps = (STEPS[role()] || STEPS.teacher).filter(function (s) { return visible($(s.sel)); });
+    if (!tSteps.length) { if (done) done(); return; }
+    tDone = done || null;
+    tIdx = 0;
+    tour.hidden = false;
+    document.body.classList.add('sg-tour-open');
+    showStep(0);
+  }
+
+  function showStep(i) {
+    tIdx = Math.max(0, Math.min(tSteps.length - 1, i));
+    var s = tSteps[tIdx];
+    var el = $(s.sel);
+    $('#tourStepNum', tour).textContent = (tIdx + 1) + ' / ' + tSteps.length;
+    $('#tourTitle', tour).textContent = s.title;
+    $('#tourBody', tour).textContent = s.body;
+    $('#tourPrev', tour).disabled = tIdx === 0;
+    $('#tourNext', tour).textContent = tIdx === tSteps.length - 1 ? '开始使用' : '下一步';
+    if (el && el.scrollIntoView) { try { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { } }
+    setTimeout(function () { placeStep(s); }, 120);
+  }
+  function goStep(i) {
+    if (i < 0) return;
+    if (i >= tSteps.length) { endTour(false); return; }
+    showStep(i);
+  }
+  function placeStep(s) {
+    if (!s) return;
+    var el = $(s.sel);
+    if (!el) return;
+    var b = el.getBoundingClientRect();
+    var pad = 6;
+    var ring = $('#tourRing', tour), tip = $('#tourTip', tour);
+    ring.style.left = (b.left - pad) + 'px';
+    ring.style.top = (b.top - pad) + 'px';
+    ring.style.width = (b.width + pad * 2) + 'px';
+    ring.style.height = (b.height + pad * 2) + 'px';
+    var tw = Math.min(320, window.innerWidth - 32);
+    tip.style.width = tw + 'px';
+    var th = tip.offsetHeight || 168;
+    var x = b.left, y = b.bottom + 12;
+    if (s.place === 'top') { y = b.top - th - 12; }
+    else if (s.place === 'right') { x = b.right + 12; y = b.top; }
+    else if (s.place === 'left') { x = b.left - tw - 12; y = b.top; }
+    x = Math.max(12, Math.min(x, window.innerWidth - tw - 12));
+    y = Math.max(12, Math.min(y, window.innerHeight - (tip.offsetHeight || 168) - 12));
+    tip.style.left = x + 'px';
+    tip.style.top = y + 'px';
+  }
+  function endTour(skipped) {
+    if (!tour || tour.hidden) return;
+    tour.hidden = true;
+    document.body.classList.remove('sg-tour-open');
+    ls(TOUR_KEY, '1');
+    var d = tDone; tDone = null;
+    if (d) d();
+    if (!skipped) A.log && A.log('引导完成', tSteps.length + ' 步');
+  }
+
+  /* ---------------- 使用帮助页 ---------------- */
+  var HELP_MAP = [
+    {
+      sec: '第一次用，先做这三件', items: [
+        ['孩子名册', 'kids', '把班级名单导进来（支持粘贴一行一个名字），之后所有功能都用这份名单。'],
+        ['设置 → 园所与班级名片', 'setting', '填园所、班级、城市（城市决定天气），换主题色也在这里。'],
+        ['大屏展示', 'showcase', '配一日流程、班级目标、离园清单，教室大屏会照着显示。']
+      ]
+    },
+    {
+      sec: '每天最常用的', items: [
+        ['表扬', 'overview', '一眼看到今天谁得了花，点卡片加花，攒够自动合成大红花。'],
+        ['点名', 'attend', '到园、请假、迟到一键标记，缺勤会自动进追踪。'],
+        ['班级值日', 'duty', '安排本周值日生，可以拖动调人、随机分配、按周轮换。'],
+        ['倒计时', 'countdown', '集体活动、喝水、整理都能用，到点有提示音。']
+      ]
+    },
+    {
+      sec: '教室里的大屏', items: [
+        ['切到教室大屏', 'overview', '右上角「教室大屏」，或标题栏的切换按钮，界面会变成孩子看的版本。'],
+        ['抽签有六种玩法', 'pick', '跑马灯、老虎机、抓娃娃、开盲盒、翻卡片、抽签筒，抽到谁只播一句「抽到某某啦」。'],
+        ['礼物屋', 'gift', '红花可以换礼物，兑换记录会自动记账。']
+      ]
+    },
+    {
+      sec: '数据与维护', items: [
+        ['周计划导入', 'setting', '后台 →「周计划导入」上传 Word 表格，今日展示会自动按当天那一列排流程。'],
+        ['班级数据', 'data', '导出备份、查看流水，换电脑前先导一份。'],
+        ['切换班级', 'setting', '后台「园所与班级名片」右上角，换班不会迁移积分。']
+      ]
+    }
+  ];
+  var FAQ = [
+    ['数据存在哪里？会上传吗？', '全部存在这台电脑本地（浏览器存储 + 应用数据目录），不会上传。换设备请先在「班级数据」里导出备份。'],
+    ['周计划解析不准怎么办？', '目前按「从左到右第几个有内容的格子」对应星期一到星期五，遇到特殊合并的表格可能错位。可以只导入、手工在「大屏展示」里微调。'],
+    ['公告怎么更新？', '后台「公告与引导」里填一个 JSON 地址，改完云端文件后，软件每分钟自动检查一次，有变化会即时弹出。'],
+    ['语音能不能关？', '能。默认就是关闭的；要开在后台「语音」里选音色，抽签和加花只播报简短一句。'],
+    ['不小心点了跳过引导？', '在本页底部点「重新播放引导」随时再看一遍。']
+  ];
+
+  function helpPage(root) {
+    var ver = A.VERSION || '';
+    root.innerHTML = '<div class="help-wrap">' +
+      '<section class="help-hero">' +
+      '<div class="help-hero-main"><h1>使用帮助</h1>' +
+      '<p>拾光把班里每天要干的事收在几个页面里。第一次用，跟着下面的顺序走一遍就够了。</p>' +
+      '<div class="help-hero-acts">' +
+      '<button type="button" class="btn primary" id="helpTour"><svg class="ic"><use href="#ic-play"/></svg>重新播放引导</button>' +
+      '<button type="button" class="btn" id="helpAnn"><svg class="ic"><use href="#ic-info"/></svg>查看公告</button>' +
+      '</div></div>' +
+      '<div class="help-hero-side"><span class="chip">' + esc(ver) + '</span>' +
+      '<div class="small muted">一日一花，慢慢长大</div></div></section>' +
+
+      HELP_MAP.map(function (g) {
+        return '<section class="panel help-sec"><div class="p-h"><span class="ic"><svg><use href="#ic-book"/></svg></span>' +
+          '<h3>' + esc(g.sec) + '</h3></div><div class="p-b"><div class="help-grid">' +
+          g.items.map(function (it) {
+            return '<button type="button" class="help-item" data-go="' + it[1] + '">' +
+              '<b>' + esc(it[0]) + '</b><span>' + esc(it[2]) + '</span></button>';
+          }).join('') + '</div></div></section>';
+      }).join('') +
+
+      '<section class="panel help-sec"><div class="p-h"><span class="ic"><svg><use href="#ic-warn"/></svg></span>' +
+      '<h3>常见问题</h3></div><div class="p-b"><div class="help-faq">' +
+      FAQ.map(function (f, i) {
+        return '<details' + (i === 0 ? ' open' : '') + '><summary>' + esc(f[0]) + '</summary><p>' + esc(f[1]) + '</p></details>';
+      }).join('') + '</div></div></section></div>';
+
+    $$('[data-go]', root).forEach(function (b) {
+      b.onclick = function () { A.go(b.dataset.go); };
+    });
+    var ht = $('#helpTour', root);
+    if (ht) ht.onclick = function () { startTour(null, true); };
+    var ha = $('#helpAnn', root);
+    if (ha) ha.onclick = function () { loadAnnounce(true).then(function (d) { openAnnounce(d); }); };
+  }
+
+  /* ---------------- 启动编排 ----------------
+     云端公告要拉、引导要弹，两件事都抢首屏。这里定死规则：
+     1）公告先、引导后，靠 enqueue 串行，绝不叠在一起；
+     2）最多等 1.5 秒网络，等不到就用本地缓存/内置公告先弹，别让老师对着空屏发呆；
+     3）同一次运行只自动弹一次公告，避免「1.5 秒后云端结果到了再弹一遍」。 */
+  var autoShownThisRun = false;
+
+  function bootAnnounceThenTour() {
+    var g = cfg();
+    if (!g.autoAnnounce && !g.autoTour) return;
+    var fallback = readCache() || BUILTIN;
+    var fired = false;
+    function go(data) {
+      if (fired) return; fired = true;
+      var fresh = g.autoAnnounce ? unread(data) : [];
+      var tourPending = g.autoTour && ls(TOUR_KEY) !== '1';
+      if (fresh.length) {
+        autoShownThisRun = true;
+        enqueue(function (next) { openAnnounce(data, next); });
+      }
+      if (tourPending) {
+        enqueue(function (next) { startTour(next, false); });
+      }
+    }
+    var t = setTimeout(function () { go(fallback); }, 1500);
+    loadAnnounce(false).then(function (d) { clearTimeout(t); go(d); })
+      .catch(function () { clearTimeout(t); go(fallback); });
+  }
+
+  function init() {
+    mountAnnButton();
+    if (window.MutationObserver) {
+      var mo = new MutationObserver(function () { if (!$('#annBtn')) mountAnnButton(); });
+      mo.observe(document.body, { childList: true, subtree: true });
+    }
+    loadAnnounce(false).then(refreshAnnDot);
+    setTimeout(function () {
+      mountAnnButton();
+      if (!document.body.classList.contains('sg-tour-open') && !isBusy()) bootAnnounceThenTour();
+    }, 1600);
+    setInterval(function () {
+      loadAnnounce(true).then(function (d) {
+        refreshAnnDot();
+        if (cfg().autoAnnounce && !autoShownThisRun && unread(d).length && !isBusy() && !document.body.classList.contains('sg-modal-open')) {
+          autoShownThisRun = true;
+          enqueue(function (next) { openAnnounce(d, next); });
+        }
+      });
+    }, 60 * 1000);
+  }
+
+  A.pages.help = helpPage;
+
+  window.Guide = {
+    cfg: cfg, init: init, loadAnnounce: loadAnnounce, openAnnounce: openAnnounce, closeAnnounce: closeAnnounce,
+    startTour: startTour, endTour: endTour, clearQueue: clearQueue, isBusy: isBusy,
+    resetTour: function () { ls(TOUR_KEY, ''); },
+    STEPS: STEPS, HELP_MAP: HELP_MAP
+  };
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(init, 300); });
+  else setTimeout(init, 300);
+})();

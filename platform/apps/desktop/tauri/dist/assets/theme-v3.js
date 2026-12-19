@@ -184,12 +184,29 @@
     sc.dataset.z = zk;
   }
 
+  /* 磨砂玻璃：0 关 / 1 轻 / 2 中 / 3 重。
+     取值存 config.glass，写进 body[data-glass]，由 ui-v22.css 换算成
+     --g-a（面板底色不透明度）、--g-blur（模糊半径）、--g-bar（顶栏底栏）。 */
+  function glass(n) {
+    if (!S || !S.db) return 1;
+    var c = S.db.config || (S.db.config = {});
+    if (n === undefined) {
+      var v = Number(c.glass);
+      return isNaN(v) ? 1 : Math.max(0, Math.min(3, v | 0));
+    }
+    c.glass = Math.max(0, Math.min(3, Number(n) | 0));
+    if (S.save) S.save();
+    if (document.body) document.body.dataset.glass = c.glass;
+    return c.glass;
+  }
+
   function apply() {
     if (!S || !S.db) return;
     var a = get(), mode = resolveMode(a), zi = zodiacInfo(a.luckyAnimal), zk = activeZodiacBg(a);
     var b = document.body;
     if (!b) return;
     b.dataset.themeMode = mode;
+    b.dataset.glass = glass();
     b.dataset.preset = a.preset;
     b.dataset.zodiac = zk;
     b.dataset.luckyAnimal = a.luckyAnimal;
@@ -344,6 +361,7 @@
   window.Theme = {
     PRESETS: PRESETS, ZODIAC: ZODIAC, MASCOTS: MASCOTS, SYMBOLS: SYMBOLS, COLORS: COLORS,
     defaults: defaults, get: get, save: save, reset: reset, apply: apply, celebrate: celebrate,
+    glass: glass,
     resolveMode: resolveMode, zodiacInfo: zodiacInfo, zodiacSrc: zodiacSrc,
     mascotSrc: mascotSrc, mascotName: mascotName, logoSrc: logoSrc, logoSnippet: logoSnippet,
     symbolIcon: symbolIcon, activeZodiacBg: activeZodiacBg,

@@ -590,7 +590,7 @@
     var groups = [
       ['班级与外观', [['class', '班级信息'], ['theme', '主题与外观'], ['voice', '语音播报']]],
       ['内容与规则', [['grade', '分年龄规则'], ['tag', '理由标签'], ['duty', '值日项目'], ['rule', '签到与值日']]],
-      ['系统与数据', [['safe', '安全与找回'], ['store', '存储'], ['data', '导出与恢复'], ['icon', '自定义图标']]]
+      ['系统与数据', [['guide', '公告与引导'], ['safe', '安全与找回'], ['store', '存储'], ['data', '导出与恢复'], ['icon', '自定义图标']]]
     ];
     /* 礼品管理统一收口到「礼物屋」页（唯一入口），设置里不再重复一份礼品库 */
     if (tab === 'gift' || tab === 'parent') { tab = 'class'; A.state.stab = 'class'; }
@@ -622,6 +622,7 @@
       else if (tab === 'tag') el.innerHTML = tabTag();
       else if (tab === 'duty') el.innerHTML = tabDuty();
       else if (tab === 'rule') el.innerHTML = tabRule();
+      else if (tab === 'guide') el.innerHTML = tabGuide();
       else if (tab === 'safe') el.innerHTML = tabSafe();
       else if (tab === 'icon') el.innerHTML = tabIcon();
       else if (tab === 'store') el.innerHTML = tabStore();
@@ -640,7 +641,8 @@
       tempLogo = m.logo || '';
       var logoInner = tempLogo ? '<img src="' + esc(tempLogo) + '" alt="班级 logo">' : '<svg class="ic"><use href="#ic-flowerBig"/></svg>';
       return '<div class="panel id-panel"><div class="p-h"><span class="ic"><svg><use href="#ic-home"/></svg></span><h3>园所与班级名片</h3>' +
-        '<div class="right"><span class="small muted">全部选填 · 留空就不显示</span></div></div><div class="p-b">' +
+        '<div class="right"><button type="button" class="btn sm" id="clsSwitch" title="换一个班级（换班不迁移积分数据）">' +
+        '<svg class="ic"><use href="#ic-users"/></svg>切换班级</button></div></div><div class="p-b">' +
         '<div class="id-edit-row">' +
         '<div class="id-logo-prev" id="idLogoPrev">' + logoInner + '</div>' +
         '<div class="id-logo-tip"><b>班级 Logo</b>' +
@@ -658,6 +660,9 @@
         '</div>' +
         '<div class="row mt12"><button class="btn primary" id="mSave"><svg class="ic"><use href="#ic-save"/></svg>保存班级名片</button></div>' +
         '</div></div>' +
+
+        '<div class="panel id-panel"><div class="p-h"><span class="ic"><svg><use href="#ic-calendar"/></svg></span><h3>周计划导入</h3>' +
+        '<div class="right"><span class="chip">.docx</span></div></div><div class="p-b" id="wpBox">' + wpBoxHtml() + '</div></div>' +
 
         '<div class="panel"><div class="p-h"><span class="ic"><svg><use href="#ic-calendar"/></svg></span><h3>学期与本班规则</h3></div><div class="p-b">' +
         '<div class="fgrid">' +
@@ -719,6 +724,13 @@
         '<div class="panel th-panel"><div class="p-h"><span class="ic"><svg><use href="#ic-sun"/></svg></span><h3>明暗模式</h3></div><div class="p-b">' +
         '<div class="th-modes">' + modeLabels.map(function (ml) {
           return '<button type="button" class="th-mode' + (a.mode === ml[0] ? ' on' : '') + '" data-mode="' + ml[0] + '"><b>' + ml[1] + '</b><span>' + ml[2] + '</span></button>';
+        }).join('') + '</div></div></div>' +
+
+        /* 玻璃：面板半透 + 背景模糊，四档，0 为关闭 */
+        '<div class="panel th-panel"><div class="p-h"><span class="ic"><svg><use href="#ic-sticker"/></svg></span><h3>磨砂玻璃</h3>' +
+        '<div class="right"><span class="chip">' + (['关', '轻', '中', '重'][Math.max(0, Math.min(3, Theme.glass()))]) + '</span></div></div><div class="p-b">' +
+        '<div class="th-modes th-glass">' + [['0', '关闭', '实心不透明'], ['1', '轻', '微微透出背景'], ['2', '中', '看得见天气'], ['3', '重', '背景完全透出']].map(function (g) {
+          return '<button type="button" class="th-mode' + (Theme.glass() === +g[0] ? ' on' : '') + '" data-glass="' + g[0] + '"><b>' + g[1] + '</b><span>' + g[2] + '</span></button>';
         }).join('') + '</div></div></div>' +
 
         '<div class="panel th-panel"><div class="p-h"><span class="ic"><svg><use href="#ic-sticker"/></svg></span><h3>主题风格</h3></div><div class="p-b">' +
@@ -1052,8 +1064,133 @@
     }
 
     /* ---- 绑定 ---- */
+    /* ---- 周计划：导入 → 今日展示的一日流程 ---- */
+    function wpUploadRow(primary) {
+      return '<div class="row' + (primary ? ' mt12' : '') + '" style="gap:8px;flex-wrap:wrap">' +
+        '<label class="btn ' + (primary ? 'primary' : '') + '" for="wpFile"><svg class="ic"><use href="#ic-import"/></svg>' +
+        (primary ? '导入 Word 周计划' : '重新导入') + '</label>' +
+        '<input type="file" id="wpFile" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" class="sr-file">' +
+        '</div>';
+    }
+    function wpBoxHtml() {
+      var P = window.WeekPlan;
+      var p = P && P.load ? P.load() : null;
+      if (!p) {
+        return '<div class="small muted">把班级的周计划 Word 表传上来，「今日展示」就会按当天那一列自动排出一日活动流程，不用再一条条手填。</div>' +
+          wpUploadRow(true) +
+          '<div class="small muted mt8">· 只读取本机文件，不上传网络；表格按「星期一到星期五」列识别，合并单元格也不会串列。</div>';
+      }
+      var today = P.dayOf(new Date());
+      var items = P.toRoutine(p, new Date()) || [];
+      var cover = Object.keys(p.days || {}).filter(function (d) { return (p.days[d] || []).length; });
+      var todayHtml = items.length
+        ? '<ul class="wp-list">' + items.map(function (it) {
+          return '<li><span class="wp-t">' + esc(it.t) + '</span><b>' + esc(it.sec || it.n) + '</b>' +
+            (it.desc ? '<span class="wp-d">' + esc(it.desc) + '</span>' : '') + '</li>';
+        }).join('') + '</ul>'
+        : '<div class="small muted">今天（' + esc(today) + '）这份计划里没有安排，可能放假或还没填。</div>';
+      return '<div class="wp-head"><div class="wp-theme">' + esc(p.theme || '未命名主题') + '</div>' +
+        '<div class="small muted">' + esc(p.src || '') + ' · 覆盖 ' + cover.length + ' 天（' + esc(cover.join('、')) + '）</div></div>' +
+        '<div class="wp-today"><div class="wp-today-h">今天 · ' + esc(today) + '</div>' + todayHtml + '</div>' +
+        '<div class="row mt12" style="gap:8px;flex-wrap:wrap">' + wpUploadRow(false) +
+        '<button type="button" class="btn ghost" id="wpClear"><svg class="ic"><use href="#ic-trash"/></svg>清除周计划</button></div>';
+    }
+    function wpBind(el) {
+      var q = function (s) { return $(s, el); };
+      var file = q('#wpFile');
+      if (file) file.onchange = async function () {
+        var f = file.files && file.files[0];
+        if (!f) return;
+        if (!window.WeekPlan) { U.toast('周计划模块没加载，请重启拾光', 'bad'); return; }
+        var label = el.querySelector('label[for="wpFile"]');
+        var old = label ? label.innerHTML : '';
+        if (label) label.innerHTML = '<svg class="ic"><use href="#ic-timer"/></svg>正在解析…';
+        try {
+          var plan = await window.WeekPlan.parseFile(f);
+          window.WeekPlan.save(plan);
+          var box = document.getElementById('wpBox');
+          if (box) { box.innerHTML = wpBoxHtml(); wpBind(box); }
+          U.toast('已导入：' + (plan.theme || f.name), 'good');
+          if (window.Showcase && A.route === 'kidShow') A.go('kidShow');
+        } catch (e) {
+          if (label) label.innerHTML = old;
+          U.toast('解析失败：' + (e && e.message ? e.message : '未知错误'), 'bad');
+        } finally {
+          try { file.value = ''; } catch (e2) { }
+        }
+      };
+      var clr = q('#wpClear');
+      if (clr) clr.onclick = function () {
+        if (!confirm('清除后「今日展示」会回到手工设置的一日流程，确定吗？')) return;
+        window.WeekPlan.save(null);
+        var box = document.getElementById('wpBox');
+        if (box) { box.innerHTML = wpBoxHtml(); wpBind(box); }
+        U.toast('已清除周计划', 'good');
+      };
+    }
+
+    /* ---- 公告与引导 ---- */
+    function tabGuide() {
+      var G = window.Guide;
+      var g = G && G.cfg ? G.cfg() : { announceUrl: '', autoAnnounce: true, autoTour: true };
+      var cache = null;
+      try { cache = JSON.parse(localStorage.getItem('sg_ann_cache') || 'null'); } catch (e) { }
+      var last = cache && cache._at ? new Date(cache._at) : null;
+      return '<div class="panel"><div class="p-h"><span class="ic"><svg><use href="#ic-info"/></svg></span><h3>云端公告</h3>' +
+        '<div class="right"><button class="btn sm" id="gAnnNow">立即打开</button></div></div><div class="p-b">' +
+        '<div class="field"><label>公告 JSON 地址</label>' +
+        '<input class="inp" id="gAnnUrl" value="' + esc(g.announceUrl || '') + '" placeholder="https://…/announce.json">' +
+        '<div class="small muted" style="margin-top:4px">指向一个静态 JSON，改完云端文件后软件每分钟检查一次，有变化会立即弹出。留空则只显示内置公告。</div></div>' +
+        '<label class="row mt12" style="gap:8px;align-items:center;cursor:pointer">' +
+        '<input type="checkbox" id="gAutoAnn"' + (g.autoAnnounce !== false ? ' checked' : '') + '> 启动时自动弹新公告</label>' +
+        '<label class="row mt8" style="gap:8px;align-items:center;cursor:pointer">' +
+        '<input type="checkbox" id="gAutoTour"' + (g.autoTour !== false ? ' checked' : '') + '> 第一次使用时自动播放引导</label>' +
+        '<div class="small muted mt8">上次拉取：' + (last ? esc(last.toLocaleString()) : '还没拉取过') +
+        '；当前版本 ' + esc(cache && cache.version ? cache.version : '—') + '；共 ' + esc(String(cache && cache.items ? cache.items.length : 0)) + ' 条</div>' +
+        '<div class="row mt16"><button class="btn primary" id="gSave"><svg class="ic"><use href="#ic-save"/></svg>保存设置</button>' +
+        '<button class="btn" id="gTourNow"><svg class="ic"><use href="#ic-play"/></svg>立即播放引导</button>' +
+        '<button class="btn ghost" id="gTourReset"><svg class="ic"><use href="#ic-refresh"/></svg>重置引导记录</button></div>' +
+        '</div></div>' +
+        '<div class="panel"><div class="p-h"><span class="ic"><svg><use href="#ic-book"/></svg></span><h3>公告 JSON 格式</h3></div><div class="p-b">' +
+        '<pre class="help-code">{\n  "version": "2026-12-20-1",\n  "items": [\n    { "id": "a1", "title": "本周运动会", "body": "周五上午 9:00 开始，请穿运动鞋。", "date": "2026-12-20", "tag": "通知" }\n  ]\n}</pre>' +
+        '<div class="small muted mt8">id 唯一即可；老师看过一次就记下来，再次打开不会重复弹。version 变了会重新检查内容。</div>' +
+        '</div></div>';
+    }
+
+    function bindGuide(el) {
+      var q = function (s) { return $(s, el); };
+      if (q('#gSave')) q('#gSave').onclick = function () {
+        var G = window.Guide;
+        if (!G) { U.toast('公告模块没加载', 'bad'); return; }
+        var g = G.cfg();
+        g.announceUrl = (q('#gAnnUrl').value || '').trim();
+        g.autoAnnounce = !!q('#gAutoAnn').checked;
+        g.autoTour = !!q('#gAutoTour').checked;
+        S.save();
+        U.toast('已保存', 'good');
+        if (G.loadAnnounce) G.loadAnnounce(true);
+      };
+      if (q('#gAnnNow')) q('#gAnnNow').onclick = function () {
+        var G = window.Guide;
+        if (G) G.loadAnnounce(true).then(function (d) { G.openAnnounce(d); });
+      };
+      if (q('#gTourNow')) q('#gTourNow').onclick = function () {
+        if (window.Guide) { A.go('overview'); setTimeout(function () { Guide.startTour(null, true); }, 500); }
+      };
+      if (q('#gTourReset')) q('#gTourReset').onclick = function () {
+        if (window.Guide && Guide.resetTour) { Guide.resetTour(); U.toast('已重置，下次启动会重新引导', 'good'); }
+      };
+    }
+
     function bind(el) {
       var q = function (s) { return $(s, el); };
+      wpBind(el);
+      bindGuide(el);      /* 换班：走 roles.js 的选班页（与教室大屏同一套流程），选完回后台刷新 */
+      if (q('#clsSwitch')) q('#clsSwitch').onclick = function () {
+        if (window.Roles && Roles.classPick) {
+          Roles.classPick(function () { A.go('setting'); });
+        } else U.toast('请先从教室大屏进入后再换班', 'bad');
+      };
       if (q('#mSave')) q('#mSave').onclick = function () {
         S.db.meta.className = q('#m_cn').value.trim() || '班级';
         S.db.meta.school = q('#m_sc').value.trim();
@@ -1093,6 +1230,9 @@
       }
       if (tab === 'theme') {
         $$('[data-mode]', el).forEach(function (b) { b.onclick = function () { applyThemePatch({ mode: b.dataset.mode }); }; });
+        $$('[data-glass]', el).forEach(function (b) {
+          b.onclick = function () { Theme.glass(+b.dataset.glass); stay(); };
+        });
         $$('[data-preset]', el).forEach(function (b) { b.onclick = function () { applyThemePatch({ preset: b.dataset.preset }); }; });
         $$('[data-color]', el).forEach(function (b) { b.onclick = function () { applyThemePatch({ luckyColor: b.dataset.color }); }; });
         if (q('#thColorCustom')) q('#thColorCustom').onchange = function () { applyThemePatch({ luckyColor: this.value }); };
@@ -1431,8 +1571,10 @@
      ========================================================= */
   var UPDATE_SRC = [
     { name: 'Gitee', api: 'https://gitee.com/api/v5/repos/nucma/shiguang-kindergarten/releases/latest',
+      list: 'https://gitee.com/api/v5/repos/nucma/shiguang-kindergarten/releases?per_page=30&page=1',
       repo: 'https://gitee.com/nucma/shiguang-kindergarten' },
     { name: 'GitHub', api: 'https://api.github.com/repos/nucma/shiguang-kindergarten/releases/latest',
+      list: 'https://api.github.com/repos/nucma/shiguang-kindergarten/releases?per_page=30&page=1',
       repo: 'https://github.com/nucma/shiguang-kindergarten' }
   ];
   var UPDATE_TIMEOUT = 8000;
@@ -1493,8 +1635,7 @@
     });
   }
   // 安装包资产：GitHub assets[].browser_download_url；Gitee 兼容 browser_download_url / html_url
-  function pickInstaller(assets) {
-    if (!Array.isArray(assets) || !assets.length) return null;
+  function pickInstaller(assets) {    if (!Array.isArray(assets) || !assets.length) return null;
     var hits = assets.filter(function (a) {
       return a && /\.(exe|msi)$/i.test(String(a.name || ''));
     });
@@ -1511,6 +1652,80 @@
     }
     return null;
   }
+
+  /* —— 历史版本清单 ——
+     需求：更新日志里每个版本都要能直接下载"那一个版本"的安装包。
+     两个源各拉一页 releases（30 条），按 tag 去重合并，版本号降序。
+     网络不通时返回空数组，界面给一句"暂时没拉到历史版本"，不抛错。 */
+  function normRelease(d, srcName) {
+    if (!d || !d.tag_name) return null;
+    var asset = pickInstaller(d.assets);
+    return {
+      tag: String(d.tag_name),
+      name: String(d.name || d.tag_name),
+      date: String(d.published_at || d.created_at || '').slice(0, 10),
+      notes: String(d.body || '').trim(),
+      page: String(d.html_url || ''),
+      asset: asset ? { name: asset.name, url: asset.url, size: asset.size } : null,
+      src: srcName
+    };
+  }
+  function fetchReleaseList() {
+    var jobs = UPDATE_SRC.map(function (s) {
+      return fetchRelease(s.list).then(function (arr) {
+        return (Array.isArray(arr) ? arr : []).map(function (d) { return normRelease(d, s.name); })
+          .filter(Boolean);
+      }, function () { return []; });
+    });
+    return Promise.all(jobs).then(function (groups) {
+      var seen = {}, out = [];
+      groups.forEach(function (list) {
+        list.forEach(function (r) {
+          var key = r.tag.replace(/^v/i, '');
+          var hit = seen[key];
+          if (!hit) { seen[key] = r; out.push(r); return; }
+          /* 同一版本两边都有：谁有安装包用谁的，其次保留 Gitee（国内可直连） */
+          if (!hit.asset && r.asset) { hit.asset = r.asset; hit.src = r.src; }
+          if (!hit.notes && r.notes) hit.notes = r.notes;
+          if (!hit.page && r.page) hit.page = r.page;
+        });
+      });
+      out.sort(function (a, b) { return verCmp(b.tag, a.tag); });
+      return out;
+    });
+  }
+  function relNotes(txt) {
+    var s = String(txt || '').replace(/\r/g, '')
+      .replace(/^#{1,6}\s*/gm, '')
+      .replace(/\*\*/g, '')
+      .replace(/`{1,3}/g, '')
+      .replace(/^\s*[-*+]\s+/gm, '· ');
+    if (s.length > 420) s = s.slice(0, 420) + '…';
+    return esc(s).replace(/\n/g, '<br>');
+  }
+  function updLogHTML(list, curVer) {
+    if (!list || !list.length) {
+      return '<div class="about-empty">暂时没拉到历史版本。可能是网络不通，或仓库里还没发布过版本。</div>';
+    }
+    var cv = String(curVer || '').replace(/^v/i, '');
+    return list.map(function (r) {
+      var isCur = r.tag.replace(/^v/i, '') === cv;
+      return '<article class="upd-rel' + (isCur ? ' cur' : '') + '">' +
+        '<div class="upd-rel-h"><b>' + esc(r.tag) + '</b>' +
+        (isCur ? '<span class="chip on">当前版本</span>' : '') +
+        (r.asset ? '<span class="chip">' + esc(r.src) + '</span>' : '') +
+        '<time>' + esc(r.date) + '</time></div>' +
+        (r.notes ? '<div class="upd-rel-b">' + relNotes(r.notes) + '</div>' : '') +
+        '<div class="upd-rel-f">' +
+        (r.asset
+          ? '<a class="btn sm" href="' + esc(r.asset.url) + '" target="_blank" rel="noopener" download>' +
+            '<svg class="ic"><use href="#ic-save"/></svg>下载 ' + esc(r.asset.name) + '</a>'
+          : '<span class="small muted">该版本没有附安装包</span>') +
+        (r.page ? '<a class="btn sm ghost" href="' + esc(r.page) + '" target="_blank" rel="noopener">发布说明</a>' : '') +
+        '</div></article>';
+    }).join('');
+  }
+
   // 双源冗余：先 Gitee（国内可直连），失败 / 无可下载资产再 GitHub；返回最高版本 + 一个可用安装包
   function tryUpdate(i, acc) {
     acc = acc || { release: null, asset: null };
@@ -1661,8 +1876,13 @@
       '<div class="about-upd-state" id="updState" role="status" aria-live="polite">' + updHTML(st) + '</div>' +
       '<div class="row about-src">' +
       '<button class="btn primary" id="updCheck"><svg class="ic"><use href="#ic-refresh"/></svg>检测更新</button>' +
+      '<button class="btn" id="updLogBtn"><svg class="ic"><use href="#ic-book"/></svg>更新日志</button>' +
       '<a class="btn" href="' + UPDATE_SRC[1].repo + '" target="_blank" rel="noopener">GitHub 仓库</a>' +
       '<a class="btn" href="' + UPDATE_SRC[0].repo + '" target="_blank" rel="noopener">Gitee 仓库</a></div>' +
+      '<div class="upd-log" id="updLog" hidden><div class="upd-log-head"><b>历史版本</b>' +
+      '<span class="small muted">每个版本都能直接下载对应安装包</span>' +
+      '<button class="btn sm ghost" id="updLogReload"><svg class="ic"><use href="#ic-refresh"/></svg>重新拉取</button></div>' +
+      '<div class="upd-log-list" id="updLogList"><div class="about-empty">正在读取版本列表…</div></div></div>' +
       '</div></section></div>' +
 
       '<section class="panel about-logs"><div class="p-h"><span class="ic"><svg class="ic"><use href="#ic-warn"/></svg></span>' +
@@ -1698,6 +1918,27 @@
         if (list) list.innerHTML = logHTML(b.dataset.log);
       };
     });
+    /* 更新日志：点开才去拉清单，避免每次进关于页都打两个 API */
+    var updLogBox = $('#updLog', root), updLogList = $('#updLogList', root);
+    if (updLogBox && updLogList) {
+      var loadRel = function (force) {
+        if (!force && updLogList.dataset.done === '1') return;
+        updLogList.dataset.done = '';
+        updLogList.innerHTML = '<div class="about-empty">正在读取版本列表…</div>';
+        fetchReleaseList().then(function (list) {
+          A.state.aboutRels = list;
+          updLogList.dataset.done = '1';
+          updLogList.innerHTML = updLogHTML(list, window.APP_VERSION || App.VERSION);
+        });
+      };
+      var lgBtn = $('#updLogBtn', root);
+      if (lgBtn) lgBtn.onclick = function () {
+        updLogBox.hidden = !updLogBox.hidden;
+        if (!updLogBox.hidden) loadRel(false);
+      };
+      var lgRe = $('#updLogReload', root);
+      if (lgRe) lgRe.onclick = function () { loadRel(true); };
+    }
     $('#logClear').onclick = function () {
       U.confirm('清空运行日志', '操作日志和错误日志都会删除，且不可恢复。孩子与积分数据不受影响。', function () {
         S.clearRunlog(); A.state.aboutTab = 'op';
@@ -1705,8 +1946,7 @@
       }, '清空');
     };
     function bindUpd() {
-      var box = $('#updState'), cur = A.state.aboutUpdate;
-      if (!box || !cur || !cur.asset) return;
+      var box = $('#updState'), cur = A.state.aboutUpdate;      if (!box || !cur || !cur.asset) return;
       var again = box.querySelector('[data-upd-act="download"]');
       if (again) again.onclick = function () { startDownload(cur.asset, cur.tag, cur.href); };
       // 桌面壳下重试走 Rust 下载链路；安装 / 打开目录按钮只在桌面渲染出现。

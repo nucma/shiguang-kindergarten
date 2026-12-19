@@ -197,83 +197,157 @@ body[data-theme-mode="dark"] select:focus {
 }
 
 /* =========================================================
-   3.5 底部互动区可收起 / 可展开
+   3.5 底部互动区：可收起 / 可展开 + 选中态柔和化
    ========================================================= */
-.ctabs { isolation: isolate; }
+.ctabs {
+  isolation: isolate;
+  transition: transform .3s cubic-bezier(.22, .9, .3, 1), opacity .22s ease;
+}
 
-/* 收起把手：贴在底栏右上角，不占按钮位置 */
+/* 选中态：不再整块渐变实底 / 不再红底红字，只用一层很淡的强调色 */
+body .ctabs button.on {
+  background: color-mix(in srgb, var(--sg-accent, #4A9BFF) 13%, var(--paper, #fff)) !important;
+  color: var(--sg-accent-ink, #2F86C9) !important;
+  border-color: color-mix(in srgb, var(--sg-accent, #4A9BFF) 40%, var(--line, #E3E8F0)) !important;
+  box-shadow: 0 2px 0 color-mix(in srgb, var(--sg-accent, #4A9BFF) 20%, transparent) !important;
+  font-weight: 800 !important;
+}
+body .ctabs button:hover:not(.on) {
+  background: color-mix(in srgb, var(--sg-accent, #4A9BFF) 7%, var(--paper, #fff)) !important;
+  border-color: color-mix(in srgb, var(--sg-accent, #4A9BFF) 24%, var(--line, #E3E8F0)) !important;
+}
+body .ctabs button:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--sg-accent, #4A9BFF) 38%, transparent) !important;
+  outline-offset: 2px !important;
+}
+body[data-theme-mode="dark"] .ctabs button.on {
+  background: color-mix(in srgb, var(--sg-accent, #6FA8FF) 26%, var(--paper, #1D1B38)) !important;
+  color: #fff !important;
+}
+
+/* 收起把手：贴在底栏右端的一条窄边，不压任何按钮 */
+.ctabs { padding-right: 40px !important; }
 .ctabs .ctabs-fold {
   position: absolute;
-  right: 6px;
-  top: 4px;
-  width: 26px;
-  height: 26px;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  width: 34px;
+  height: auto;
   padding: 0;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  border: 1.5px solid rgba(255, 255, 255, .92);
-  background: rgba(255, 253, 248, .82);
-  box-shadow: 0 2px 6px -2px rgba(120, 82, 56, .38);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border: 0;
+  border-left: 1px dashed color-mix(in srgb, var(--line, #E3E8F0) 80%, transparent);
+  border-radius: 12px 0 0 12px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .28), rgba(255, 255, 255, .66));
+  color: #8A7261;
   cursor: pointer;
   z-index: 4;
-  transition: background .16s ease, transform .16s ease;
+  transition: background .16s ease, color .16s ease;
 }
-.ctabs .ctabs-fold:hover { background: #fff; transform: translateY(1px); }
-.ctabs .ctabs-fold:focus-visible { outline: 3px solid rgba(201, 124, 126, .45); outline-offset: 2px; }
-.ctabs .ctabs-fold .cf-grip { display: none; }
+.ctabs .ctabs-fold:hover { background: var(--paper, #fff); color: var(--sg-accent-ink, #2F86C9); }
+.ctabs .ctabs-fold:focus-visible { outline: 3px solid color-mix(in srgb, var(--sg-accent) 38%, transparent); outline-offset: -2px; }
 .ctabs .ctabs-fold .cf-arrow {
-  width: 8px; height: 8px;
-  border-right: 2.2px solid #8A7261;
-  border-bottom: 2.2px solid #8A7261;
-  transform: rotate(45deg) translate(-1.5px, -1.5px);
+  width: 9px; height: 9px;
+  border-right: 2.2px solid currentColor;
+  border-bottom: 2.2px solid currentColor;
+  transform: rotate(45deg) translate(-1px, -1px);
   border-radius: 0 1px 0 0;
+  animation: cfNudge 2.6s ease-in-out infinite;
+}
+.ctabs .ctabs-fold .cf-tx {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .16em;
+  writing-mode: vertical-rl;
+  opacity: .8;
+}
+@keyframes cfNudge {
+  0%, 62%, 100% { transform: rotate(45deg) translate(-1px, -1px); }
+  72% { transform: rotate(45deg) translate(1px, 2px); }
+  82% { transform: rotate(45deg) translate(-1px, -1px); }
 }
 
-/* 收起状态 */
-body.tabs-collapsed .ctabs { display: none !important; }
+/* 收起 = 整条下滑淡出，不是瞬间消失 */
+body.tabs-collapsed .ctabs {
+  transform: translateY(112%);
+  opacity: 0;
+  pointer-events: none;
+}
 /* 收起后把底栏原本占的高度真正还给内容区：
-   cartoon.css 里 kids-mode 的 --ctabs-reserve 默认 112px，只把 inline 变量删掉是回落到 112，
-   所以这里必须显式压到「重开按钮 + 一点呼吸」的高度 */
-body.tabs-collapsed.role-classroom.kids-mode { --ctabs-reserve: 38px; }
+   cartoon.css 里 kids-mode 的 --ctabs-reserve 默认 112px，只删 inline 变量会回落到 112，
+   所以这里必须显式压到「重开把手 + 一点呼吸」的高度 */
+body.tabs-collapsed.role-classroom.kids-mode { --ctabs-reserve: 44px; }
 body.tabs-collapsed.role-classroom .app,
 body.tabs-collapsed.role-classroom.kids-mode .app { padding-bottom: 14px !important; }
 body.tabs-collapsed.role-classroom .main,
-body.tabs-collapsed.role-classroom.kids-mode .main { padding-bottom: 42px !important; }
+body.tabs-collapsed.role-classroom.kids-mode .main { padding-bottom: 46px !important; }
 
-/* 收起后底部的重开入口 */
+/* 展开时按钮依次弹起，让「导航回来了」有明确的方向感 */
+.ctabs.just-open button { animation: tabRise .36s cubic-bezier(.2, 1.3, .4, 1) both; }
+.ctabs.just-open button:nth-child(1) { animation-delay: 0ms; }
+.ctabs.just-open button:nth-child(2) { animation-delay: 26ms; }
+.ctabs.just-open button:nth-child(3) { animation-delay: 52ms; }
+.ctabs.just-open button:nth-child(4) { animation-delay: 78ms; }
+.ctabs.just-open button:nth-child(5) { animation-delay: 104ms; }
+.ctabs.just-open button:nth-child(6) { animation-delay: 130ms; }
+.ctabs.just-open button:nth-child(7) { animation-delay: 156ms; }
+.ctabs.just-open button:nth-child(8) { animation-delay: 182ms; }
+.ctabs.just-open button:nth-child(9) { animation-delay: 208ms; }
+.ctabs.just-open button:nth-child(10) { animation-delay: 234ms; }
+@keyframes tabRise {
+  from { opacity: 0; transform: translateY(16px) scale(.92); }
+  to { opacity: 1; transform: none; }
+}
+
+/* 收起后的重开把手：像从底边探出来的小舌头 */
 .ctabs-reopen {
   position: fixed;
   left: 50%;
   bottom: 0;
-  transform: translateX(-50%);
   z-index: 62;
-  display: none;
+  display: flex;
   align-items: center;
   gap: 7px;
-  height: 30px;
-  padding: 0 15px 0 12px;
-  border: 1.5px solid rgba(214, 189, 162, .85);
+  height: 32px;
+  padding: 0 16px 0 13px;
+  border: 1.5px solid color-mix(in srgb, var(--line, #E3E8F0) 92%, transparent);
   border-bottom: 0;
-  border-radius: 14px 14px 0 0;
-  background: rgba(255, 253, 248, .97);
-  box-shadow: 0 -4px 12px -5px rgba(120, 82, 56, .34);
-  color: #7A6552;
+  border-radius: 16px 16px 0 0;
+  background: var(--paper, #fff);
+  box-shadow: 0 -4px 14px -5px rgba(120, 82, 56, .34);
+  color: var(--ink2, #5C6880);
   font-family: inherit;
   font-size: 12px;
   font-weight: 700;
   letter-spacing: .02em;
   cursor: pointer;
+  transform: translate(-50%, 120%);
+  opacity: 0;
+  visibility: hidden;
+  transition: transform .3s cubic-bezier(.22, .9, .3, 1), opacity .2s ease, visibility .2s ease, background .16s ease;
+}
+body.tabs-collapsed .ctabs-reopen {
+  transform: translate(-50%, 0);
+  opacity: 1;
+  visibility: visible;
+  transition-delay: .12s;
 }
 .ctabs-reopen .cr-arrow {
-  width: 8px; height: 8px;
-  border-right: 2.2px solid #8A7261;
-  border-bottom: 2.2px solid #8A7261;
+  width: 9px; height: 9px;
+  border-right: 2.2px solid currentColor;
+  border-bottom: 2.2px solid currentColor;
   transform: rotate(-135deg) translate(-2px, -2px);
+  transition: transform .2s ease;
 }
-body.tabs-collapsed .ctabs-reopen { display: flex; }
-body.tabs-collapsed .ctabs-reopen:hover { background: #fff; }
-body.tabs-collapsed .ctabs-reopen:focus-visible { outline: 3px solid rgba(201, 124, 126, .45); outline-offset: 2px; }
+.ctabs-reopen .cr-tx { white-space: nowrap; }
+.ctabs-reopen:hover { background: var(--sg-accent-soft, #EEF6FF); color: var(--sg-accent-ink, #2F86C9); }
+.ctabs-reopen:hover .cr-arrow { transform: rotate(-135deg) translate(-3px, -3px); }
+.ctabs-reopen:focus-visible { outline: 3px solid color-mix(in srgb, var(--sg-accent) 38%, transparent); outline-offset: 2px; }
 
 /* =========================================================
    7. 天气背景层（真实天气驱动）
@@ -318,48 +392,132 @@ body[data-wx="rain"] .sg-decor,
 body[data-wx="storm"] .sg-decor { filter: saturate(.82) brightness(.96); }
 
 /* =========================================================
-   6. 标题栏里的页面导航（返回 / 前进 / 主页）
+   6. 页面导航（返回 / 前进 / 主页）：不再占标题栏，改左下角悬浮
+   标题栏因此只剩品牌 + 教室大屏 + 窗口按钮，中间整条给内容用。
+   平时 62% 透明贴着底边，鼠标移上去才实心；教室端会自动抬到底栏上方。
    ========================================================= */
-#sg-shell .sg-nav {
-  display: inline-flex;
-  align-items: center;
+#sgFloat {
+  position: fixed;
+  right: 20px;
+  left: auto;
+  bottom: calc(var(--ctabs-reserve, 0px) + 16px);
+  z-index: 70;
+  display: grid;
+  grid-template-rows: repeat(3, 28px);
   gap: 2px;
-  margin-left: 10px;
-  padding-left: 10px;
-  border-left: 1px solid rgba(140, 120, 100, .16);
-  flex: 0 0 auto;
+  padding: 5px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--paper, #fff) 78%, transparent);
+  border: 1.5px solid var(--line, #E3E8F0);
+  box-shadow: 0 3px 0 color-mix(in srgb, var(--line, #E3E8F0) 70%, transparent), 0 8px 18px rgba(80, 100, 130, .14);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  opacity: .58;
+  transition: opacity .18s ease, transform .18s ease, box-shadow .18s ease;
   -webkit-app-region: no-drag;
 }
-#sg-shell .sg-nb {
+body.role-classroom #sgFloat { bottom: calc(var(--ctabs-reserve, 112px) + 14px); }
+/* 底栏收起后 reserve 会被清掉，悬浮导航要跟着落到贴近底边的地方 */
+body.tabs-collapsed #sgFloat { bottom: 14px; }
+#sgFloat:hover, #sgFloat:focus-within { opacity: 1; transform: translateY(-1px); }
+#sgFloat .sg-fb {
   width: 28px;
   height: 28px;
   padding: 0;
   display: grid;
   place-items: center;
   border: 0;
-  border-radius: 9px;
+  border-radius: 50%;
   background: transparent;
-  color: #7C6E60;
+  color: var(--ink2, #7C6E60);
   cursor: pointer;
   transition: background .14s ease, color .14s ease;
 }
-#sg-shell .sg-nb svg {
-  width: 17px;
-  height: 17px;
+#sgFloat .sg-fb svg {
+  width: 16px;
+  height: 16px;
   fill: none;
   stroke: currentColor;
   stroke-width: 1.9;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-#sg-shell .sg-nb:hover:not(:disabled) { background: rgba(201, 124, 126, .12); color: #B4696B; }
-#sg-shell .sg-nb:active:not(:disabled) { background: rgba(201, 124, 126, .2); }
-#sg-shell .sg-nb:focus-visible { outline: 2px solid rgba(201, 124, 126, .5); outline-offset: 1px; }
-#sg-shell .sg-nb:disabled { opacity: .32; cursor: default; }
-html[data-theme-mode="dark"] #sg-shell .sg-nav,
-body[data-theme-mode="dark"] #sg-shell .sg-nav { border-left-color: rgba(255, 255, 255, .14); }
-body[data-theme-mode="dark"] #sg-shell .sg-nb { color: #CDBFAE; }
-body[data-theme-mode="dark"] #sg-shell .sg-nb:hover:not(:disabled) { background: rgba(255, 255, 255, .1); color: #F0D8C4; }
+#sgFloat .sg-fb:hover:not(:disabled) { background: color-mix(in srgb, var(--sg-accent, #4A9BFF) 14%, transparent); color: var(--sg-accent-ink, #2F86C9); }
+#sgFloat .sg-fb:active:not(:disabled) { background: color-mix(in srgb, var(--sg-accent, #4A9BFF) 22%, transparent); }
+#sgFloat .sg-fb:focus-visible { outline: 2px solid color-mix(in srgb, var(--sg-accent, #4A9BFF) 55%, transparent); outline-offset: 1px; }
+#sgFloat .sg-fb:disabled { opacity: .3; cursor: default; }
+body[data-theme-mode="dark"] #sgFloat,
+html[data-theme-mode="dark"] #sgFloat {
+  background: color-mix(in srgb, #2A2B33 84%, transparent);
+  border-color: rgba(255, 255, 255, .14);
+  box-shadow: 0 3px 0 rgba(0, 0, 0, .3), 0 8px 18px rgba(0, 0, 0, .3);
+}
+body[data-theme-mode="dark"] #sgFloat .sg-fb { color: #CDBFAE; }
+/* 全屏时标题栏隐藏，悬浮导航要升到贴顶的位置，否则会被底栏压住 */
+html.sg-fs #sgFloat { opacity: .72; }
+
+/* =========================================================
+   6.1 页面标题瘦身：原来标题条 66px，还带副标题与旋转贴纸，
+   在 730 高的窗口里吃掉近一成高度。改成 34px 的单行小条。
+   ========================================================= */
+body.role-teacher .page-chrome,
+body.role-teacher[data-preset] .page-chrome {
+  min-height: 36px !important;
+  padding: 3px 8px 3px 6px !important;
+  margin-bottom: 8px !important;
+  border-radius: 14px !important;
+  box-shadow: 0 2px 0 color-mix(in srgb, var(--line, #E3E8F0) 70%, transparent) !important;
+}
+body.role-teacher .page-chrome::after { display: none !important; }
+body.role-teacher .page-chrome .phead,
+body.role-teacher .page-chrome .wb-head {
+  min-height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  flex-wrap: wrap !important;
+}
+body.role-teacher .page-chrome .phead h1,
+body.role-teacher .page-chrome .wb-head h1,
+body.role-teacher[data-preset] .phead h1,
+body.role-teacher[data-preset] .wb-head h1 {
+  font-size: 14.5px !important;
+  line-height: 1.3 !important;
+  padding: 2px 11px !important;
+  border-radius: 10px !important;
+  transform: none !important;
+  box-shadow: 0 1.5px 0 color-mix(in srgb, var(--line, #E3E8F0) 80%, transparent) !important;
+  white-space: nowrap;
+}
+body.role-teacher .page-chrome .phead h1::before,
+body.role-teacher .page-chrome .wb-head h1::before { display: none !important; }
+/* 标题旁那枚大图标胶囊：缩成 24px 的小圆点，只作视觉标记 */
+body.role-teacher .page-chrome .phead > .ic,
+body.role-teacher .page-chrome .wb-head > .ic,
+body.role-teacher .page-chrome .phead-icon {
+  width: 24px !important;
+  height: 24px !important;
+  min-width: 24px !important;
+  padding: 4px !important;
+  border-radius: 8px !important;
+  box-shadow: none !important;
+}
+/* 副标题（日期 · 班级 · 人数）收成 11.5px 的一行灰字，跟标题同一基线 */
+body.role-teacher .page-chrome .phead .sub,
+body.role-teacher .page-chrome .phead small,
+body.role-teacher .page-chrome .wb-head .sub {
+  font-size: 11.5px !important;
+  line-height: 1.2 !important;
+  color: var(--ink3, #8E8577) !important;
+  margin: 0 !important;
+}
+body.role-teacher .page-chrome .phead .right { gap: 6px !important; }
+body.role-teacher .page-chrome .phead .right .btn,
+body.role-teacher .page-chrome .right .btn { height: 26px !important; min-height: 26px !important; font-size: 12px !important; padding: 0 9px !important; }
+/* 汉堡（收起/展开侧栏）也缩一档，别比标题还显眼 */
+body.role-teacher .page-chrome .chrome-menu { width: 26px !important; height: 26px !important; padding: 4px !important; }
 
 /* 面包屑精简版：只有一行路径，高度收到最小 */
 .wb-crumb.wb-crumb-slim {
@@ -451,3 +609,603 @@ html.sg-desktop.sg-fs #toTeacher.cdev-admin-fab { top: 14px !important; }
 .about-v3 .about-kv b { font-weight: 600; font-size: 13px; }
 .about-v3 .about-feature-list .chip { margin: 0 6px 8px 0; }
 .about-v3 .about-logs { border-radius: 20px; }
+
+/* =========================================================
+   7. 成员卡片密度：按可用空间算列数，卡片不再一个占半屏
+   原来固定 6 列 + 186px 高，1458 宽一屏只放得下 3 行半；
+   30 个孩子要滚半天，家长会站一长排。改成 auto-fill + 高度跟视口走。
+   ========================================================= */
+body.role-classroom .kw-grid {
+  grid-template-columns: repeat(auto-fill, minmax(clamp(128px, 9.6vw, 176px), 1fr)) !important;
+  gap: clamp(8px, 1vw, 14px) !important;
+  max-width: 100% !important;
+  justify-content: stretch !important;
+}
+body.role-classroom .kw-card,
+body[data-preset].role-classroom .kw-card {
+  min-height: clamp(102px, 15.5vh, 146px) !important;
+  height: auto !important;
+  padding: 12px 6px 8px !important;
+  border-radius: 22px !important;
+}
+body.role-classroom .kw-card .kw-face-wrap,
+body.role-classroom .kw-card .kw-face {
+  width: clamp(46px, 4.2vw, 74px) !important;
+  height: clamp(46px, 4.2vw, 74px) !important;
+  border-width: 4px !important;
+}
+body.role-classroom .kw-card .kw-face .kw-ico { width: 52% !important; height: 52% !important; }
+body.role-classroom .kw-name {
+  font-size: clamp(13px, .96vw, 17px) !important;
+  line-height: 1.35 !important;
+  padding: 1px 10px !important;
+  margin-top: 2px !important;
+}
+body.role-classroom .kw-card::before { height: 34px !important; }
+body.role-classroom .kw-c-tl { top: 6px; left: 6px; }
+body.role-classroom .kw-c-tr { top: 6px; right: 6px; }
+body.role-classroom .kw-c-bl { bottom: 6px; left: 6px; }
+body.role-classroom .kw-c-br { bottom: 6px; right: 6px; }
+body.role-classroom .kw-card { --kw-status: clamp(26px, 1.7vw, 34px) !important; }
+
+/* 点名 / 喝水 / 分组这些「点孩子」的触摸层同样收一档：
+   孩子自己点，目标别小于 96px，但 264px 高确实太铺张 */
+.kid-layer .kcell { min-height: clamp(112px, 19vh, 176px) !important; }
+body.role-classroom .kid-layer .kcell { gap: 6px !important; padding: 10px 6px !important; border-radius: 20px !important; }
+body.role-classroom .kid-layer .kcell .kw-face,
+body.role-classroom .kid-layer .kcell .kw-face-wrap {
+  width: clamp(54px, 4.6vw, 78px) !important;
+  height: clamp(54px, 4.6vw, 78px) !important;
+}
+body.role-classroom .kid-layer .kcell .kname,
+body.role-classroom .kid-layer .kcell .kw-name { font-size: clamp(14px, 1vw, 18px) !important; }
+
+/* 喝水 / 礼物屋 / 表扬：卡片最小宽各自收一档，一屏多放两三列 */
+.water-grid { grid-template-columns: repeat(auto-fill, minmax(clamp(150px, 11vw, 210px), 1fr)) !important; gap: clamp(8px, .9vw, 14px) !important; }
+body.role-classroom .kgift-grid,
+body.role-classroom .kpr-grid {
+  grid-template-columns: repeat(auto-fill, minmax(clamp(150px, 10.6vw, 200px), 1fr)) !important;
+  gap: clamp(8px, .9vw, 14px) !important;
+  max-width: 100% !important;
+}
+body.role-classroom .kpr-card { padding: 12px 8px 10px !important; border-radius: 20px !important; }
+body.role-classroom .kpr-nm { font-size: clamp(15px, 1.05vw, 19px) !important; }
+body.role-classroom .kpr-card .kw-face { width: clamp(48px, 3.6vw, 64px) !important; height: clamp(48px, 3.6vw, 64px) !important; }
+
+/* =========================================================
+   8. 窄窗 / 扁屏自适应
+   桌面端窗口能被拖到任意大小，原来的顶栏与浮层是按 1280+ 设计的，
+   900 以下还在用 34px 按钮并排，中间一条被挤成缝。这里分三档收。
+   ========================================================= */
+
+/* 档一 · ≤1180：顶栏降高、页面导航与窗口按钮收一档 */
+@media (max-width: 1180px) {
+  html.sg-desktop { --shell-offset: 44px; }
+  html.sg-desktop body { padding-top: 44px; }
+  html.sg-desktop .app { height: calc(100vh - 44px); height: calc(100dvh - 44px); }
+  #sg-shell { gap: 6px !important; padding: 0 4px 0 10px !important; }
+  .sg-brand { min-width: 0 !important; gap: 6px !important; }
+  .sg-brand .sg-logo { width: 26px !important; height: 26px !important; }
+  .sg-bname { font-size: 13px !important; }
+  #sgFloat { grid-template-rows: repeat(3, 26px); }
+  #sgFloat .sg-fb { width: 26px; height: 26px; }
+  .sg-tab { height: 30px !important; padding: 0 9px !important; font-size: 12px !important; }
+  .sg-wb { width: 36px !important; height: 32px !important; }
+  html.sg-desktop .main { padding: 20px clamp(12px, 1.8vw, 32px) 48px !important; }
+  /* 教室端顶部浮层（时间/天气 + 右侧按钮组）整体收一档，别把中间挤没 */
+  body.role-classroom .cdevtag { gap: 6px !important; }
+  body.role-classroom .cdevtag .cdev-btn { height: 30px !important; min-height: 30px !important; padding: 0 10px !important; font-size: 12px !important; }
+  #toTeacher.cdev-admin-fab { height: 30px !important; min-height: 30px !important; padding: 0 10px !important; font-size: 12px !important; }
+  body.role-classroom .main,
+  body.role-classroom.kids-mode .main { padding: 62px 12px 112px !important; }
+}
+
+/* 档二 · ≤900：品牌只留 logo，端切换只留图标，底栏变图标+短字 */
+@media (max-width: 900px) {
+  .sg-bname { display: none !important; }
+  .sg-tab { width: 30px !important; padding: 0 !important; justify-content: center !important; }
+  .sg-tab .txt, .sg-tab .sg-tab-tx { display: none !important; }
+  .sg-tab .ic { margin: 0 !important; }
+  #sgFloat { grid-template-rows: repeat(3, 24px); left: 6px; bottom: 10px; }
+  #sgFloat .sg-fb { width: 24px; height: 24px; }
+  .sg-wb { width: 32px !important; }
+  html.sg-desktop .main { padding: 16px 10px 40px !important; }
+  /* 教师端侧栏自动切图标栏：--nav-w-auto 只在用户没手动拖过时生效 */
+  html.sg-desktop { --nav-w-auto: 78px; }
+  html.sg-desktop .nav-sec,
+  html.sg-desktop .nav-foot-info { display: none !important; }
+  html.sg-desktop .phead h1 { font-size: 17px !important; }
+  html.sg-desktop .phead { gap: 8px !important; }
+  /* 教室端顶栏换行成两排：上面时间天气，下面按钮组，各自整行不打架 */
+  body.role-classroom .cdevtag {
+    left: 8px !important; right: 8px !important; top: 8px !important;
+    justify-content: space-between !important; flex-wrap: wrap !important;
+    border-radius: 18px !important; padding: 6px 8px !important;
+  }
+  body.role-classroom .main,
+  body.role-classroom.kids-mode .main { padding: 104px 10px 108px !important; }
+  #toTeacher.cdev-admin-fab { top: 60px !important; }
+  html.sg-desktop #toTeacher.cdev-admin-fab { top: 60px !important; }
+  /* 底栏：10 个键在窄屏挤成一行会只剩图标，改成可横向滑动的紧凑排 */
+  .ctabs { padding: 6px 6px 6px !important; gap: 4px !important; }
+  .ctabs button { min-height: 54px !important; font-size: 11px !important; gap: 2px !important; padding: 4px 2px !important; }
+  .ctabs button .ic { width: 26px !important; height: 26px !important; padding: 4px !important; }
+  body.role-classroom .dot-clock { --dot: 1.55px !important; --dotgap: .4px !important; gap: 2.2px !important; }
+}
+
+/* 档三 · ≤720：底栏可横向滚动（不再换行吃掉半屏），页面导航三键并成组 */
+@media (max-width: 720px) {
+  html.sg-desktop { --shell-offset: 40px; }
+  html.sg-desktop body { padding-top: 40px; }
+  html.sg-desktop .app { height: calc(100vh - 40px); height: calc(100dvh - 40px); }
+  #sg-shell { padding: 0 2px 0 6px !important; }
+  .sg-wb { width: 30px !important; }
+  .ctabs {
+    flex-wrap: nowrap !important; overflow-x: auto !important; overflow-y: hidden !important;
+    justify-content: flex-start !important; padding-right: 40px !important;
+    scrollbar-width: none;
+  }
+  .ctabs::-webkit-scrollbar { display: none; }
+  .ctabs button { flex: 0 0 auto !important; min-width: 58px !important; }
+  body.role-classroom .kw-grid { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)) !important; }
+  body.role-classroom .kw-card { min-height: 96px !important; }
+}
+
+/* 扁屏 · 高度不足 640：先砍上下留白与卡片高度，别让内容只剩一条 */
+@media (max-height: 640px) {
+  html.sg-desktop { --shell-offset: 40px; }
+  html.sg-desktop body { padding-top: 40px; }
+  html.sg-desktop .app { height: calc(100vh - 40px); height: calc(100dvh - 40px); }
+  #sg-shell { min-height: 40px !important; }
+  html.sg-desktop .main { padding-top: 12px !important; padding-bottom: 28px !important; }
+  body.role-classroom .main,
+  body.role-classroom.kids-mode .main { padding: 56px 10px 96px !important; }
+  body.role-classroom .kw-card,
+  body[data-preset].role-classroom .kw-card { min-height: 92px !important; padding: 8px 5px 6px !important; }
+  body.role-classroom .kw-card .kw-face-wrap,
+  body.role-classroom .kw-card .kw-face { width: clamp(44px, 3.4vw, 58px) !important; height: clamp(44px, 3.4vw, 58px) !important; }
+  body.role-classroom .kw-name { font-size: 13px !important; }
+  body.role-classroom .kw-card::before { height: 28px !important; }
+  .phead { margin-bottom: 6px !important; }
+  .phead h1 { font-size: 16px !important; }
+  .ctabs button { min-height: 46px !important; font-size: 11px !important; }
+  .ctabs button .ic { width: 24px !important; height: 24px !important; }
+  body.role-classroom .dot-clock { --dot: 1.5px !important; --dotgap: .38px !important; gap: 2px !important; }
+}
+
+/* =========================================================
+   §9 抽签玩法（教室大屏）：玩法条 + 舞台
+   跑马灯沿用 .kp-grid，其余五种由 pick-styles.js 在 #kpStage 里演
+   ========================================================= */
+.kp-styles {
+  flex: none; display: flex; flex-wrap: wrap; justify-content: center;
+  gap: 6px; max-width: min(1080px, 96vw);
+}
+.kp-style {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 8px 12px; min-height: 32px;
+  border: .5px solid var(--hairline); border-radius: 999px;
+  background: var(--paper); color: var(--ink2);
+  font: inherit; font-size: 13px; line-height: 1; cursor: pointer;
+  transition: background-color .18s ease, color .18s ease, transform .18s var(--ease-out), border-color .18s ease;
+}
+.kp-style .ic { width: 17px; height: 17px; }
+.kp-style:hover { transform: translateY(-1px); border-color: var(--ink3); }
+.kp-style.on { background: var(--red-d); border-color: transparent; color: var(--paper); }
+.kp-style.on .ic { color: var(--paper); }
+.kp-style.is-lock { opacity: .5; pointer-events: none; }
+.kp-style:focus-visible { outline: 2px solid var(--red-d); outline-offset: 2px; }
+
+.kp-grid.is-stage { display: none !important; }
+#kpStage, .kp-stage {
+  width: 100%; max-width: 1100px; flex: none;
+  display: flex; align-items: center; justify-content: center;
+  min-height: clamp(240px, 34vh, 360px);
+}
+.kp-stage[hidden] { display: none !important; }
+
+/* 共用：头像圆片 */
+.ps-face-ch {
+  display: grid; place-items: center;
+  width: 100%; height: 100%; border-radius: 50%;
+  background: var(--gold-soft); color: var(--gold-text);
+  font-family: var(--title); font-size: 1.1em;
+}
+.ps-stage img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; display: block; }
+.ps-stage.ps-hit { animation: psPop .5s var(--ease-out); }
+@keyframes psPop { 0% { transform: scale(1); } 40% { transform: scale(1.03); } 100% { transform: scale(1); } }
+
+/* ---- 1. 老虎机 ---- */
+.ps-slot { --psh: clamp(64px, 6vw, 88px); position: relative; display: flex; gap: 12px; padding: 8px 12px; border-radius: 24px; background: var(--paper); box-shadow: inset 0 0 0 .5px var(--hairline); }
+.ps-slot-reel { width: calc(var(--psh) * 1.16); height: calc(var(--psh) * 3); overflow: hidden; border-radius: 16px; background: var(--gold-soft); transition: transform 1.2s cubic-bezier(.16,.86,.18,1); will-change: transform; }
+.ps-slot-cell { display: grid; place-items: center; height: var(--psh); padding: 6px; }
+.ps-slot-cell > img, .ps-slot-cell > .ps-face-ch { width: calc(var(--psh) - 14px); height: calc(var(--psh) - 14px); }
+.ps-slot-line { position: absolute; left: 6px; right: 6px; top: 10px; height: var(--psh); border-radius: 14px; border: 3px solid var(--red-d); pointer-events: none; opacity: .85; }
+
+/* ---- 2. 抓娃娃 ---- */
+.ps-claw { position: relative; width: min(760px, 94%); height: clamp(280px, 40vh, 380px); border-radius: 26px; background: linear-gradient(180deg, var(--gold-soft), var(--paper)); box-shadow: inset 0 0 0 .5px var(--hairline); overflow: hidden; }
+.ps-claw-rail { position: absolute; top: 12px; left: 8%; right: 8%; height: 6px; border-radius: 3px; background: var(--ink3); opacity: .5; }
+.ps-claw-arm { position: absolute; left: 50%; top: 10px; display: flex; flex-direction: column; align-items: center; transition: transform .95s var(--ease-out); will-change: transform; }
+.ps-claw-rope { display: block; width: 3px; height: 30px; background: var(--ink3); transition: height .62s var(--ease-out); }
+.ps-claw-arm.is-down .ps-claw-rope { height: clamp(96px, 17vh, 150px); }
+.ps-claw-grip { display: block; width: 34px; height: 24px; border: 3px solid var(--red-d); border-top: 0; border-radius: 0 0 15px 15px; transition: transform .3s var(--ease-out); }
+.ps-claw-arm.is-closed .ps-claw-grip { transform: scaleX(.72); }
+.ps-claw-arm.is-open .ps-claw-grip { transform: scaleX(1.14); }
+.ps-claw-pit { position: absolute; left: 0; right: 0; bottom: 0; height: 47%; display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-content: flex-end; padding: 8px; }
+.ps-claw-doll { width: clamp(44px, 3.6vw, 58px); height: clamp(44px, 3.6vw, 58px); border-radius: 50%; box-shadow: 0 0 0 .5px var(--hairline); transition: transform 1.15s var(--ease-out); }
+.ps-claw-doll.is-grab { box-shadow: 0 0 0 3px var(--red-d); }
+.ps-claw-drop { position: absolute; left: 50%; bottom: 6px; width: 60px; height: 12px; margin-left: -30px; border-radius: 50%; background: var(--ink3); opacity: .28; }
+
+/* ---- 3. 开盲盒 ---- */
+.ps-boxes { display: grid; grid-template-columns: repeat(auto-fit, minmax(78px, 1fr)); gap: 10px; width: min(920px, 94%); }
+.ps-box { position: relative; aspect-ratio: 1 / 1; border-radius: 16px; overflow: hidden; transition: transform .28s var(--ease-out), box-shadow .28s ease; }
+.ps-box-lid { position: absolute; inset: 0; border-radius: 16px; background: linear-gradient(150deg, var(--gold-soft), var(--paper)); box-shadow: inset 0 0 0 .5px var(--hairline); transition: transform .45s var(--ease-out), opacity .3s ease; }
+.ps-box-in { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; opacity: 0; transition: opacity .3s ease .12s; background: var(--green-soft); border-radius: 16px; }
+.ps-box-in > img, .ps-box-in > .ps-face-ch { width: 62%; height: 62%; }
+.ps-box-in b { font-size: 11.5px; color: var(--ink); max-width: 92%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ps-box.is-lit { transform: scale(1.08); box-shadow: 0 0 0 3px var(--red-d); }
+.ps-box.is-open { transform: scale(1.12); }
+.ps-box.is-open .ps-box-lid { transform: translateY(-102%) rotate(-7deg); opacity: .9; }
+.ps-box.is-open .ps-box-in { opacity: 1; }
+
+/* ---- 4. 翻卡片 ---- */
+.ps-cards { position: relative; display: grid; place-items: center; width: min(760px, 94%); height: clamp(230px, 32vh, 300px); }
+.ps-card { position: absolute; width: clamp(112px, 8vw, 142px); height: clamp(158px, 11vw, 198px); transform: translateX(calc(var(--i) * 7px)) rotate(calc(var(--i) * 5deg)); transform-style: preserve-3d; transition: transform .58s var(--ease-out); }
+.ps-cards.is-shuffle .ps-card { animation: psShuffle .42s ease-in-out 2; }
+.ps-cards.is-fanned .ps-card { transform: translateX(calc(var(--i) * 84px)) rotate(calc(var(--i) * 2deg)); }
+.ps-card-back, .ps-card-front { position: absolute; inset: 0; border-radius: 16px; backface-visibility: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }
+.ps-card-back { background: repeating-linear-gradient(45deg, var(--red-d), var(--red-d) 8px, var(--red-text) 8px, var(--red-text) 16px); box-shadow: inset 0 0 0 3px var(--paper); }
+.ps-card-front { background: var(--paper); box-shadow: inset 0 0 0 .5px var(--hairline); transform: rotateY(180deg); }
+.ps-card-front > img, .ps-card-front > .ps-face-ch { width: 62%; height: 58%; }
+.ps-card-front b { font-size: 14px; color: var(--ink); }
+.ps-card.is-open { transform: translateX(calc(var(--i) * 84px)) rotateY(180deg); z-index: 5; }
+@keyframes psShuffle { 0% { transform: translateX(calc(var(--i) * 7px)) rotate(calc(var(--i) * 5deg)); } 50% { transform: translateX(calc(var(--i) * 34px)) rotate(calc(var(--i) * 14deg)); } 100% { transform: translateX(calc(var(--i) * 7px)) rotate(calc(var(--i) * 5deg)); } }
+
+/* ---- 5. 抽签筒 ---- */
+.ps-drum { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: clamp(220px, 30vh, 290px); }
+.ps-drum-body { position: relative; display: flex; align-items: flex-start; justify-content: center; gap: 3px; width: 150px; height: 178px; padding-top: 46px; border-radius: 10px 10px 26px 26px; background: linear-gradient(180deg, var(--gold-soft), var(--paper)); box-shadow: inset 0 0 0 .5px var(--hairline); overflow: hidden; }
+.ps-stick { display: block; width: 7px; height: 118px; border-radius: 4px; background: linear-gradient(180deg, var(--red-d), var(--red-text)); opacity: .9; }
+.ps-drum.is-shaking .ps-drum-body { animation: psShake .26s ease-in-out infinite; }
+.ps-stick-out { position: absolute; left: 50%; bottom: 168px; transform: translate(-50%, 26px) scale(.9); opacity: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 12px; border-radius: 14px; background: var(--paper); box-shadow: 0 8px 24px rgba(0,0,0,.12), inset 0 0 0 .5px var(--hairline); transition: transform .5s var(--ease-out), opacity .4s ease; }
+.ps-stick-out.is-out { transform: translate(-50%, 0) scale(1); opacity: 1; }
+.ps-stick-out .ps-face-s { width: 44px; height: 44px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: var(--gold-soft); }
+.ps-stick-out b { font-size: 13px; color: var(--ink); white-space: nowrap; }
+@keyframes psShake { 0%,100% { transform: rotate(-2.4deg); } 50% { transform: rotate(2.4deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .ps-stage *, .ps-stage { animation: none !important; transition-duration: .12s !important; }
+}
+
+/* ---- 抽签网格窄屏 ---- */
+@media (max-width: 900px) { .kp-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 720px) { .kp-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+/* =========================================================
+   §10 周计划：后台导入卡 + 今日展示主题徽章
+   ========================================================= */
+.wp-head { display: flex; flex-direction: column; gap: 4px; padding: 12px 12px; border-radius: 14px; background: var(--gold-soft); }
+.wp-theme { font-family: var(--title); font-size: 15px; color: var(--ink); }
+.wp-today { margin-top: 12px; }
+.wp-today-h { font-size: 12px; color: var(--ink3); margin-bottom: 6px; letter-spacing: .04em; }
+.wp-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.wp-list li { display: grid; grid-template-columns: 48px auto; grid-template-areas: "t n" ". d"; align-items: center; gap: 4px 8px; padding: 8px 12px; border-radius: 10px; background: var(--paper); box-shadow: inset 0 0 0 .5px var(--hairline); }
+.wp-list .wp-t { grid-area: t; font-size: 11.5px; color: var(--ink3); font-variant-numeric: tabular-nums; }
+.wp-list b { grid-area: n; font-size: 13px; color: var(--ink); font-weight: 500; }
+.wp-list .wp-d { grid-area: d; font-size: 11.5px; color: var(--ink3); line-height: 1.5; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.ks-plan-badge { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 10px; padding: 4px 12px; border-radius: 999px; background: var(--gold-soft); color: var(--gold-text); font-size: 12.5px; }
+.ks-plan-badge .ic { width: 15px; height: 15px; }
+
+/* =========================================================
+   §11 设计系统 v2：4px 栅格 · 同心圆角 · 层级收敛
+   加载顺序在最后，用来把前面几套皮肤叠出来的「粗描边 + 硬投影 +
+   歪圆角 + 标题贴片」收成一套：一块面板 = 一层表面 + 一条细线 +
+   一档很轻的投影，越往里一层，圆角越小一档（同心），间距全部落在
+   4px 的整数倍上。
+
+   栅格规则（4pt / 8pt 混用，业界主流做法）：
+     · 主步长 8px 管布局：卡片内边距、区块间距、组件高度、图标框；
+     · 4px 是半档，只管紧凑处（标签与输入、图标与文字、行内小缝）；
+     · 所有 padding / margin / gap / 尺寸都取 4 的倍数，优先 8 的倍数；
+     · 字号（13/15/17…）跟排版可读性走，不强行套栅格；
+     · 圆角也取 4 的倍数，并由外到内递减一档（同心）。
+   ========================================================= */
+:root {
+  /* 间距：4pt 栅格，8px 是主步长，4px 是半档；只用这几档 */
+  --s1: 4px;  --s2: 8px;  --s3: 12px; --s4: 16px;
+  --s5: 20px; --s6: 24px; --s7: 32px; --s8: 40px;
+  /* 圆角：外层 20 → 内层 12 → 元素 8，同心派生 */
+  --r-1: 20px; --r-2: 12px; --r-3: 8px;
+  /* 线 / 表面 / 投影 / 缓动：全部跟随主题色，不写死明暗 */
+  --ds-line: color-mix(in srgb, var(--ink) 10%, transparent);
+  --ds-line-2: color-mix(in srgb, var(--ink) 6%, transparent);
+  --ds-surf: color-mix(in srgb, var(--paper) 86%, transparent);
+  --ds-surf-2: color-mix(in srgb, var(--paper) 62%, transparent);
+  --ds-sh1: 0 1px 2px rgba(24, 32, 48, .05), 0 2px 10px rgba(24, 32, 48, .045);
+  --ds-sh2: 0 2px 4px rgba(24, 32, 48, .06), 0 10px 28px rgba(24, 32, 48, .08);
+  --ds-e: 180ms cubic-bezier(.2, .8, .2, 1);
+  --ds-e-2: 260ms cubic-bezier(.2, .8, .2, 1);
+}
+body[data-theme-mode="dark"] {
+  --ds-sh1: 0 1px 2px rgba(0, 0, 0, .26);
+  --ds-sh2: 0 2px 10px rgba(0, 0, 0, .4);
+}
+
+/* ---------------- 一层：面板 ---------------- */
+body.role-teacher .panel,
+body[data-preset].role-teacher .panel,
+body[data-preset].role-teacher .set-group {
+  background: var(--ds-surf) !important;
+  border: 1px solid var(--ds-line) !important;
+  border-radius: var(--r-1) !important;
+  box-shadow: var(--ds-sh1) !important;
+  overflow: hidden;
+  transition: box-shadow var(--ds-e), border-color var(--ds-e);
+}
+body[data-preset].role-teacher .panel:nth-of-type(n),
+body[data-preset].role-teacher .set-group:nth-of-type(n) { border-radius: var(--r-1) !important; }
+body.role-teacher .panel:hover { box-shadow: var(--ds-sh2) !important; }
+body.role-teacher .panel + .panel { margin-top: var(--s4) !important; }
+body.role-teacher .grid2 > .panel + .panel,
+body.role-teacher .grid3 > .panel + .panel { margin-top: 0 !important; }
+
+/* 二层：面板头 —— 只留一条细线，去掉贴片、虚线、彩色底 */
+body.role-teacher .panel > .p-h,
+body[data-preset].role-teacher .panel .p-h {
+  display: flex; align-items: center; gap: var(--s2);
+  min-height: 48px !important;
+  padding: var(--s3) var(--s4) !important;
+  background: transparent !important;
+  border-bottom: 1px solid var(--ds-line-2) !important;
+  border-radius: 0 !important;
+}
+body[data-preset].role-teacher .p-h h3 {
+  background: none !important; border: 0 !important; box-shadow: none !important;
+  padding: 0 !important; border-radius: 0 !important;
+  font-family: var(--title) !important;
+  font-size: 15px !important; font-weight: 600 !important;
+  color: var(--ink) !important; letter-spacing: 0 !important;
+}
+body.role-teacher .panel .p-h > .ic,
+body[data-preset].role-teacher .p-h > .ic {
+  width: 24px !important; height: 24px !important; min-width: 24px;
+  border-radius: var(--r-3) !important;
+  background: color-mix(in srgb, var(--ink) 7%, transparent) !important;
+  color: var(--ink2) !important;
+  border: 0 !important; box-shadow: none !important; transform: none !important;
+}
+body.role-teacher .panel .p-h > .ic .ic,
+body[data-preset].role-teacher .p-h > .ic .ic { width: 16px !important; height: 16px !important; }
+
+/* 面板正文：统一 16 内边距，第一块不吃额外外边距 */
+.panel > .p-b { padding: var(--s4) !important; }
+.panel > .p-b > :first-child { margin-top: 0 !important; }
+.panel > .p-b > :last-child { margin-bottom: 0 !important; }
+
+/* 三层：面板里的嵌套块（同心小一档圆角，无投影） */
+.panel .att-card, .panel .duty-card, .panel .grp, .panel .gift-card,
+.panel .about-card, .panel .about-logs, .panel .set-group .panel,
+.p-b .panel, .p-b .card, .p-b .att-card {
+  border-radius: var(--r-2) !important;
+  border: 1px solid var(--ds-line-2) !important;
+  box-shadow: none !important;
+  background: var(--ds-surf-2) !important;
+}
+
+/* ---------------- 按钮：扁平化，去掉硬阴影与 2px 描边 ---------------- */
+body .btn, body[data-preset] .btn {
+  min-height: 32px !important;
+  padding: 0 var(--s3) !important;
+  gap: 6px;
+  border: 1px solid var(--ds-line) !important;
+  border-radius: var(--r-2) !important;
+  background: color-mix(in srgb, var(--paper) 94%, transparent) !important;
+  color: var(--ink2) !important;
+  font-size: 13px !important; font-weight: 500 !important;
+  box-shadow: none !important;
+  transition: background var(--ds-e), border-color var(--ds-e), color var(--ds-e), transform var(--ds-e), box-shadow var(--ds-e);
+}
+body .btn:hover, body[data-preset] .btn:hover {
+  background: color-mix(in srgb, var(--ink) 5%, var(--paper)) !important;
+  border-color: color-mix(in srgb, var(--ink) 16%, transparent) !important;
+  color: var(--ink) !important;
+  transform: translateY(-1px);
+}
+body .btn:active, body[data-preset] .btn:active { transform: translateY(0) scale(.985); box-shadow: none !important; }
+body .btn.primary, body[data-preset] .btn.primary {
+  background: var(--red-d) !important; color: #fff !important;
+  border-color: transparent !important;
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--red-d) 34%, transparent) !important;
+}
+body .btn.primary:hover, body[data-preset] .btn.primary:hover { filter: brightness(1.05); color: #fff !important; }
+body .btn.ghost, body[data-preset] .btn.ghost { background: transparent !important; }
+body .btn.sm, body[data-preset] .btn.sm { min-height: 28px !important; padding: 0 var(--s2) !important; font-size: 12.5px !important; border-radius: var(--r-3) !important; }
+body .btn .ic, body[data-preset] .btn .ic { width: 16px !important; height: 16px !important; }
+
+/* ---------------- 表单：统一描边与聚焦环 ---------------- */
+body .inp, body .sel, body .ta, body[data-preset] .inp, body[data-preset] .sel, body[data-preset] .ta {
+  min-height: 36px;
+  padding: 0 var(--s3);
+  border: 1px solid var(--ds-line) !important;
+  border-radius: var(--r-2) !important;
+  background: color-mix(in srgb, var(--paper) 96%, transparent) !important;
+  color: var(--ink) !important;
+  font-size: 13px !important;
+  box-shadow: none !important;
+  transition: border-color var(--ds-e), box-shadow var(--ds-e), background var(--ds-e);
+}
+body .ta { padding: var(--s2) var(--s3); line-height: 1.6; }
+body .inp:hover, body .sel:hover { border-color: color-mix(in srgb, var(--ink) 18%, transparent) !important; }
+body .inp:focus, body .sel:focus, body .ta:focus,
+body[data-preset] .inp:focus, body[data-preset] .sel:focus, body[data-preset] .ta:focus {
+  outline: none !important;
+  border-color: var(--red-d) !important;
+  background: var(--paper) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--red-d) 16%, transparent) !important;
+}
+body .field label { font-size: 12px !important; font-weight: 500 !important; color: var(--ink2) !important; margin-bottom: var(--s1) !important; }
+
+/* ---------------- 文字层级：五档，不再出现 6 种灰 ---------------- */
+body .small { font-size: 12px !important; }
+body .small.muted, body .muted { color: var(--ink3) !important; }
+body .p-h .right .chip, body .chip { border-radius: var(--r-3) !important; font-size: 11.5px !important; }
+body .panel .tbl thead th { font-size: 11.5px !important; font-weight: 500 !important; color: var(--ink3) !important; letter-spacing: .02em; }
+body .panel .tbl tbody td { font-size: 13px !important; }
+
+/* ---------------- 页头：压到一条 36px 的细带 ---------------- */
+.page-chrome { border-radius: var(--r-2) !important; border-color: var(--ds-line) !important; box-shadow: var(--ds-sh1) !important; padding: var(--s1) var(--s2) !important; }
+
+/* ---------------- 教室端卡片：同一套表面 ---------------- */
+body.role-classroom .kw-card,
+body[data-preset].role-classroom .kw-card {
+  background: var(--ds-surf) !important;
+  border: 1px solid var(--ds-line) !important;
+  border-radius: 20px !important;
+  box-shadow: var(--ds-sh1) !important;
+  transition: transform var(--ds-e), box-shadow var(--ds-e);
+}
+body.role-classroom .kw-card:hover { transform: translateY(-1px); box-shadow: var(--ds-sh2) !important; }
+body.role-classroom .ctabs {
+  border: 1px solid var(--ds-line) !important;
+  border-radius: var(--r-1) !important;
+  box-shadow: var(--ds-sh2) !important;
+}
+body.role-classroom .kid-layer .kcell,
+body.role-classroom .kgift-grid > *, body.role-classroom .kpr-card {
+  border-radius: var(--r-2) !important;
+}
+
+/* ---------------- 关于页：去掉左侧彩虹条，收回圆角与投影 ---------------- */
+.about-v3 .about-hero-v3::before,
+.about-soft .about-hero-v3::before { content: none !important; display: none !important; }
+.about-v3 .about-hero-v3,
+.about-soft .about-hero-v3 {
+  border-radius: var(--r-1) !important;
+  border: 1px solid var(--ds-line) !important;
+  box-shadow: var(--ds-sh1) !important;
+  padding: var(--s5) var(--s5) !important;
+}
+.about-wrap, .about-grid, .about-soft .about-grid-soft { gap: var(--s4) !important; }
+.about-card .p-b { padding: var(--s4) !important; }
+
+/* ---------------- 动效：一套节奏，出现只上浮 4px ---------------- */
+@keyframes dsIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+body.role-teacher .panel { animation: dsIn var(--ds-e-2) both !important; animation-delay: 0s !important; }
+body.role-teacher .panel.no-anim { animation: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  body.role-teacher .panel,
+  body .btn, body .inp, body .sel, body .ta { animation: none !important; transition-duration: .01ms !important; }
+  body .btn:hover { transform: none; }
+}
+
+/* =========================================================
+   §12 公告弹窗 / 聚焦引导 / 使用帮助
+   尺寸与间距全部落在 4px 栅格：主步长 8，紧凑处用 4 半档
+   ========================================================= */
+/* ---- 公告按钮：挂侧栏底部或教室端设备胶囊里 ---- */
+.ann-btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: 32px; padding: 0 12px; margin-left: 0;
+  border: 1px solid var(--ds-line); border-radius: 999px;
+  background: color-mix(in srgb, var(--paper) 92%, transparent);
+  color: var(--ink2); font: inherit; font-size: 12.5px; cursor: pointer;
+  transition: background var(--ds-e), color var(--ds-e), transform var(--ds-e);
+}
+.ann-btn .ic { width: 16px; height: 16px; }
+.ann-btn:hover { background: color-mix(in srgb, var(--ink) 6%, var(--paper)); color: var(--ink); transform: translateY(-1px); }
+.ann-btn.has-new { color: var(--red-text); border-color: color-mix(in srgb, var(--red-d) 40%, transparent); }
+.ann-btn.has-new::after { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--red-d); }
+body.role-classroom .ann-btn { min-height: 28px; font-size: 12px; }
+html.nav-compact .ann-btn span { display: none; }
+html.nav-compact .ann-btn { padding: 0 8px; }
+
+/* ---- 通用弹层 ---- */
+.sg-modal { position: fixed; inset: 0; z-index: 900; display: grid; place-items: center; }
+.sg-modal[hidden] { display: none; }
+.sg-modal-mask { position: absolute; inset: 0; background: rgba(20, 24, 34, .38); backdrop-filter: blur(4px); animation: sgFade .18s ease both; }
+.sg-sheet {
+  position: relative; width: min(560px, calc(100vw - 32px)); max-height: min(78vh, 720px);
+  display: flex; flex-direction: column;
+  background: var(--paper); border-radius: 20px;
+  border: 1px solid var(--ds-line);
+  box-shadow: 0 24px 64px rgba(20, 28, 44, .24);
+  animation: sgRise .24s cubic-bezier(.2, .8, .2, 1) both;
+  overflow: hidden;
+}
+@keyframes sgFade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes sgRise { from { opacity: 0; transform: translateY(8px) scale(.985); } to { opacity: 1; transform: none; } }
+.sg-sheet-h { display: flex; align-items: center; gap: 8px; padding: 16px 20px 12px; }
+.sg-sheet-ic { width: 24px; height: 24px; display: grid; place-items: center; border-radius: 8px; background: color-mix(in srgb, var(--red-d) 12%, transparent); color: var(--red-text); }
+.sg-sheet-ic .ic { width: 16px; height: 16px; }
+.sg-sheet-h h2 { flex: 1; font-family: var(--title); font-size: 17px; font-weight: 600; color: var(--ink); margin: 0; }
+.sg-x { width: 28px; height: 28px; display: grid; place-items: center; border: 0; border-radius: 8px; background: transparent; color: var(--ink3); cursor: pointer; transition: background var(--ds-e), color var(--ds-e); }
+.sg-x:hover { background: color-mix(in srgb, var(--ink) 7%, transparent); color: var(--ink); }
+.sg-sheet-b { flex: 1; min-height: 0; overflow-y: auto; padding: 0 20px 8px; }
+.sg-sheet-f { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 20px 16px; border-top: 1px solid var(--ds-line-2); }
+.sg-sheet-f .btn { min-width: 88px; }
+
+.ann-item { padding: 12px 0; border-bottom: 1px solid var(--ds-line-2); }
+.ann-item:last-child { border-bottom: 0; }
+.ann-item-h { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ann-item-h b { font-size: 14px; color: var(--ink); }
+.ann-date { margin-left: auto; font-size: 11.5px; color: var(--ink3); font-variant-numeric: tabular-nums; }
+.ann-item p { margin: 8px 0 0; font-size: 13px; line-height: 1.65; color: var(--ink2); }
+.ann-empty { padding: 32px 0; text-align: center; font-size: 13px; color: var(--ink3); }
+
+/* ---- 聚焦引导 ---- */
+.sg-tour { position: fixed; inset: 0; z-index: 880; pointer-events: none; }
+.sg-tour[hidden] { display: none; }
+.tour-ring {
+  position: absolute; border-radius: 16px; pointer-events: none;
+  box-shadow: 0 0 0 9999px rgba(18, 22, 32, .55), 0 0 0 2px color-mix(in srgb, var(--red-d) 70%, transparent);
+  transition: left .24s cubic-bezier(.2, .8, .2, 1), top .24s cubic-bezier(.2, .8, .2, 1),
+              width .24s cubic-bezier(.2, .8, .2, 1), height .24s cubic-bezier(.2, .8, .2, 1);
+}
+.tour-tip {
+  position: absolute; pointer-events: auto;
+  padding: 16px; border-radius: 16px;
+  background: var(--paper); border: 1px solid var(--ds-line);
+  box-shadow: 0 16px 40px rgba(18, 24, 38, .22);
+  transition: left .24s cubic-bezier(.2, .8, .2, 1), top .24s cubic-bezier(.2, .8, .2, 1);
+}
+.tour-step { font-size: 11.5px; color: var(--red-text); letter-spacing: .04em; font-variant-numeric: tabular-nums; }
+.tour-tip h3 { margin: 4px 0 0; font-family: var(--title); font-size: 16px; color: var(--ink); }
+.tour-tip p { margin: 8px 0 0; font-size: 13px; line-height: 1.65; color: var(--ink2); }
+.tour-f { display: flex; align-items: center; gap: 8px; margin-top: 16px; }
+.tour-gap { flex: 1; }
+.tour-f .btn { min-height: 32px; }
+
+/* ---- 使用帮助 ---- */
+.help-wrap { display: flex; flex-direction: column; gap: 16px; }
+.help-hero {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+  padding: 20px; border-radius: 20px;
+  border: 1px solid var(--ds-line); background: var(--ds-surf); box-shadow: var(--ds-sh1);
+}
+.help-hero h1 { margin: 0; font-family: var(--title); font-size: 20px; color: var(--ink); }
+.help-hero p { margin: 8px 0 0; max-width: 560px; font-size: 13px; line-height: 1.65; color: var(--ink2); }
+.help-hero-acts { display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
+.help-hero-side { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+.help-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; }
+.help-item {
+  display: flex; flex-direction: column; gap: 4px; text-align: left;
+  padding: 12px; border-radius: 12px; cursor: pointer;
+  border: 1px solid var(--ds-line-2); background: var(--ds-surf-2);
+  transition: background var(--ds-e), border-color var(--ds-e), transform var(--ds-e);
+}
+.help-item b { font-size: 13px; color: var(--ink); font-weight: 600; }
+.help-item span { font-size: 12px; line-height: 1.6; color: var(--ink3); }
+.help-item:hover { background: color-mix(in srgb, var(--ink) 5%, var(--paper)); border-color: var(--ds-line); transform: translateY(-1px); }
+.help-faq details { padding: 12px 0; border-bottom: 1px solid var(--ds-line-2); }
+.help-faq details:last-child { border-bottom: 0; }
+.help-faq summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--ink); }
+.help-faq p { margin: 8px 0 0; font-size: 12.5px; line-height: 1.7; color: var(--ink2); }
+.help-code {
+  margin: 0; padding: 12px; border-radius: 12px; overflow-x: auto;
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+  color: var(--ink2); font-size: 12px; line-height: 1.6;
+  font-family: var(--mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+}
+@media (max-width: 720px) {
+  .help-hero { flex-direction: column; align-items: flex-start; }
+  .help-hero-side { align-items: flex-start; }
+}

@@ -466,9 +466,24 @@
   /* =========================================================
      教室大屏：今日展示（只读，自动更新当前环节）
      ========================================================= */
+  /* 今天的流程：优先用后台导入的周计划（今天这一列），没有再用手工设置的流程 */
+  function todayRoutine(sc) {
+    try {
+      if (window.WeekPlan) {
+        var it = WeekPlan.todayItems(new Date());
+        if (it && it.length) return it;
+      }
+    } catch (e) { }
+    return sc.routine.items;
+  }
   function routineHtml(sc, now) {
-    var st = routineState(sc.routine.items, now);
+    var items = todayRoutine(sc);
+    var plan = null;
+    try { plan = window.WeekPlan && WeekPlan.load(); } catch (e) { }
+    var st = routineState(items, now);
     if (!st.list.length) return '<div class="ks-empty">老师还没有设置一日流程，可在后台「大屏展示」里添加哦</div>';
+    var badge = (plan && plan.theme && items === todayRoutine(sc) && items !== sc.routine.items)
+      ? '<div class="ks-plan-badge"><svg class="ic"><use href="#ic-book"/></svg>本周主题 · ' + esc(plan.theme) + '</div>' : '';
     var stops = st.list.map(function (it, i) {
       var cls = 'ks-stop';
       if (i < st.curIdx) cls += ' done';
@@ -483,7 +498,7 @@
         (i === st.curIdx ? '<div class="ks-stop-tag">现在</div>' : (i === st.nextIdx ? '<div class="ks-stop-tag nexttag">下一个</div>' : '')) +
         '</div>';
     }).join('');
-    return '<div class="ks-tl-track" id="ksTlTrack">' + stops + '</div>' +
+    return badge + '<div class="ks-tl-track" id="ksTlTrack">' + stops + '</div>' +
       '<div class="ks-now-line"><span class="ks-now-pill"><svg class="ic"><use href="#ic-clock"/></svg>' +
       (st.cur ? '现在进行：<b>' + esc(st.cur.n) + '</b>' : '还没到第一个活动') + '</span>' +
       '<span class="ks-next-pill">' + (st.next ? '下一个 <b>' + esc(st.next.n) + '</b> · ' + esc(st.countdown) : esc(st.countdown)) + '</span></div>';
