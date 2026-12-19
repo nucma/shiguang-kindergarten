@@ -78,8 +78,10 @@
     App.nav.forEach(function (it) {
       if (it.sec) { html += '<div class="nav-sec"><span>' + it.sec + '</span></div>'; return; }
       html += '<button class="nav-item' + (App.route === it.r ? ' on' : '') + '" data-r="' + it.r + '"' +
-        ' aria-current="' + (App.route === it.r ? 'page' : 'false') + '" title="' + it.n + '">' +
-        '<span class="ic nav-ico"><svg><use href="#ic-' + it.i + '"/></svg></span>' +
+        ' aria-current="' + (App.route === it.r ? 'page' : 'false') + '" aria-label="' + it.n + '" title="' + it.n + '">' +
+        (window.NavIllus && NavIllus[it.r]
+          ? '<span class="ic nav-ico nav-ico-ill" aria-hidden="true">' + NavIllus[it.r] + '</span>'
+          : '<span class="ic nav-ico"><svg><use href="#ic-' + it.i + '"/></svg></span>') +
         '<span class="nav-label">' + it.n + '</span>' +
         (it.r === 'data' && alertN ? '<span class="dot">' + alertN + '</span>' : '') + '</button>';
     });
