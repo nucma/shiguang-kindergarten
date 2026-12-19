@@ -382,16 +382,37 @@
       '<span class="ks-next-pill">' + (st.next ? '下一个 <b>' + esc(st.next.n) + '</b> · ' + esc(st.countdown) : esc(st.countdown)) + '</span></div>';
   }
 
+  var FLOWER_POS = [
+    { x: '2%', y: '4%', s: '31px', r: '-10deg', d: '.0s' },
+    { x: '31%', y: '-1%', s: '26px', r: '12deg', d: '.5s' },
+    { x: '62%', y: '6%', s: '32px', r: '16deg', d: '.9s' },
+    { x: '9%', y: '38%', s: '29px', r: '20deg', d: '.3s' },
+    { x: '41%', y: '33%', s: '31px', r: '-8deg', d: '.8s' },
+    { x: '67%', y: '45%', s: '27px', r: '-18deg', d: '.2s' },
+    { x: '33%', y: '63%', s: '24px', r: '6deg', d: '.6s' }
+  ];
+  function realFlowerSvg() {
+    var petals = '';
+    [0, 72, 144, 216, 288].forEach(function (a, i) {
+      petals += '<ellipse cx="20" cy="10" rx="6.2" ry="8.4" fill="' + (i % 2 ? '#FF8FA6' : '#FF6584') +
+        '" stroke="rgba(255,255,255,.55)" stroke-width=".7" transform="rotate(' + a + ' 20 20)"/>';
+    });
+    return '<svg class="ks-flower" viewBox="0 0 40 40" aria-hidden="true"><g>' + petals +
+      '<circle cx="20" cy="20" r="5.4" fill="#FFD15C" stroke="#F2A93B" stroke-width=".8"/>' +
+      '<circle cx="18.3" cy="18.5" r="1.5" fill="#FFF4BE"/></g></svg>';
+  }
   function goalHtml(sc) {
     var g = sc.goal, st = goalStats(g);
-    var flowers = '';
-    for (var i = 0; i < 7; i++) flowers += '<span class="ks-jar-fl f' + (i + 1) + '"><svg class="ic"><use href="#ic-flower"/></svg></span>';
+    var flowers = FLOWER_POS.map(function (f, i) {
+      return '<span class="ks-jf" style="--x:' + f.x + ';--y:' + f.y + ';--s:' + f.s + ';--r:' + f.r + ';--d:' + f.d + '">' + realFlowerSvg() + '</span>';
+    }).join('');
     return '<div class="ks-goal' + (st.done ? ' done' : '') + '">' +
-      '<div class="ks-jar-wrap"><div class="ks-jar" style="--p:' + st.pct + '%">' +
-        '<div class="ks-jar-fill"><i class="ks-wave"></i><div class="ks-jar-flowers">' + flowers + '</div></div>' +
-        '<div class="ks-jar-shine"></div>' +
+      '<div class="ks-jar-wrap"><div class="ks-jar-rim"></div><div class="ks-jar" style="--p:' + st.pct + '%">' +
+        '<div class="ks-jar-fill"><i class="ks-wave"></i></div>' +
+        '<div class="ks-jar-bloom"><div class="ks-jar-flowers">' + flowers + '</div></div>' +
+        '<i class="ks-jar-glare"></i><i class="ks-jar-glare g2"></i>' +
         '<div class="ks-jar-pct">' + Math.floor(st.pct) + '<small>%</small></div>' +
-      '</div><div class="ks-jar-cap"></div></div>' +
+      '</div></div>' +
       '<div class="ks-goal-info">' +
         '<div class="ks-goal-title">' + esc(g.title || '班级合作目标') + '</div>' +
         '<div class="ks-goal-nums"><b>' + st.collected + '</b><span>/ ' + st.target + ' 朵小红花</span></div>' +

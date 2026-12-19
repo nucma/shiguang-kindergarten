@@ -254,49 +254,107 @@ body[data-theme-mode="dark"] .sc-goal-mini { background: rgba(255, 255, 255, .04
 
 /* 合作目标：能量瓶 */
 .ks-goal { display: flex; align-items: center; gap: clamp(12px, 1.6vw, 24px); flex: 1 1 auto; min-height: 0; }
-.ks-jar-wrap { position: relative; width: clamp(92px, 7.6vw, 120px); flex: none; padding-bottom: 8px; }
+.ks-jar-wrap { position: relative; width: clamp(96px, 8vw, 126px); flex: none; padding: 11px 0 4px; }
+/* 玻璃罐口：椭圆卷边 + 厚度高光 */
+.ks-jar-rim {
+  position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 78%; height: 19px; z-index: 5;
+  border-radius: 50%;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .98) 0%, rgba(235, 248, 255, .85) 45%, rgba(196, 229, 248, .62) 100%);
+  border: 2px solid rgba(255, 255, 255, .95);
+  box-shadow: 0 3px 2px rgba(85, 145, 185, .22), 0 1px 0 rgba(255, 255, 255, .9), inset 0 3px 4px rgba(255, 255, 255, .95), inset 0 -3px 4px rgba(110, 168, 205, .28);
+}
+/* 玻璃罐身：透明渐变 + 内外反光 + 底部厚玻璃 */
 .ks-jar {
-  position: relative; height: clamp(126px, 10.6vw, 160px); border-radius: 26px 26px 34px 34px;
-  background: var(--ks-card2); border: 3px solid var(--ks-line); overflow: hidden;
-  box-shadow: inset 0 4px 12px rgba(0, 0, 0, .05);
+  position: relative; margin-top: 9px; height: clamp(126px, 10.6vw, 164px);
+  border-radius: 18px 18px 30px 30px / 14px 14px 28px 28px;
+  background: linear-gradient(138deg, rgba(255, 255, 255, .74) 0%, rgba(226, 244, 255, .38) 34%, rgba(255, 255, 255, .22) 58%, rgba(210, 236, 252, .48) 82%, rgba(176, 218, 244, .46) 100%);
+  border: 2.5px solid rgba(255, 255, 255, .94);
+  overflow: hidden; isolation: isolate;
+  box-shadow:
+    0 12px 22px rgba(72, 135, 178, .20),
+    4px 0 10px rgba(80, 145, 190, .12),
+    inset 0 0 0 2px rgba(255, 255, 255, .38),
+    inset 12px 0 14px rgba(255, 255, 255, .50),
+    inset -10px 0 14px rgba(88, 150, 200, .20),
+    inset 0 -12px 14px rgba(92, 152, 198, .18),
+    inset 0 6px 10px rgba(255, 255, 255, .55);
+}
+.ks-jar::after {
+  content: ''; position: absolute; left: 7%; right: 7%; bottom: 3px; height: 9px; z-index: 6;
+  border-radius: 50%; pointer-events: none;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .78), rgba(165, 210, 236, .38));
+  box-shadow: inset 0 2px 3px rgba(255, 255, 255, .7);
 }
 .ks-jar-fill {
-  position: absolute; left: 0; right: 0; bottom: 0; height: var(--p, 0%);
-  background: linear-gradient(180deg, #FF9F86 0%, #FF7C97 55%, #F25C8A 100%);
+  position: absolute; left: 0; right: 0; bottom: 0; height: var(--p, 0%); z-index: 1;
+  background: linear-gradient(180deg, rgba(142, 218, 255, .70) 0%, rgba(86, 178, 242, .78) 48%, rgba(46, 136, 218, .86) 100%);
+  box-shadow: inset 0 6px 10px rgba(255, 255, 255, .38), inset 10px 0 12px rgba(255, 255, 255, .18), inset -8px 0 10px rgba(28, 104, 175, .22);
   transition: height .8s cubic-bezier(.2, .9, .3, 1);
-  display: flex; align-items: center; justify-content: center;
+  overflow: hidden;
 }
-.ks-jar-fill::before {
-  content: ''; position: absolute; top: 4px; left: 0; right: 0; height: 10px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, .55), transparent);
+.ks-jar-fill::after {
+  content: ''; position: absolute; inset: 0; z-index: 2; pointer-events: none; opacity: .75;
+  background-image:
+    radial-gradient(circle at 22% 34%, rgba(255, 255, 255, .65) 0 2px, transparent 2.6px),
+    radial-gradient(circle at 72% 58%, rgba(255, 255, 255, .55) 0 1.6px, transparent 2.2px),
+    radial-gradient(circle at 44% 78%, rgba(255, 255, 255, .5) 0 1.4px, transparent 2px),
+    radial-gradient(circle at 84% 26%, rgba(255, 255, 255, .55) 0 1.8px, transparent 2.4px);
 }
 .ks-wave {
-  position: absolute; top: -7px; left: -30%; width: 160%; height: 14px; border-radius: 50%;
-  background: rgba(255, 255, 255, .5); animation: ks-wave 3.2s linear infinite;
+  position: absolute; top: -6px; left: -12%; width: 124%; height: 12px; border-radius: 50%; z-index: 3;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .78), rgba(206, 238, 255, .45));
+  box-shadow: 0 2px 4px rgba(255, 255, 255, .45);
+  animation: ks-wave 3.6s ease-in-out infinite;
 }
-.ks-jar-flowers { position: relative; display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; padding: 0 8px; }
-.ks-jar-fl { color: #fff; display: grid; place-items: center; opacity: .95; animation: ks-float 3.6s ease-in-out infinite; }
-.ks-jar-fl svg { width: clamp(13px, 1.15vw, 17px); height: clamp(13px, 1.15vw, 17px); }
-.ks-jar-fl.f2 { animation-delay: -.7s; } .ks-jar-fl.f3 { animation-delay: -1.4s; }
-.ks-jar-fl.f4 { animation-delay: -2.1s; } .ks-jar-fl.f5 { animation-delay: -2.8s; }
-.ks-jar-fl.f6 { animation-delay: -.4s; } .ks-jar-fl.f7 { animation-delay: -1.9s; }
-.ks-jar-shine {
-  position: absolute; left: 12%; top: 8%; width: 16%; height: 46%; border-radius: 999px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, .55), transparent); opacity: .55; pointer-events: none;
+/* 花朵层：随水位一起上升，真正的小红花（五瓣 + 花心） */
+.ks-jar-bloom {
+  position: absolute; left: 0; right: 0; bottom: 0; height: var(--p, 0%); z-index: 4;
+  overflow: hidden; pointer-events: none;
+  transition: height .8s cubic-bezier(.2, .9, .3, 1);
 }
+.ks-jar-flowers { position: absolute; inset: 5px 5px 11px; }
+.ks-jf {
+  position: absolute; left: var(--x, 0%); top: var(--y, 0%);
+  width: var(--s, 26px); height: var(--s, 26px);
+  transform: rotate(var(--r, 0deg));
+}
+.ks-flower {
+  display: block; width: 100%; height: 100%;
+  filter: drop-shadow(0 2px 2px rgba(120, 28, 48, .26));
+  transform-origin: 50% 55%;
+  animation: ks-flower-bob 3.4s ease-in-out infinite;
+  animation-delay: var(--d, 0s);
+}
+/* 玻璃反光：左侧长高光 + 右侧短高光 */
+.ks-jar-glare {
+  position: absolute; left: 8%; top: 10%; width: 11%; height: 56%; border-radius: 999px; z-index: 6;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .96) 0%, rgba(255, 255, 255, .40) 62%, transparent 100%);
+  transform: rotate(-3deg); pointer-events: none; filter: blur(.3px);
+}
+.ks-jar-glare.g2 {
+  left: auto; right: 9%; top: 24%; width: 5.5%; height: 30%; transform: rotate(3deg); opacity: .62;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .9), rgba(255, 255, 255, .18) 75%, transparent);
+}
+/* 进度贴纸：压在罐底的小圆角标签 */
 .ks-jar-pct {
-  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
-  font-size: clamp(24px, 2.4vw, 36px); font-weight: 900; color: var(--ks-ink);
-  text-shadow: 0 2px 0 rgba(255, 255, 255, .55); pointer-events: none;
-  background: radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--ks-card) 62%, transparent) 0 34%, transparent 62%);
+  position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); z-index: 7;
+  display: inline-flex; align-items: baseline; gap: 1px; padding: 1px 9px 2px;
+  border-radius: 999px; background: rgba(255, 255, 255, .90);
+  color: #D65378; font-size: 14px; font-weight: 900; line-height: 1.25;
+  box-shadow: 0 2px 6px rgba(45, 105, 150, .22), inset 0 0 0 1.5px rgba(255, 255, 255, .85);
+  pointer-events: none; white-space: nowrap;
 }
-.ks-jar-pct small { font-size: .48em; margin-left: 2px; font-weight: 800; }
-.ks-jar-cap {
-  position: absolute; left: 50%; bottom: 0; transform: translateX(-50%);
-  width: 46%; height: 10px; border-radius: 999px; background: color-mix(in srgb, var(--ks-ink) 16%, var(--ks-line));
+.ks-jar-pct small { font-size: .7em; margin-left: 1px; font-weight: 800; }
+.ks-goal.done .ks-jar {
+  border-color: rgba(255, 224, 142, .96);
+  box-shadow: 0 0 0 4px rgba(255, 209, 92, .26), 0 12px 22px rgba(210, 150, 40, .22),
+    inset 0 0 0 2px rgba(255, 255, 255, .4), inset 12px 0 14px rgba(255, 255, 255, .55),
+    inset -10px 0 14px rgba(150, 110, 40, .16), inset 0 -12px 14px rgba(150, 110, 40, .16);
 }
-.ks-goal.done .ks-jar { border-color: #FFD15C; box-shadow: 0 0 0 4px rgba(255, 209, 92, .32), inset 0 4px 12px rgba(0, 0, 0, .05); }
-.ks-goal.done .ks-jar-fill { background: linear-gradient(180deg, #FFD86B, #FFAF4B, #FF8A43); }
+.ks-goal.done .ks-jar-fill {
+  background: linear-gradient(180deg, rgba(255, 228, 134, .76) 0%, rgba(255, 196, 92, .84) 50%, rgba(244, 158, 54, .88) 100%);
+}
+.ks-goal.done .ks-jar-pct { color: #B96A0C; }
 .ks-goal.done .ks-jar-wrap { animation: ks-bounce 1.6s ease-in-out infinite; }
 .ks-goal-info { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
 .ks-goal-title { font-size: clamp(16px, 1.4vw, 21px); font-weight: 800; color: var(--ks-ink); line-height: 1.35; }
@@ -403,7 +461,8 @@ body[data-theme-mode="dark"] .sc-goal-mini { background: rgba(255, 255, 255, .04
 @keyframes ks-bob { 0%, 100% { transform: rotate(-4deg) translateY(0); } 50% { transform: rotate(-1deg) translateY(-4px); } }
 @keyframes ks-pulse { 0%, 100% { box-shadow: 0 0 0 4px rgba(255, 159, 67, .26), 0 8px 18px rgba(255, 159, 67, .38); } 50% { box-shadow: 0 0 0 9px rgba(255, 159, 67, .12), 0 8px 18px rgba(255, 159, 67, .3); } }
 @keyframes ks-pop { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.1); } }
-@keyframes ks-wave { 0% { transform: translateX(-12%) rotate(-1deg); } 50% { transform: translateX(12%) rotate(1deg); } 100% { transform: translateX(-12%) rotate(-1deg); } }
+@keyframes ks-wave { 0% { transform: translateX(-8%) rotate(-1deg); } 50% { transform: translateX(8%) rotate(1deg); } 100% { transform: translateX(-8%) rotate(-1deg); } }
+@keyframes ks-flower-bob { 0%, 100% { transform: translateY(0) rotate(0deg); } 50% { transform: translateY(-3px) rotate(7deg); } }
 @keyframes ks-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
 @keyframes ks-bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
 @keyframes ks-stripes { 0% { background-position: 0 0; } 100% { background-position: 28px 0; } }
@@ -444,7 +503,21 @@ body[data-theme-mode="dark"] .sc-goal-mini { background: rgba(255, 255, 255, .04
 
 /* 暗色大屏微调 */
 body[data-theme-mode="dark"] .ks-card { box-shadow: 0 6px 0 rgba(0, 0, 0, .28), 0 14px 28px rgba(0, 0, 0, .28); }
-body[data-theme-mode="dark"] .ks-jar-pct { text-shadow: none; background: radial-gradient(circle at 50% 42%, rgba(20, 24, 36, .62) 0 36%, transparent 64%); }
+body[data-theme-mode="dark"] .ks-jar {
+  background: linear-gradient(138deg, rgba(255, 255, 255, .22) 0%, rgba(126, 190, 240, .10) 36%, rgba(255, 255, 255, .06) 58%, rgba(110, 170, 220, .16) 100%);
+  border-color: rgba(255, 255, 255, .58);
+  box-shadow: 0 12px 22px rgba(0, 0, 0, .36), inset 0 0 0 2px rgba(255, 255, 255, .14),
+    inset 12px 0 14px rgba(255, 255, 255, .16), inset -10px 0 14px rgba(40, 80, 130, .28),
+    inset 0 -12px 14px rgba(40, 80, 130, .26), inset 0 6px 10px rgba(255, 255, 255, .18);
+}
+body[data-theme-mode="dark"] .ks-jar-rim {
+  background: linear-gradient(180deg, rgba(255, 255, 255, .58), rgba(160, 210, 240, .28) 55%, rgba(100, 160, 205, .20));
+  border-color: rgba(255, 255, 255, .55);
+  box-shadow: 0 3px 3px rgba(0, 0, 0, .3), inset 0 3px 4px rgba(255, 255, 255, .38), inset 0 -3px 4px rgba(20, 50, 90, .35);
+}
+body[data-theme-mode="dark"] .ks-jar::after { background: linear-gradient(180deg, rgba(255, 255, 255, .35), rgba(80, 130, 180, .25)); }
+body[data-theme-mode="dark"] .ks-jar-pct { background: rgba(20, 30, 46, .86); color: #FFC2D3; box-shadow: 0 2px 6px rgba(0, 0, 0, .4), inset 0 0 0 1.5px rgba(255, 255, 255, .18); }
+body[data-theme-mode="dark"] .ks-goal.done .ks-jar-pct { color: #FFE0A0; }
 body[data-theme-mode="dark"] .ks-brow.today { box-shadow: 0 4px 0 rgba(255, 194, 74, .16); }
 body[data-theme-mode="dark"] .ks-goal.done .ks-goal-reward { background: rgba(255, 209, 92, .16); color: #FFD98A; }
 body[data-theme-mode="dark"] .ks-head-date { box-shadow: 0 4px 0 rgba(0, 0, 0, .26); }
