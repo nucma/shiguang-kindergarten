@@ -211,12 +211,12 @@
     ],
     classroom: [
       { sel: '.ctabs', title: '底部这一排是玩法', body: '总览、今日展示、点名、值日、抽签……点一下直接切过去。', place: 'top' },
-      { sel: '.kw-card', title: '点小朋友加花', body: '点一下头像就加一朵小红花，长按可以减花或看记录。', place: 'top' },
+      { sel: '.kw-card, .kid-card', title: '点小朋友加花', body: '点一下头像就加一朵小红花，长按可以减花或看记录。', place: 'top' },
       { sel: '.ctabs button[data-r="pick"]', title: '抽签有六种玩法', body: '跑马灯、老虎机、抓娃娃、开盲盒、翻卡片、抽签筒，随便挑一个。', place: 'top' },
       { sel: '#sgFloat', title: '返回与主页', body: '右下角这一小条是返回、主页、前进，平时不挡内容。', place: 'left' }
     ]
   };
-  var tour = null, tIdx = 0, tSteps = [], tDone = null;
+  var tour = null, tIdx = 0, tSteps = [], tDone = null, tRole = null;
 
   function buildTour() {
     if (tour) return tour;
@@ -250,22 +250,57 @@
     var b = el.getBoundingClientRect();
     if (b.width < 8 || b.height < 8) return false;
     var cs = getComputedStyle(el);
-    return cs.display !== 'none' && cs.visibility !== 'hidden' && parseFloat(cs.opacity) > .05;
+    // 入场动画期间 opacity 还在爬升，阈值放低一点，别把「刚显示出来的卡片」判成不存在
+    return cs.display !== 'none' && cs.visibility !== 'hidden' && parseFloat(cs.opacity) > 0.02;
+  }
+
+  function buildSteps() {
+    tRole = role();
+    tSteps = (STEPS[tRole] || STEPS.teacher).filter(function (s) { return visible($(s.sel)); });
   }
 
   function startTour(done, force) {
     if (ls(TOUR_KEY) === '1' && !force) { if (done) done(); return; }
     buildTour();
-    tSteps = (STEPS[role()] || STEPS.teacher).filter(function (s) { return visible($(s.sel)); });
-    if (!tSteps.length) { if (done) done(); return; }
     tDone = done || null;
     tIdx = 0;
     tour.hidden = false;
     document.body.classList.add('sg-tour-open');
-    showStep(0);
+    /* 底栏被自动收起时它是 display:none，步骤过滤会把「底部这一排」整条丢掉。
+       先把底栏叫回来，等过渡结束再算步骤。 */
+    var woke = false;
+    if (document.body.classList.contains('tabs-collapsed')) {
+      var rb = document.getElementById('ctabsReopen');
+      if (rb) { rb.click(); woke = true; }
+    }
+    function begin() {
+      buildSteps();
+      if (!tSteps.length) { endTour(true); return; }
+      showStep(0);
+    }
+    if (woke) setTimeout(begin, 420); else begin();
+  }
+
+  /* 目标可能被「自动收起」的底栏藏到屏幕外（translate 出屏，尺寸还在）。
+     这种时候 scrollIntoView 对 fixed 元素无效，得先把底栏叫回来。 */
+  function wakeTarget(el) {
+    if (!el) return false;
+    var b = el.getBoundingClientRect();
+    var off = b.bottom < 8 || b.top > window.innerHeight - 8 || b.right < 8 || b.left > window.innerWidth - 8;
+    if (!off) return false;
+    try {
+      var inTabs = el.id === 'ctabsReopen' || (el.closest && (el.closest('.ctabs') || el.classList.contains('ctabs')));
+      if (inTabs && document.body.classList.contains('tabs-collapsed')) {
+        var rb = document.getElementById('ctabsReopen');
+        if (rb) { rb.click(); return true; }
+      }
+    } catch (e) { }
+    return false;
   }
 
   function showStep(i) {
+    // 教师端 ⇄ 教室大屏换端后，旧步骤全指不到东西了，重建一份再走
+    if (tour && !tour.hidden && tRole && role() !== tRole) { buildSteps(); i = 0; if (!tSteps.length) { endTour(true); return; } }
     tIdx = Math.max(0, Math.min(tSteps.length - 1, i));
     var s = tSteps[tIdx];
     var el = $(s.sel);
@@ -274,8 +309,10 @@
     $('#tourBody', tour).textContent = s.body;
     $('#tourPrev', tour).disabled = tIdx === 0;
     $('#tourNext', tour).textContent = tIdx === tSteps.length - 1 ? '开始使用' : '下一步';
-    if (el && el.scrollIntoView) { try { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { } }
-    setTimeout(function () { placeStep(s); }, 120);
+    var woke = wakeTarget(el);
+    if (el && el.scrollIntoView && !woke) { try { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { } }
+    // 叫回底栏有 280ms 过渡，等它落位再量坐标，否则光圈画在半路上
+    setTimeout(function () { placeStep(s); }, woke ? 420 : 140);
   }
   function goStep(i) {
     if (i < 0) return;
@@ -289,19 +326,34 @@
     var b = el.getBoundingClientRect();
     var pad = 6;
     var ring = $('#tourRing', tour), tip = $('#tourTip', tour);
+    var tw = Math.min(320, window.innerWidth - 32);
+    tip.style.width = tw + 'px';
+    var th = tip.offsetHeight || 168;
+    /* 目标量不到（换端了、或在别的页面上）：不画光圈，气泡居中，别缩到角落去 */
+    if (b.width < 8 || b.height < 8) {
+      ring.style.width = '0px'; ring.style.height = '0px';
+      ring.style.left = '-999px'; ring.style.top = '-999px';
+      tip.style.left = Math.round((window.innerWidth - tw) / 2) + 'px';
+      tip.style.top = Math.round((window.innerHeight - th) / 2) + 'px';
+      return;
+    }
     ring.style.left = (b.left - pad) + 'px';
     ring.style.top = (b.top - pad) + 'px';
     ring.style.width = (b.width + pad * 2) + 'px';
     ring.style.height = (b.height + pad * 2) + 'px';
-    var tw = Math.min(320, window.innerWidth - 32);
-    tip.style.width = tw + 'px';
-    var th = tip.offsetHeight || 168;
     var x = b.left, y = b.bottom + 12;
     if (s.place === 'top') { y = b.top - th - 12; }
     else if (s.place === 'right') { x = b.right + 12; y = b.top; }
     else if (s.place === 'left') { x = b.left - tw - 12; y = b.top; }
+    /* 想放上面但上面装不下（目标贴着屏幕顶），就翻到下面去，别把气泡压到目标身上 */
+    if (s.place === 'top' && b.top - th - 12 < 12) y = b.bottom + 12;
+    else if (s.place === 'bottom' && b.bottom + 12 + th > window.innerHeight - 12) y = b.top - th - 12;
+    /* 目标在视口外（例如被收起的底栏）时，别让这行字夹到反方向的角落：
+       目标在下方就贴底、在上方就贴顶，至少方向是对的。 */
+    if (b.top > window.innerHeight) y = window.innerHeight - th - 16;
+    else if (b.bottom < 0) y = 16;
     x = Math.max(12, Math.min(x, window.innerWidth - tw - 12));
-    y = Math.max(12, Math.min(y, window.innerHeight - (tip.offsetHeight || 168) - 12));
+    y = Math.max(12, Math.min(y, window.innerHeight - th - 12));
     tip.style.left = x + 'px';
     tip.style.top = y + 'px';
   }
@@ -426,6 +478,18 @@
     if (window.MutationObserver) {
       var mo = new MutationObserver(function () { if (!$('#annBtn')) mountAnnButton(); });
       mo.observe(document.body, { childList: true, subtree: true });
+      // 教师端与教室大屏来回切时，引导步骤要跟着换一套，否则光圈指着一个已经藏起来的容器。
+      // 换端后 DOM 要重绘一遍，等 600ms 再量尺寸，别在新页面还没画出来时就用旧过滤结果。
+      var roleT = 0;
+      new MutationObserver(function () {
+        if (!tour || tour.hidden || !tRole || role() === tRole) return;
+        clearTimeout(roleT);
+        roleT = setTimeout(function () {
+          if (!tour || tour.hidden || role() === tRole) return;
+          buildSteps();
+          if (tSteps.length) showStep(0); else endTour(true);
+        }, 600);
+      }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
     }
     loadAnnounce(false).then(refreshAnnDot);
     setTimeout(function () {
