@@ -534,22 +534,46 @@
     if (hr) hr.setAttribute('transform', 'rotate(' + (left % 720) * 0.5 + ' 50 50)');
   }
 
-  /** 大红花合成庆祝 */
+  /** 大红花合成庆祝（夸张版：花瓣爆开 + 星光旋转 + 花朵弹跳 + 彩带） */
   function mergeFx(child, bigN, done) {
-    var fx = h('<div class="merge-fx">' +
-      '<div style="position:relative;display:grid;place-items:center">' +
-      '<div class="ring"></div><div class="ring" style="animation-delay:.18s"></div>' +
-      '<div class="big" style="font-size:120px;line-height:1;text-align:center">' +
-      '<svg class="ic" style="width:120px;height:120px"><use href="#ic-flowerBig"/></svg></div>' +
+    var petals = '';
+    for (var i = 0; i < 18; i++) {
+      petals += '<i class="mfx-petal mfx-p' + (i % 4) + '" data-css="--a=' + (i * 20) + 'deg;--d=' + (0.55 + (i % 5) * 0.12) + 's"></i>';
+    }
+    var sparks = '';
+    for (var j = 0; j < 12; j++) {
+      sparks += '<i class="mfx-spark" data-css="--a=' + (j * 30 + 12) + 'deg;--r=' + (150 + (j % 4) * 34) + 'px;--dl=' + ((j % 3) * 0.08) + 's"></i>';
+    }
+    var fx = h('<div class="merge-fx mfx-v2" role="dialog" aria-label="' + esc(child.name) + '合成大红花">' +
+      '<div class="mfx-rays"></div>' +
+      '<div class="mfx-stage">' +
+      '<div class="mfx-halo"></div><div class="mfx-halo h2"></div><div class="mfx-halo h3"></div>' +
+      '<div class="mfx-petals">' + petals + '</div>' +
+      '<div class="mfx-sparks">' + sparks + '</div>' +
+      '<div class="mfx-big"><svg class="ic"><use href="#ic-flowerBig"/></svg></div>' +
+      '<div class="mfx-shine">+1</div>' +
       '</div>' +
-      '<div style="text-align:center;margin-top:16px">' +
-      '<div style="font-family:var(--title);font-size:26px;color:var(--ink)">' + esc(child.name) + '</div>' +
-      '<div style="font-size:15px;color:var(--red-d);margin-top:4px;font-weight:600">第 ' + bigN + ' 朵大红花</div>' +
-      '<div class="small muted" style="margin-top:8px">去抱抱他，现在就去</div>' +
-      '</div></div>');
+      '<div class="mfx-copy">' +
+      '<div class="mfx-name">' + esc(child.name) + '</div>' +
+      '<div class="mfx-medal"><span>第 <b>' + bigN + '</b> 朵大红花</span></div>' +
+      '<div class="mfx-tip">太厉害啦！去抱抱他，现在就去</div>' +
+      '</div>' +
+      '<div class="mfx-confetti">' + (function () { var s = ''; for (var k = 0; k < 26; k++) s += '<i class="mfx-c mfx-c' + (k % 6 + 1) + '" data-css="left=' + (4 + k * 3.6) + '%;--dl=' + ((k % 7) * 0.07) + 's"></i>'; return s; })() + '</div>' +
+      '</div>');
     document.body.appendChild(fx);
-    fx.onclick = function () { fx.remove(); done && done(); };
-    setTimeout(function () { if (fx.parentNode) { fx.remove(); done && done(); } }, 2600);
+    Array.prototype.forEach.call(fx.querySelectorAll('[data-css]'), function (el) {
+      (el.getAttribute('data-css') || '').split(';').forEach(function (pair) {
+        var kv = pair.split('='); if (kv.length < 2) return;
+        el.style.setProperty(kv[0].trim(), kv.slice(1).join('=').trim());
+      });
+    });
+    if (window.ClassroomMode && ClassroomMode.speak) {
+      try { ClassroomMode.speak(child.name + '小朋友又凑够小红花啦，变成一朵大红花！太棒了！'); } catch (e) { }
+    }
+    if (window.Theme && Theme.celebrate) { try { Theme.celebrate({ type: 'flower' }); } catch (e) { } }
+    function close() { if (fx.parentNode) fx.remove(); done && done(); }
+    fx.onclick = close;
+    setTimeout(close, 4200);
   }
 
   /* ---------------- 自定义图标（可粘贴 iconfont / Remix 的 SVG 代码） ---------------- */

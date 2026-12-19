@@ -464,7 +464,7 @@
   function buildTabs(label) {
     if ($('.ctabs')) return;
     var dev = S.deviceBound();   // 设备授权记录仍保留给设置页，但教室端不再拿它当门禁
-    var tabs = [['kidwall', '总览', 'users'], ['show', '今日展示', 'sun'], ['attend', '签到', 'calendar'],
+    var tabs = [['kidwall', '总览', 'users'], ['show', '今日展示', 'sun'], ['attend', '点名', 'calendar'],
     ['duty', '值日', 'broom'], ['water', '喝水', 'water'],
     ['pick', '抽签', 'wheel'], ['group', '分组', 'group'], ['gift', '礼物屋', 'gift'],
     ['praise', '表扬', 'flower'], ['cd', '倒计时', 'timer']];
@@ -497,15 +497,22 @@
       '<svg class="ic"><use href="#ic-users"/></svg>切换班级</button>' +
       '<button type="button" class="cdev-act" id="aboutOpen" aria-label="关于拾光">' +
       '<svg class="ic"><use href="#ic-info"/></svg>关于</button>' +
-      '<button type="button" class="cdev-act" id="toTeacher" aria-label="教师后台（需口令）">' +
-      '<svg class="ic"><use href="#ic-cog"/></svg>后台</button>' +
       '<button type="button" class="cdev-act cdev-full" id="fullToggle" aria-label="切换全屏">' +
       '<svg class="ic"><use href="#ic-screen"/></svg><span id="fullLabel">全屏</span></button>' +
       (dev && dev.id ? ' <a href="#" id="unbind">解除设备</a>' : '');
     document.body.appendChild(tag);
+    /* 后台入口独立放到右上角，不再和教室大屏的顶栏按钮挤在一排 */
+    if (!$('#toTeacher')) {
+      var fab = document.createElement('button');
+      fab.type = 'button'; fab.id = 'toTeacher'; fab.className = 'cdev-admin-fab';
+      fab.setAttribute('aria-label', '进入大屏后台（需口令）');
+      fab.title = '大屏后台';
+      fab.innerHTML = '<svg class="ic"><use href="#ic-cog"/></svg><span>后台</span>';
+      document.body.appendChild(fab);
+    }
     $$('.ctabs button', bar).forEach(function (b) {
       b.onclick = function () {
-        if (b.dataset.r === 'cd') { countdownBoard(); return; }
+        if (b.dataset.r === 'cd') { A.go('countdown'); $$('.ctabs button').forEach(function (x) { x.classList.remove('on'); }); b.classList.add('on'); return; }
         // 抽签/分组/礼物屋/表扬在教室大屏走幼儿向版本；教师端仍是原页面
         var KID_ROUTES = { pick: 'kidPick', group: 'kidGroup', gift: 'kidGift', praise: 'kidPraise', show: 'kidShow' };
         var kidR = KID_ROUTES[b.dataset.r];
@@ -526,7 +533,7 @@
     };
     var ab = $('#aboutOpen', tag);
     if (ab) ab.onclick = openAbout;
-    var tt = $('#toTeacher', tag);
+    var tt = $('#toTeacher');
     if (tt) tt.onclick = function () { location.hash = '#/teacher'; };
 
     /* 大屏全屏切换：只挂在教室端顶栏；失败给友好提示，不阻断教学操作。

@@ -17,10 +17,10 @@
     lastTap: {},
     nav: [
       { sec: '今日概览' },
-      { r: 'overview', n: '今日工作台', i: 'users' },
+      { r: 'overview', n: '表扬', i: 'flower' },
       { r: 'showcase', n: '大屏展示', i: 'screen' },
       { sec: '晨间与到园' },
-      { r: 'attend', n: '每日签到', i: 'calendar' },
+      { r: 'attend', n: '点名', i: 'calendar' },
       { r: 'absence', n: '缺勤追踪', i: 'calendar' },
       { r: 'health', n: '晨检与体温', i: 'heart' },
       { r: 'medicine', n: '服药委托', i: 'shield' },
@@ -35,7 +35,8 @@
       { r: 'pick', n: '随机选人', i: 'wheel' },
       { r: 'group', n: '随机分组', i: 'group' },
       { r: 'gift', n: '礼物屋', i: 'gift' },
-      { r: 'tools', n: '班级工具箱', i: 'timer' },
+      { r: 'countdown', n: '倒计时', i: 'timer' },
+      { r: 'tools', n: '班级工具箱', i: 'tools' },
       { sec: '班级与系统' },
       { r: 'data', n: '班级数据', i: 'chart' },
       { r: 'kids', n: '孩子名册', i: 'users' },
@@ -596,9 +597,9 @@
     var bar = document.createElement('div');
     bar.className = 'wb-crumb';
     bar.innerHTML = '<button type="button" class="wb-crumb-back" data-wb-back>' +
-      '<svg class="ic"><use href="#ic-prev"/></svg>返回班级工作台</button>' +
-      '<span class="wb-crumb-path">班级工作台 › ' + esc(c ? c.name : '') + (dim ? ' › ' + esc(dim) : '') + '</span>' +
-      '<span class="wb-crumb-src">从工作台的「' + esc(dim || '孩子详情') + '」进来</span>';
+      '<svg class="ic"><use href="#ic-prev"/></svg>返回表扬</button>' +
+      '<span class="wb-crumb-path">表扬 › ' + esc(c ? c.name : '') + (dim ? ' › ' + esc(dim) : '') + '</span>' +
+      '<span class="wb-crumb-src">从表扬页的「' + esc(dim || '孩子详情') + '」进来</span>';
     v.insertBefore(bar, v.firstChild);
     $('.wb-crumb-back', bar).onclick = wbReturn;
   }
@@ -722,6 +723,20 @@
 
   App.pages.overview = function (root) {
     var agg = wbAggregate(S.today());
+    var praiseKids = S.activeChildren().map(function (c) { return { c: c, n: S.todayCount(c.id) }; })
+      .filter(function (x) { return x.n > 0; }).sort(function (a, b) { return b.n - a.n; });
+    var praiseAll = S.activeChildren().slice(0, 8);
+    var praiseList = (praiseKids.length ? praiseKids : praiseAll.map(function (c) { return { c: c, n: 0 }; })).slice(0, 8);
+    var praiseBar = '<div class="praise-strip" role="region" aria-label="今天的表扬">' +
+      '<div class="praise-strip-head"><span class="praise-strip-ico"><svg class="ic"><use href="#ic-flowerBig"/></svg></span>' +
+      '<div><b>今天的表扬</b><small>' + (praiseKids.length ? praiseKids.length + ' 位小朋友今天收到了小红花，点一点再夸夸他们' : '今天还没有人收到小红花，点一位小朋友送出第一朵吧') + '</small></div>' +
+      '<button type="button" class="btn sm primary" id="praiseSpeak"><svg class="ic"><use href="#ic-heart"/></svg>夸夸大家</button></div>' +
+      '<div class="praise-who">' +
+      (praiseList.length ? praiseList.map(function (x) {
+        return '<button type="button" class="praise-chip' + (x.n ? ' has' : '') + '" data-praise="' + x.c.id + '" aria-label="给' + esc(x.c.name) + '一朵小红花">' +
+          wbAvatar(x.c, 'av-sm') + '<span class="pn">' + esc(x.c.name) + '</span>' +
+          (x.n ? '<span class="pc">+' + x.n + '</span>' : '<span class="pc add">+1</span>') + '</button>';
+      }).join('') : '<span class="small muted">名册里还没有孩子</span>') + '</div></div>';
     var focus = agg.focus.map(function (f) {
       var n = f.list.length;
       return '<button type="button" class="focus-cell wb-tone-' + (n ? f.tone : 'empty') +
@@ -752,14 +767,27 @@
       ]) + '</div><div class="wb-lg-group">' + legend([
         { i: 'ic-shield', n: '健康' }, { i: 'ic-timer', n: '待服药' }, { i: 'ic-sun', n: '在园动态' }, { i: 'ic-pencil', n: '观察' }
       ]) + '</div></div>';
-    root.innerHTML = '<div class="wb-head"><h1>今日工作台</h1>' +
+    root.innerHTML = '<div class="wb-head"><h1>表扬</h1>' +
       '<span class="wb-date">' + U.cnDate(agg.date) + ' ' + U.weekday(agg.date) + ' · ' + esc(S.db.meta.className) + ' · ' + agg.cards.length + ' 人</span>' +
       '<span class="wb-spacer"></span>' + legendHTML + '</div>' +
+      praiseBar +
       '<div class="wb-focus-wrap">' +
       '<div class="wb-ticket"><div class="focus-bar" role="group" aria-label="今日关注">' + focus + '</div></div>' +
       '<div id="wb-panel-host"></div></div>' +
       '<div class="kid-grid" id="kidGrid">' + cards + '</div>';
 
+    $$('[data-praise]', root).forEach(function (b) {
+      b.onclick = function () {
+        App.give(b.dataset.praise, 1, '受到表扬', [], function () { App.go('overview'); });
+      };
+    });
+    var ps = $('#praiseSpeak', root);
+    if (ps) ps.onclick = function () {
+      if (window.Theme && Theme.celebrate) Theme.celebrate({ type: 'flower' });
+      if (window.ClassroomMode && ClassroomMode.speak) ClassroomMode.speak(
+        praiseKids.length ? '哇，今天有 ' + praiseKids.length + ' 位小朋友收到了小红花，大家一起为他们鼓掌！' : '小朋友们，今天也要加油哦，老师看好你们！');
+      else if (U.toast) U.toast('小朋友们真棒！', 'ok');
+    };
     $$('.focus-cell', root).forEach(function (b) { b.onclick = function () { wbOpenPanel(b); }; });
     var grid = $('#kidGrid');
     grid.onclick = function (e) {

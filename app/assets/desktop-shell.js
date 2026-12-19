@@ -23,7 +23,7 @@
 
   /* 桌面端是教师/教室场景，不提供家长端入口（浏览器单机版仍完整保留三端） */
   var ROLES = [
-    { key: 'teacher', label: '教师工作台', icon: 'ic-flower' },
+    { key: 'teacher', label: '大屏后台', icon: 'ic-cog' },
     { key: 'classroom', label: '教室大屏', icon: 'ic-screen' }
   ];
 

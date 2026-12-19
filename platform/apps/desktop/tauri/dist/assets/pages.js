@@ -66,7 +66,7 @@
     var inClass = counts.ok + counts.late;
     var sub = subOf(counts);
 
-    var h = head('每日签到', sub,
+    var h = head('点名', sub,
       '<button class="btn ghost icon" id="dPrev" aria-label="前一天"><svg class="ic"><use href="#ic-sort"/></svg></button>' +
       '<button class="btn ghost sm" id="dToday">今天</button>' +
       '<button class="btn ghost icon" id="dNext" aria-label="后一天"><svg class="ic" style="transform:rotate(180deg)"><use href="#ic-sort"/></svg></button>' +
@@ -591,15 +591,16 @@
       '<button class="btn" id="dAuto"><svg class="ic"><use href="#ic-refresh"/></svg>自动排班</button>' +
       '<button class="btn" id="dAdd"><svg class="ic"><use href="#ic-plus"/></svg>加项目</button>');
 
-    root.innerHTML += '<div class="duty-cards">' + cards + '</div>' +
-      '<div class="grid2 mt16">' +
-      '<div class="panel"><div class="p-h"><span class="ic"><svg><use href="#ic-calendar"/></svg></span><h3>本周轮值</h3>' +
-      '<div class="right"><span class="small muted">每周轮换 · 尽量换岗</span></div></div>' +
-      '<div class="p-b" style="padding:8px 8px"><table class="tbl"><thead><tr><th>项目</th>' +
-      weekDays.map(function (d) { return '<th>' + U.weekday(d) + '</th>'; }).join('') + '</tr></thead>' +
-      '<tbody>' + wrows + '</tbody></table>' + hint + '</div></div>' +
-
-      '<div class="panel"><div class="p-h"><span class="ic"><svg><use href="#ic-flower"/></svg></span><h3>红花规则</h3></div>' +
+    root.innerHTML += '<div class="panel duty-week-panel"><div class="p-h"><span class="ic"><svg><use href="#ic-calendar"/></svg></span><h3>本周轮值</h3>' +
+      '<div class="right"><span class="small muted">换人、重排都会即时更新在这张表里 · 每周轮换</span>' +
+      '<button class="btn sm ghost" id="dAuto2" style="margin-left:8px"><svg class="ic"><use href="#ic-refresh"/></svg>重新排本周</button></div></div>' +
+      '<div class="p-b" style="padding:10px 12px"><div class="duty-week-scroll"><table class="tbl duty-week-tbl"><thead><tr><th>项目</th>' +
+      weekDays.map(function (d) {
+        return '<th' + (d === S.today() ? ' class="is-today"' : '') + '>' + U.weekday(d) + '<small>' + d.slice(5).replace('-', '/') + '</small></th>';
+      }).join('') + '</tr></thead>' +
+      '<tbody>' + wrows + '</tbody></table></div>' + hint + '</div></div>' +
+      '<div class="duty-cards mt16">' + cards + '</div>' +
+      '<div class="panel mt16"><div class="p-h"><span class="ic"><svg><use href="#ic-flower"/></svg></span><h3>红花规则</h3></div>' +
       '<div class="p-b small" style="line-height:1.85">' +
       '<div class="row"><span class="chip">每项确认 +' + cfg.perTask + '</span><span class="chip">全部完成再 +' + cfg.allDoneBonus + '</span></div>' +
       '<div class="muted mt8">今天的值日项目全做完的孩子，系统自动再加 ' + cfg.allDoneBonus + ' 朵。' +
@@ -607,13 +608,14 @@
       '<div class="mt12"><b>为什么扫地没给小班</b><br><span class="muted">小班开放 ' +
       duties.filter(function (d) { return (d.grades || []).indexOf('small') >= 0; }).map(function (d) { return d.name; }).join('、') +
       '，其余从中班开始。项目开放年级在设置里能改。</span></div>' +
-      '</div></div>' +
-      '</div>';
+      '</div></div>';
 
     $('#dPrev').onclick = function () { A.state.date = shift(date, -1); paint(); };
     $('#dNext').onclick = function () { A.state.date = shift(date, 1); paint(); };
     $('#dToday').onclick = function () { A.state.date = S.today(); paint(); };
     $('#dAdd').onclick = function () { editDuty(null, paint); };
+    var autoBtn = $('#dAuto2');
+    if (autoBtn) autoBtn.onclick = function () { $('#dAuto').onclick(); };
     $('#dAuto').onclick = function () {
       var r = autoRoster(date);
       U.toast(r.full
@@ -1029,14 +1031,16 @@
       body = '<div class="empty"><span class="ic"><svg><use href="#ic-group"/></svg></span>点「重新分」开始</div>';
     } else {
       body = '<div class="grp-cards">' + Object.keys(g).map(function (k, i) {
-        return '<div class="grp"><div class="gh"><span class="ic" style="color:' + ['#C97C7E', '#D9A441', '#8FB08F', '#8AA6BE', '#B08BB5'][i % 5] +
+        return '<div class="grp' + (A.state.groupJust ? ' grp-pop' : '') + '" data-gi="' + i + '" data-gk="' + esc(k) + '">' +
+          '<div class="gh"><span class="ic" style="color:' + ['#C97C7E', '#D9A441', '#8FB08F', '#8AA6BE', '#B08BB5'][i % 5] +
           '"><svg><use href="#ic-' + icons[i % icons.length] + '"/></svg></span><b>' + esc(names[i % names.length]) + '</b>' +
           '<span class="small muted">' + g[k].length + ' 人</span></div>' +
           '<div class="gb">' + g[k].map(function (id) {
             var c = S.child(id); if (!c) return '';
-            return '<span class="m" data-id="' + id + '" style="cursor:pointer">' + av(c, 'sm') + esc(c.name) + '</span>';
+            return '<span class="m" data-id="' + id + '" style="cursor:grab">' + av(c, 'sm') + esc(c.name) + '</span>';
           }).join('') + '</div></div>';
       }).join('') + '</div>';
+      A.state.groupJust = false;
     }
 
     root.innerHTML += '<div class="panel"><div class="p-b">' + body + '</div>' +
@@ -1046,8 +1050,23 @@
     $('#gmode').onchange = function () { A.state.gmode = this.value; };
     $('#gn').onchange = function () { A.state.nGroup = +this.value; A.state.group = {}; paint(); };
     $('#gGo').onclick = function () {
-      A.state.group = makeGroups(kids, nGroup, A.state.gmode || 'random');
-      paint();
+      /* 分组过程动画：卡片快速洗牌，再落进各小组，吸引孩子注意 */
+      var stage = document.createElement('div');
+      stage.className = 'grp-shuffle';
+      stage.setAttribute('aria-hidden', 'true');
+      var pool = kids.slice(); shuffle(pool);
+      stage.innerHTML = '<div class="grp-shuffle-inner"><div class="grp-shuffle-title"><svg class="ic"><use href="#ic-group"/></svg>正在分组…</div>' +
+        '<div class="grp-shuffle-cards">' + pool.map(function (c, i) {
+          return '<span class="gs-card" style="--i:' + i + '">' + av(c, 'sm') + '<b>' + esc(c.name) + '</b></span>';
+        }).join('') + '</div></div>';
+      document.body.appendChild(stage);
+      if (window.ClassroomMode && ClassroomMode.speak) ClassroomMode.speak('开始分组啦，看看你会在哪一组？');
+      setTimeout(function () {
+        A.state.group = makeGroups(kids, nGroup, A.state.gmode || 'random');
+        A.state.groupJust = true;
+        stage.classList.add('out');
+        setTimeout(function () { if (stage.parentNode) stage.remove(); paint(); }, 260);
+      }, 1500);
     };
     $('#gPrint').onclick = function () { window.print(); };
 
@@ -1062,7 +1081,70 @@
         A.state.group[next].push(id);
         paint();
       };
+      /* 拖拽换组：拖起孩子卡片放到任意组里 */
+      el.setAttribute('draggable', 'true');
+      el.ondragstart = function (e) {
+        el.classList.add('dragging');
+        try { e.dataTransfer.setData('text/plain', el.dataset.id); e.dataTransfer.effectAllowed = 'move'; } catch (err) { }
+      };
+      el.ondragend = function () { el.classList.remove('dragging'); };
     });
+    $$('.grp', root).forEach(function (card) {
+      card.ondragover = function (e) { e.preventDefault(); card.classList.add('drag-over'); };
+      card.ondragleave = function () { card.classList.remove('drag-over'); };
+      card.ondrop = function (e) {
+        e.preventDefault(); card.classList.remove('drag-over');
+        var id = ''; try { id = e.dataTransfer.getData('text/plain'); } catch (err) { }
+        if (!id) return;
+        var keys = Object.keys(A.state.group);
+        var to = keys[+card.dataset.gi];
+        if (!to) return;
+        keys.forEach(function (k) { A.state.group[k] = A.state.group[k].filter(function (x) { return x !== id; }); });
+        A.state.group[to].push(id);
+        U.toast((S.child(id) || {}).name + ' 换到 ' + names[+card.dataset.gi % names.length] + ' 啦', 'ok');
+        paint();
+      };
+    });
+  };
+
+  /* =========================================================
+     倒计时（独立页）
+     ========================================================= */
+  A.pages.countdown = function (root) {
+    var mins = [1, 2, 3, 5, 10, 15, 20, 30];
+    var cards = mins.map(function (m, i) {
+      var cols = ['coral', 'sun', 'mint', 'sky', 'grape', 'peach', 'berry', 'leaf'];
+      return '<button type="button" class="cd-card cd-' + cols[i % cols.length] + '" data-cd="' + m + '">' +
+        '<span class="cd-card-ico"><span class="cd-mini-ring"><svg viewBox="0 0 48 48" aria-hidden="true">' +
+        '<circle cx="24" cy="26" r="17" class="cd-ring-bg"/><circle cx="24" cy="26" r="17" class="cd-ring-fg" stroke-dasharray="' +
+        (107 * m / 30).toFixed(1) + ' 107"/><path d="M20 3h8M24 3v6M24 26l8-6" class="cd-hand"/></svg></span></span>' +
+        '<b>' + m + '</b><small>分钟</small></button>';
+    }).join('');
+    root.innerHTML = '<div class="phead"><div><h1>倒计时</h1>' +
+      '<div class="sub">点一个常用分钟直接开始，小动物会沿着跑道陪小朋友一起跑</div></div>' +
+      '<div class="right"><span class="chip"><svg class="ic"><use href="#ic-timer"/></svg>全屏投影 · 最后 10 秒会响铃</span></div></div>' +
+      '<div class="cd-grid" role="group" aria-label="选择倒计时时长">' + cards +
+      '<div class="cd-card cd-custom">' +
+      '<span class="cd-card-ico"><svg class="ic"><use href="#ic-edit"/></svg></span>' +
+      '<b>自定义</b>' +
+      '<div class="cd-custom-row"><input class="inp" id="cdCustomMin" type="number" min="1" max="180" inputmode="numeric" value="6" aria-label="自定义分钟数"><span>分钟</span>' +
+      '<button type="button" class="btn primary sm" id="cdCustomGo">开始</button></div></div></div>' +
+      '<div class="panel mt16"><div class="p-b cd-tip-row">' +
+      '<span class="cd-tip-ico"><svg class="ic"><use href="#ic-star"/></svg></span>' +
+      '<div><b>给小朋友的小提示</b><div class="small muted">倒计时开始后：空格暂停 / 继续，Esc 退出，点小动物可以换一只更喜欢的生肖陪跑。</div></div>' +
+      '</div></div>';
+    $$('[data-cd]', root).forEach(function (b) {
+      b.onclick = function () { A.fullCountdown(+b.dataset.cd * 60, b.dataset.cd + ' 分钟'); };
+    });
+    var go = $('#cdCustomGo', root), inp = $('#cdCustomMin', root);
+    function startCustom() {
+      var m = parseFloat(inp && inp.value);
+      if (!m || m <= 0) { U.toast('先填一个分钟数', 'bad'); if (inp) inp.focus(); return; }
+      if (m > 180) m = 180;
+      A.fullCountdown(Math.round(m * 60), Math.round(m) + ' 分钟');
+    }
+    if (go) go.onclick = startCustom;
+    if (inp) inp.onkeydown = function (e) { if (e.key === 'Enter') startCustom(); };
   };
 
   function makeGroups(kids, n, mode) {

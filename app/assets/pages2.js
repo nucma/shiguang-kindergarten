@@ -144,28 +144,61 @@
   function doRedeem(cid, gid, after) {
     var g = S.gift(gid), c = S.child(cid);
     var cost = S.costSmall(g, c);
+    var bal = S.balance(cid);
     var instant = S.curGrade().instantRedeem !== false && g.fulfill === 'now';
+    var t = TYPE[g.type] || TYPE.item;
+    var left = Math.max(0, bal - cost);
     U.modal({
-      title: '确认兑换', icon: 'gift',
-      body: '<div class="row" style="gap:16px">' + av(c, 'lg') +
-        '<div><div style="font-size:16px;font-weight:600">' + esc(c.name) + ' 兑换 ' + esc(g.name) + '</div>' +
-        '<div class="small muted">扣 ' + cost + ' 朵小红花（' + g.costBig + ' 朵大红花）· 剩余 ' +
-        (S.balance(cid) - cost) + ' 朵</div></div></div>' +
-        (!instant ? '<div class="small muted mt12">这是一张<b>预约券</b>：现在扣花，兑现时再标记为已完成。</div>' : ''),
+      title: '兑换礼物 · 第二步 确认', icon: 'gift', wide: true, className: 'gift-confirm-dlg',
+      body: '<div class="gf-step"><span class="on">1 选礼物</span><i></i><span class="on">2 确认扣花</span><i></i><span>3 领取礼物</span></div>' +
+        '<div class="gf-confirm">' +
+        '<span class="gf-gift-ico" style="background:' + t.bg + ';color:' + t.c + '"><svg class="ic"><use href="#ic-' + g.icon + '"/></svg></span>' +
+        '<div class="gf-info"><b>' + esc(g.name) + '</b>' +
+        '<div class="small muted">' + esc(c.name) + ' 用 <b>' + cost + '</b> 朵小红花（' + g.costBig + ' 朵大红花）兑换</div>' +
+        '<div class="gf-bal"><span>兑换前 <b>' + bal + '</b> 朵</span><span class="gf-arrow">→</span><span>兑换后 <b>' + left + '</b> 朵</span>' +
+        '<span class="chip ' + (instant ? 'ok' : 'warn') + '">' + (instant ? '当场兑现' : '预约券 · 之后兑现') + '</span></div>' +
+        '<div class="gf-bar"><i style="width:' + Math.min(100, Math.round(left / Math.max(1, bal) * 100)) + '%"></i></div>' +
+        '</div></div>' +
+        (!instant ? '<div class="small muted mt12">这是一张<b>预约券</b>：现在扣花，兑现时再在下方「待兑现」点「已兑现」。</div>'
+          : '<div class="small muted mt12">确认后礼物立即兑现，并生成一张可打印的兑换券。</div>'),
       buttons: [
         { label: '再想想', cls: 'ghost' },
         {
           label: '确认兑换', cls: 'primary', onClick: function () {
             var r = S.redeem(cid, gid);
             if (!r.ok) { U.toast(r.msg, 'bad'); return false; }
-            if (window.Theme && Theme.celebrate) Theme.celebrate({ type: 'gift' });
-            U.toast('兑换成功，扣 ' + cost + ' 朵小红花' + (r.rec.instant ? '，当场兑现' : '，已记入待兑现'), 'ok');
-            after && after();
-            coupon(c, g, r.rec);
+            giftRedeemFx(c, g, function () {
+              if (window.Theme && Theme.celebrate) Theme.celebrate({ type: 'gift' });
+              U.toast('兑换成功，扣 ' + cost + ' 朵小红花' + (r.rec.instant ? '，当场兑现' : '，已记入待兑现'), 'ok');
+              after && after();
+              coupon(c, g, r.rec);
+            });
           }
         }
       ]
     });
+  }
+
+  /** 兑换成功动效：礼盒蹦跳 + 花瓣彩纸，再弹出兑换券 */
+  function giftRedeemFx(c, g, done) {
+    var b = document.createElement('div');
+    b.className = 'gift-fx';
+    var bits = '';
+    for (var i = 0; i < 20; i++) bits += '<i class="gfx-bit gfx-b' + (i % 5 + 1) + '" data-css="--x=' + ((i % 10) - 5) * 34 + 'px;--y=' + (-80 - (i % 5) * 30) + 'px;--dl=' + ((i % 4) * 0.07) + 's"></i>';
+    b.innerHTML = '<div class="gift-fx-box"><div class="gfx-box"><svg class="ic"><use href="#ic-gift"/></svg></div>' +
+      '<div class="gfx-bits">' + bits + '</div>' +
+      '<div class="gfx-txt">兑换成功！<small>' + esc(c.name) + ' 的 ' + esc(g.name) + '</small></div></div>';
+    document.body.appendChild(b);
+    Array.prototype.forEach.call(b.querySelectorAll('[data-css]'), function (el) {
+      (el.getAttribute('data-css') || '').split(';').forEach(function (pair) {
+        var kv = pair.split('='); if (kv.length < 2) return;
+        el.style.setProperty(kv[0].trim(), kv.slice(1).join('=').trim());
+      });
+    });
+    if (window.ClassroomMode && ClassroomMode.speak) {
+      try { ClassroomMode.speak('恭喜' + c.name + '小朋友，兑换到了' + g.name + '！真棒！'); } catch (e) { }
+    }
+    setTimeout(function () { if (b.parentNode) b.remove(); done && done(); }, 1300);
   }
 
   /* 兑换券底部的大红花：直接内联路径 + 明确宽高，不靠 <use> 引 sprite / 父级 font-size：
@@ -319,7 +352,9 @@
     root.innerHTML = head('孩子名册', kids.length + ' 人 · 停用的孩子保留全部历史，只是不再出现在树上',
       gseg(A.grade) +
       '<button class="btn primary" id="kAdd"><svg class="ic"><use href="#ic-plus"/></svg>添加孩子</button>' +
-      '<button class="btn ghost" id="kArch">停用的</button>');
+      '<button class="btn ghost" id="kImportAv"><svg class="ic"><use href="#ic-camera"/></svg>导入头像文件夹</button>' +
+      '<button class="btn ghost" id="kArch">停用的</button>' +
+      '<input type="file" id="kAvDir" webkitdirectory directory multiple accept="image/*" hidden>');
 
     root.innerHTML += '<div class="panel"><div class="p-b" style="padding:8px 8px">' +
       '<table class="tbl"><thead><tr><th>孩子</th><th>年级</th><th class="num">小红花</th><th class="num">大红花</th>' +
@@ -345,6 +380,49 @@
       }).join('') + '</tbody></table></div></div>';
 
     $('#kAdd').onclick = function () { editKid(null, paint); };
+    /* 导入头像文件夹：按图片文件名匹配孩子姓名（如「张小明.jpg」「张小明_头像.png」都能匹配） */
+    var kAvDir = $('#kAvDir', root);
+    $('#kImportAv').onclick = function () { if (kAvDir) { kAvDir.value = ''; kAvDir.click(); } };
+    if (kAvDir) kAvDir.onchange = function () {
+      var files = Array.prototype.slice.call(kAvDir.files || []).filter(function (f) { return /^image\//.test(f.type || '') || /\.(png|jpe?g|webp|bmp)$/i.test(f.name || ''); });
+      if (!files.length) { U.toast('文件夹里没有找到图片', 'bad'); return; }
+      var all = S.activeChildren();
+      var tasks = [];
+      files.forEach(function (f) {
+        var base = (f.name || '').replace(/\.[^.]+$/, '').replace(/[_\-\s（(].*$/, '').trim();
+        var hit = all.filter(function (c) { return c.name === base; })[0] ||
+          all.filter(function (c) { return base.indexOf(c.name) >= 0; })[0] ||
+          all.filter(function (c) { return (f.name || '').replace(/\.[^.]+$/, '').indexOf(c.name) >= 0; })[0];
+        if (hit) tasks.push({ file: f, child: hit });
+      });
+      if (!tasks.length) { U.toast('图片文件名没有匹配到孩子姓名，请用「孩子姓名.jpg」命名', 'bad'); return; }
+      var ok = 0, done = 0, miss = all.length - tasks.length;
+      U.toast('匹配到 ' + tasks.length + ' 位小朋友，正在压缩头像…', 'ok');
+      tasks.forEach(function (t) {
+        var rd = new FileReader();
+        rd.onload = function () {
+          var img = new Image();
+          img.onload = function () {
+            try {
+              var S0 = Math.min(img.width, img.height);
+              var cv = document.createElement('canvas'); cv.width = cv.height = 256;
+              cv.getContext('2d').drawImage(img, (img.width - S0) / 2, (img.height - S0) / 2, S0, S0, 0, 0, 256, 256);
+              t.child.photo = cv.toDataURL('image/jpeg', 0.82); ok++;
+            } catch (e) { }
+            if (++done === tasks.length) {
+              S.save();
+              S.logOp('导入头像 · 匹配 ' + ok + ' 位幼儿');
+              U.toast('已更新 ' + ok + ' 位幼儿头像' + (miss > 0 ? '，' + miss + ' 位未匹配（文件名需等于孩子姓名）' : ''), 'ok');
+              paint();
+            }
+          };
+          img.onerror = function () { if (++done === tasks.length) { S.save(); paint(); } };
+          img.src = String(rd.result);
+        };
+        rd.onerror = function () { if (++done === tasks.length) { S.save(); paint(); } };
+        rd.readAsDataURL(t.file);
+      });
+    };
     $('#kArch').onclick = function () {
       var off = S.db.children.filter(function (c) { return c.active === false; });
       U.modal({
@@ -1530,45 +1608,49 @@
     var tab = A.state.aboutTab, st = A.state.aboutUpdate;
     var backIcon = A.role === 'parent' ? 'parent' : A.role === 'classroom' ? 'screen' : 'home';
 
-    var m = S.db.meta || {}, ap = (window.Theme && Theme.get) ? Theme.get() : {};
-    var logo = (window.Theme && Theme.logoSrc) ? Theme.logoSrc() : 'assets/bloom.svg';
-    var mascot = (window.Theme && Theme.mascotSrc) ? Theme.mascotSrc(ap) : 'assets/bloom.svg';
-    var culture = [
-      { k: 'motto', label: '办园宗旨', icon: 'flag', text: m.motto || '' },
-      { k: 'philosophy', label: '教育理念', icon: 'heart', text: m.philosophy || '' },
-      { k: 'feature', label: '班级特色', icon: 'star', text: m.feature || '' }
-    ];
-    var cultureHtml = culture.map(function (c) {
-      return '<div class="ab-culture-item"><span class="ab-ci-ic"><svg class="ic"><use href="#ic-' + c.icon + '"/></svg></span>' +
-        '<div><span>' + c.label + '</span>' + (c.text ? '<b>' + esc(c.text) + '</b>' : '<em>还没有填写</em>') + '</div></div>';
-    }).join('');
+    var ap = (window.Theme && Theme.get) ? Theme.get() : {};
+    var appMark = '<svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="abG" x1="0" y1="0" x2="1" y2="1">' +
+      '<stop offset="0" stop-color="#FF9A8B"/><stop offset="1" stop-color="#FF6B81"/></linearGradient></defs>' +
+      '<rect x="4" y="4" width="56" height="56" rx="18" fill="url(#abG)"/>' +
+      '<circle cx="32" cy="27" r="8" fill="#FFE27A"/><g fill="#fff"><ellipse cx="32" cy="15" rx="6" ry="8"/><ellipse cx="32" cy="39" rx="6" ry="8"/>' +
+      '<ellipse cx="20" cy="27" rx="8" ry="6"/><ellipse cx="44" cy="27" rx="8" ry="6"/></g>' +
+      '<circle cx="32" cy="27" r="5.5" fill="#FFC53D"/></svg>';
     var presetName = ((window.Theme ? Theme.PRESETS : []).filter(function (p) { return p.k === ap.preset; })[0] || {}).n || '晴空乐园';
-    var symName = ((window.Theme ? Theme.SYMBOLS : []).filter(function (s) { return s.k === ap.luckySymbol; })[0] || {}).n || '小红花';
 
-    root.innerHTML = head('关于拾光', '',
+    root.innerHTML = head('关于拾光', '关于这款软件本身',
       '<button class="btn ghost sm" id="aboutBack"><svg class="ic"><use href="#ic-' + backIcon + '"/></svg>返回</button>') +
-      '<div class="about-wrap about-v3">' +
+      '<div class="about-wrap about-v3 about-soft">' +
       '<section class="panel about-hero about-hero-v3">' +
-      '<div class="ab-hero-left"><span class="about-brand"><img src="' + esc(logo) + '" alt="班级标志"></span>' +
-      '<div><span class="ab-eyebrow">' + esc(m.school || '拾光幼儿园') + '</span>' +
-      '<h2>' + esc(m.className || '拾光班级') + '</h2>' +
-      '<p>' + esc(m.motto || '拾起每一次被肯定的光') + '</p></div></div>' +
-      '<div class="ab-hero-right"><img class="ab-mascot" src="' + esc(mascot) + '" alt="">' +
-      '<span class="chip about-ver">' + esc(v) + '</span></div>' +
-      '<div class="ab-hero-chips"><span><svg class="ic"><use href="#ic-heart"/></svg>' + esc(ap.luckyWord || '每天进步一点点') + '</span>' +
-      '<span><svg class="ic"><use href="#ic-sticker"/></svg>' + esc(presetName) + ' · ' + (ap.mode === 'dark' ? '夜间' : ap.mode === 'auto' ? '跟随系统' : '日间') + '</span>' +
-      '<span><svg class="ic"><use href="#ic-star"/></svg>' + esc('幸运符号 · ' + symName) + '</span></div>' +
+      '<div class="ab-hero-left"><span class="about-brand about-app-mark">' + appMark + '</span>' +
+      '<div><span class="ab-eyebrow">拾光工作室 · 幼儿园班级工作台</span>' +
+      '<h2>拾光</h2>' +
+      '<p>拾起每一次被肯定的光 · 让班级管理更轻、更有趣</p></div></div>' +
+      '<div class="ab-hero-right"><span class="chip about-ver">' + esc(v) + '</span></div>' +
+      '<div class="ab-hero-chips"><span><svg class="ic"><use href="#ic-screen"/></svg>教室大屏 + 大屏后台</span>' +
+      '<span><svg class="ic"><use href="#ic-sticker"/></svg>软件版本 ' + esc(v) + '</span>' +
+      '<span><svg class="ic"><use href="#ic-shield"/></svg>数据只保存在本机</span></div>' +
       '</section>' +
 
-      '<div class="about-grid about-grid-v3">' +
-      '<section class="panel about-card ab-culture"><div class="p-h"><span class="ic"><svg class="ic"><use href="#ic-home"/></svg></span>' +
-      '<h3>我们的班级文化</h3><div class="right"><button class="btn sm ghost" id="aboutEditId"><svg class="ic"><use href="#ic-edit"/></svg>去完善</button></div></div>' +
-      '<div class="p-b">' + cultureHtml + '</div></section>' +
-
+      '<div class="about-grid about-grid-v3 about-grid-soft">' +
       '<section class="panel about-card"><div class="p-h"><span class="ic"><svg class="ic"><use href="#ic-info"/></svg></span>' +
       '<h3>软件与作者</h3></div><div class="p-b about-kv">' +
+      '<div><span>软件名称</span><b>拾光 · 幼儿园班级工作台</b></div>' +
       '<div><span>作者</span><b>李晓静&陈虎飞</b></div>' +
       '<div><span>当前版本</span><b>' + esc(v) + '</b></div>' +
+      '<div><span>构建日期</span><b>' + esc(A.BUILD_DATE || '') + '</b></div>' +
+      '<div><span>运行模式</span><b>单机本地运行 · 可离线使用</b></div>' +
+      '</div></section>' +
+
+      '<section class="panel about-card"><div class="p-h"><span class="ic"><svg class="ic"><use href="#ic-star"/></svg></span>' +
+      '<h3>功能一览</h3></div><div class="p-b about-feature-list">' +
+      '<span class="chip"><svg class="ic"><use href="#ic-flower"/></svg>小红花与表扬</span>' +
+      '<span class="chip"><svg class="ic"><use href="#ic-group"/></svg>抽签与分组</span>' +
+      '<span class="chip"><svg class="ic"><use href="#ic-timer"/></svg>倒计时</span>' +
+      '<span class="chip"><svg class="ic"><use href="#ic-calendar"/></svg>点名与值日</span>' +
+      '<span class="chip"><svg class="ic"><use href="#ic-gift"/></svg>礼物屋</span>' +
+      '<span class="chip"><svg class="ic"><use href="#ic-cog"/></svg>主题与语音</span>' +
+      '<div class="small muted" style="margin-top:10px">当前皮肤：' + esc(presetName) + ' · ' +
+      (ap.mode === 'dark' ? '夜间' : ap.mode === 'auto' ? '跟随系统' : '日间') + '。班级名称、标志、宗旨与幸运元素请在「设置」里修改。</div>' +
       '</div></section>' +
 
       '<section class="panel about-card ab-update"><div class="p-h"><span class="ic"><svg class="ic"><use href="#ic-refresh"/></svg></span>' +

@@ -15,7 +15,7 @@
   var attached = false;
 
   var LABELS = {
-    kidwall: '总览', show: '今日展示', attend: '签到', duty: '值日', water: '喝水',
+    kidwall: '总览', show: '今日展示', attend: '点名', duty: '值日', water: '喝水',
     pick: '抽签', group: '分组', gift: '礼物屋', praise: '表扬', cd: '倒计时'
   };
 
@@ -299,8 +299,8 @@
         var just = justId && String(c.id) === String(justId);
         return '<button type="button" class="kcell' + (st === 'ok' ? ' done' : '') + (just ? ' just' : '') + '" data-cid="' + c.id + '">' +
           kidAvatar(c) + '<span class="knm">' + esc(c.name) + '</span>' +
-          (st === 'ok' ? '<span class="ktag"><svg class="ic"><use href="#ic-check"/></svg>已签到</span>'
-            : st === 'leave' ? '<span class="ktag muted">今天请假</span>' : '<span class="ktag">点我签到</span>') +
+          (st === 'ok' ? '<span class="ktag"><svg class="ic"><use href="#ic-check"/></svg>已点到</span>'
+            : st === 'leave' ? '<span class="ktag muted">今天请假</span>' : '<span class="ktag">点我答到</span>') +
           '</button>';
       }).join('') + '</div>';
     layer.classList.add('open');
@@ -471,7 +471,7 @@
   /** 教室端底部图标：签到 / 值日 / 喝水一律走儿童面板（展示与互动模式一致），其余交给页面路由 */
   function handleKidTab(b) {
     var r = b.dataset.r;
-    if (r === 'attend') { kidAttend(); speak('小朋友们，我们来签到啦！｜找到自己的小头像，轻轻点一下。', { mood: 'invite' }); }
+    if (r === 'attend') { kidAttend(); speak('小朋友们，我们来点名啦！｜听到名字，就轻轻点一下自己的小头像。', { mood: 'invite' }); }
     else if (r === 'duty') { kidDuty(); speak('今天的值日小帮手是谁呀？｜点一点你的小头像来报名吧！', { mood: 'invite' }); }
     else if (r === 'water') { kidWater(); speak('小朋友们，来喝水打卡啦！｜点一下自己的小头像，记下一杯水。', { mood: 'invite' }); }
     else return false;
