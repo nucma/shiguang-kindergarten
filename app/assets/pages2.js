@@ -1612,9 +1612,9 @@
     var appMark = '<img class="about-app-mark-img" src="assets/brand/img/logo-128.png" alt="拾光标志" loading="lazy" decoding="async">';
     var presetName = ((window.Theme ? Theme.PRESETS : []).filter(function (p) { return p.k === ap.preset; })[0] || {}).n || '晴空乐园';
 
-    root.innerHTML = head('关于拾光', '关于这款软件本身',
-      '<button class="btn ghost sm" id="aboutBack"><svg class="ic"><use href="#ic-' + backIcon + '"/></svg>返回</button>') +
-      '<div class="about-wrap about-v3 about-soft">' +
+    /* 关于页顶部不再重复一层「关于拾光 / 关于这款软件本身 + 返回」：
+       标题与返回都已经在应用标题栏，这里直接进内容。 */
+    root.innerHTML = '<div class="about-wrap about-v3 about-soft">' +
       '<section class="panel about-hero about-hero-v3">' +
       '<div class="ab-hero-left"><span class="about-brand about-app-mark">' + appMark + '</span>' +
       '<div><span class="ab-eyebrow">拾光工作室 · 幼儿园班级工作台</span>' +
@@ -1679,7 +1679,8 @@
     var ae2 = $('#aboutEditTheme', root);
     if (ae2) ae2.onclick = function () { A.state.stab = 'theme'; A.go('setting'); };
 
-    $('#aboutBack').onclick = function () {
+    var abBtn = $('#aboutBack', root);
+    if (abBtn) abBtn.onclick = function () {
       document.body.classList.remove('about-open');
       if (window.Roles) {
         if (A.role === 'classroom') Roles.start('classroom');
@@ -1687,8 +1688,15 @@
         else Roles.start('teacher');
       } else A.go('overview');
     };
+    /* 日志标签只换列表，不重渲染整页：重渲染会把滚动位置打回页顶，
+       长日志里想对照后面几条时体验极差。 */
     $$('#logTabs button', root).forEach(function (b) {
-      b.onclick = function () { A.state.aboutTab = b.dataset.log; A.go('about'); };
+      b.onclick = function () {
+        A.state.aboutTab = b.dataset.log;
+        $$('#logTabs button', root).forEach(function (x) { x.classList.toggle('on', x === b); });
+        var list = $('#logList', root);
+        if (list) list.innerHTML = logHTML(b.dataset.log);
+      };
     });
     $('#logClear').onclick = function () {
       U.confirm('清空运行日志', '操作日志和错误日志都会删除，且不可恢复。孩子与积分数据不受影响。', function () {

@@ -20,6 +20,85 @@
   }
   function pad(n) { return n < 10 ? '0' + n : '' + n; }
   function timeText(d) { return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+
+  /* ---------------- 点阵时钟：5×7 字模，圆点拼数字 ----------------
+     每个字符一个 5 列 × 7 行的 grid，共 35 个点。
+     数值变化时只点亮发生变化的字符，点亮顺序「字符 → 行 → 列」，
+     每点 delay 递增 14ms（在 CSS 里用 --ci 字符序 + nth-child 行列出）。 */
+  var DOT_FONT = {
+    '0': [14, 17, 17, 17, 17, 17, 14],
+    '1': [4, 12, 4, 4, 4, 4, 14],
+    '2': [14, 17, 1, 2, 4, 8, 31],
+    '3': [31, 2, 4, 2, 1, 17, 14],
+    '4': [2, 6, 10, 18, 31, 2, 2],
+    '5': [31, 16, 30, 1, 1, 17, 14],
+    '6': [6, 8, 16, 30, 17, 17, 14],
+    '7': [31, 1, 2, 4, 8, 8, 8],
+    '8': [14, 17, 17, 14, 17, 17, 14],
+    '9': [14, 17, 17, 15, 1, 2, 12],
+    ':': [0, 4, 4, 0, 4, 4, 0],
+    ' ': [0, 0, 0, 0, 0, 0, 0]
+  };
+  var lastClockStr = '';
+
+  function clockStr(d) { return pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()); }
+
+  /* lit：本字符需要逐点点亮；ci：它在「本次变化」里排第几个（决定字符级延迟）。
+     不传 ci 时回落 0，保证单个字符也能正常亮。 */
+  function dotCharHTML(ch, lit, ci) {
+    var rows = DOT_FONT[ch] || DOT_FONT[' '];
+    var cells = '';
+    for (var r = 0; r < 7; r++) {
+      for (var k = 0; k < 5; k++) {
+        var on = (rows[r] >> (4 - k)) & 1;
+        cells += on ? '<i class="on' + (lit ? ' lit' : '') + '"></i>' : '<i></i>';
+      }
+    }
+    var style = (lit && ci) ? ' style="--ci:' + ci + '"' : '';
+    return '<span class="dc"' + style + '>' + cells + '</span>';
+  }
+
+  function clockAria(t) {
+    var hh = t.slice(0, 2).replace(/^0/, '') || '0';
+    var mm = t.slice(3, 5).replace(/^0/, '') || '0';
+    var ss = t.slice(6).replace(/^0/, '') || '0';
+    return '当前时间 ' + hh + ' 时 ' + mm + ' 分 ' + ss + ' 秒';
+  }
+
+  /* 首帧与重建一律静态直出：点亮的动画只属于「数值变化」，
+     否则重建时整排点都要等自己那一段 delay 才显现，会出现只看到前两位数字的怪画面。 */
+  function dotClockHTML(d) {
+    var t = clockStr(d);
+    var out = '';
+    for (var c = 0; c < t.length; c++) out += dotCharHTML(t.charAt(c), false);
+    lastClockStr = t;
+    return '<span class="amb-clock dot-clock" role="img" aria-label="' + esc(clockAria(t)) + '">' + out + '</span>';
+  }
+
+  /** 每秒只重建发生变化的字符（最多 2 个），其余复用，避免整块重排 */
+  function tickClock() {
+    var host = document.getElementById('sgAmbient');
+    if (!host) return false;
+    var el = host.querySelector('.amb-clock.dot-clock');
+    var d = new Date();
+    var t = clockStr(d);
+    if (!el) return false;
+    var spans = el.querySelectorAll('.dc');
+    if (spans.length !== t.length) {
+      el.outerHTML = dotClockHTML(d);
+      return true;
+    }
+    var seq = 0;
+    for (var i = 0; i < t.length; i++) {
+      if (t.charAt(i) !== lastClockStr.charAt(i)) {
+        spans[i].outerHTML = dotCharHTML(t.charAt(i), true, seq);
+        seq++;
+      }
+    }
+    lastClockStr = t;
+    el.setAttribute('aria-label', clockAria(t));
+    return true;
+  }
   function dateText(d) {
     var wk = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][d.getDay()];
     return (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + wk;
@@ -35,17 +114,26 @@
 
   function weatherMeta(code) {
     code = Number(code);
-    if (code === 0) return { t: '晴', ic: 'sun' };
-    if (code === 1 || code === 2) return { t: '多云', ic: 'cloud' };
-    if (code === 3) return { t: '阴', ic: 'cloud' };
-    if (code === 45 || code === 48) return { t: '有雾', ic: 'cloud' };
-    if (code >= 51 && code <= 57) return { t: '毛毛雨', ic: 'water' };
-    if (code >= 61 && code <= 67) return { t: '下雨', ic: 'water' };
-    if (code >= 71 && code <= 77) return { t: '下雪', ic: 'cloud' };
-    if (code >= 80 && code <= 82) return { t: '阵雨', ic: 'water' };
-    if (code >= 85 && code <= 86) return { t: '阵雪', ic: 'cloud' };
-    if (code >= 95) return { t: '雷雨', ic: 'warn' };
-    return { t: '天气', ic: 'cloud' };
+    if (code === 0) return { t: '晴', ic: 'sun', fx: 'clear' };
+    if (code === 1) return { t: '晴间多云', ic: 'cloud', fx: 'partly' };
+    if (code === 2) return { t: '多云', ic: 'cloud', fx: 'partly' };
+    if (code === 3) return { t: '阴', ic: 'cloud', fx: 'cloudy' };
+    if (code === 45 || code === 48) return { t: '有雾', ic: 'cloud', fx: 'fog' };
+    if (code >= 51 && code <= 57) return { t: '毛毛雨', ic: 'water', fx: 'rain' };
+    if (code >= 61 && code <= 67) return { t: '下雨', ic: 'water', fx: 'rain' };
+    if (code >= 71 && code <= 77) return { t: '下雪', ic: 'cloud', fx: 'snow' };
+    if (code >= 80 && code <= 82) return { t: '阵雨', ic: 'water', fx: 'rain' };
+    if (code >= 85 && code <= 86) return { t: '阵雪', ic: 'cloud', fx: 'snow' };
+    if (code >= 95) return { t: '雷雨', ic: 'warn', fx: 'storm' };
+    return { t: '天气', ic: 'cloud', fx: 'none' };
+  }
+
+  /* 背景跟着真实天气走：晴出暖光、阴出云影、雨雪出粒子 */
+  function paintWeatherBg(city, wx) {
+    var fx = 'none';
+    if (wx && wx.city === city) fx = weatherMeta(wx.code).fx;
+    if (window.WeatherFX) window.WeatherFX.set(fx);
+    else document.body.setAttribute('data-wx', fx);
   }
 
   function weatherHtml(city, wx, loading, err) {
@@ -89,12 +177,14 @@
     var wx = cached && cached.city === city ? cached : null;
     var need = !wx || (Date.now() - (wx.at || 0) > CACHE_MS);
     var d = new Date();
+    var clockHTML = isClassroom ? dotClockHTML(d) : '<span class="amb-clock">' + timeText(d) + '</span>';
     host.innerHTML =
-      '<span class="amb-clock">' + timeText(d) + '</span>' +
+      clockHTML +
       '<span class="amb-date">' + dateText(d) + '</span>' +
       '<span class="amb-sep"></span>' +
       '<span class="amb-place"><svg class="ic"><use href="#ic-home"/></svg><b>' + esc(city) + '</b></span>' +
       weatherHtml(city, wx, need && !wx, false);
+    paintWeatherBg(city, wx);
     if (need && !wxLoading && Date.now() - lastFailAt > 300000) fetchWeather(city);
   }
 
@@ -124,11 +214,19 @@
 
   function mount() {
     if (timer) { clearInterval(timer); timer = null; }
+    lastClockStr = '';
     paint();
+    var lastMin = timeText(new Date());
     timer = setInterval(function () {
-      // 时间分钟级刷新；角色或页面重建后自动补挂
-      paint();
-    }, 20000);
+      // 教室大屏：点阵时钟带秒，每秒只补变化的字符
+      if (document.body && /\brole-classroom\b/.test(document.body.className)) {
+        if (!tickClock()) paint();
+        return;
+      }
+      // 教师端侧栏只到分钟，分钟变了才重绘
+      var now = timeText(new Date());
+      if (now !== lastMin) { lastMin = now; paint(); }
+    }, 1000);
   }
   function refresh() { lastCity = ''; paint(); }
 

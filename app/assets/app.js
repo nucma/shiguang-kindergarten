@@ -4,7 +4,7 @@
 (function () {
   var S = Store, U = UI, esc = UI.esc, $ = UI.$, $$ = UI.$$;
   /* 全端唯一版本号：侧栏、关于页、更新检测都读这一处，别再散落写死 */
-  var APP_VERSION = 'v2.0.2';
+  var APP_VERSION = 'v2.0.3';
   window.APP_VERSION = APP_VERSION;
   var App = {
     VERSION: APP_VERSION,
@@ -182,6 +182,9 @@
   function mountChrome(v) {
     var main = $('#main'); if (!main) return;
     clearChrome();
+    /* 关于页自带整块 hero，标题又已经在应用标题栏，不再挂一条重复的页面顶栏；
+       侧栏自带的收起按钮（.nav-fold）已经能完成同一件事，这条高度让给内容。 */
+    if (App.route === 'about') return;
     var chrome = document.createElement('div');
     chrome.id = 'pageChrome'; chrome.className = 'page-chrome';
     var hid = document.documentElement.classList.contains('nav-hidden');
@@ -212,9 +215,46 @@
     catch (e) { /* file:// 或受限环境忽略，不影响页面切换 */ }
   }
 
-  function go(r) {
+  /* ---------------- 页面历史（标题栏的 ← → ⌂ 用） ----------------
+     只在真正换页时入栈；前进/后退的重放走 replay 分支，不再重复入栈。 */
+  var HIST = { stack: [], idx: -1 };
+  App.hist = HIST;
+  function syncNavBtns() {
+    if (window.DesktopShell && DesktopShell.syncNav) DesktopShell.syncNav();
+  }
+  function pushHist(r) {
+    if (HIST.idx >= 0 && HIST.stack[HIST.idx] === r) { syncNavBtns(); return; }
+    HIST.stack = HIST.stack.slice(0, HIST.idx + 1);
+    HIST.stack.push(r);
+    if (HIST.stack.length > 60) HIST.stack.shift();
+    HIST.idx = HIST.stack.length - 1;
+    syncNavBtns();
+  }
+  App.back = function () {
+    if (HIST.idx <= 0) return false;
+    HIST.idx--;
+    go(HIST.stack[HIST.idx], true);
+    return true;
+  };
+  App.forward = function () {
+    if (HIST.idx >= HIST.stack.length - 1) return false;
+    HIST.idx++;
+    go(HIST.stack[HIST.idx], true);
+    return true;
+  };
+  App.home = function () {
+    var classroom = /(^|\s)role-classroom(\s|$)/.test(document.body.className || '');
+    go(classroom ? 'kidwall' : 'overview');
+  };
+
+  function go(r, replay) {
     if (r === 'tree') r = 'score';          // 历史 hash / 残留调用兜底：不再有空页
     if (!r || !App.pages[r]) r = 'overview';
+    /* 同一条路由重渲染（比如关于页切「操作日志 / 错误日志」）保留滚动位置：
+       否则点一下日志标签就跳回页顶，长页面里根本没法对照后面的记录。 */
+    var sameRoute = App.route === r;
+    var keepTop = sameRoute ? (($('#main') || {}).scrollTop || 0) : 0;
+    if (!replay) pushHist(r);
     App.route = r; App.sel = {};
     document.body.dataset.route = r;
     document.body.classList.remove('page-tree');
@@ -228,8 +268,13 @@
     if (window.Theme && Theme.apply) Theme.apply();
     if (window.Ambient && Ambient.paint) Ambient.paint();
     syncHash(r);
-    window.scrollTo(0, 0);
-    var m = $('#main'); if (m) m.scrollTop = 0;   // 现在 .main 才是滚动容器
+    var m = $('#main');
+    if (keepTop) {
+      if (m) m.scrollTop = keepTop;
+    } else {
+      window.scrollTo(0, 0);
+      if (m) m.scrollTop = 0;   // 现在 .main 才是滚动容器
+    }
     if (window.SG && window.SG.syncResizer) window.SG.syncResizer();
     if (r !== 'about' && App.log) App.log('页面', r);
   }
@@ -594,14 +639,11 @@
   function wbCrumb(cid, dim) {
     var v = $('#view'); if (!v || $('.wb-crumb', v)) return;
     var c = S.child(cid);
+    /* 只留一行路径：返回已经在应用标题栏，页面里再放一颗「返回表扬」既占高度又和顶栏重复 */
     var bar = document.createElement('div');
-    bar.className = 'wb-crumb';
-    bar.innerHTML = '<button type="button" class="wb-crumb-back" data-wb-back>' +
-      '<svg class="ic"><use href="#ic-prev"/></svg>返回表扬</button>' +
-      '<span class="wb-crumb-path">表扬 › ' + esc(c ? c.name : '') + (dim ? ' › ' + esc(dim) : '') + '</span>' +
-      '<span class="wb-crumb-src">从表扬页的「' + esc(dim || '孩子详情') + '」进来</span>';
+    bar.className = 'wb-crumb wb-crumb-slim';
+    bar.innerHTML = '<span class="wb-crumb-path">表扬 › ' + esc(c ? c.name : '') + (dim ? ' › ' + esc(dim) : '') + '</span>';
     v.insertBefore(bar, v.firstChild);
-    $('.wb-crumb-back', bar).onclick = wbReturn;
   }
   function wbMark(cid) {
     var t = $$('[data-cid="' + cid + '"]', $('#view'))[0];

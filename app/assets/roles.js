@@ -473,8 +473,22 @@
     bar.innerHTML = tabs.map(function (t) {
       var illus = window.GlyphIllusHTML ? window.GlyphIllusHTML('ic-' + t[2], 'ic ct-illus') : null;
       return '<button data-r="' + t[0] + '">' + (illus || '<svg class="ic"><use href="#ic-' + t[2] + '"/></svg>') + t[1] + '</button>';
-    }).join('');
+    }).join('') +
+      /* 收起把手：贴在底栏右端，收起后底部中央会出现小浮钮再打开 */
+      '<button type="button" class="ctabs-fold" id="ctabsFold" aria-label="收起底部导航" title="收起底部导航">' +
+      '<span class="cf-grip"></span><span class="cf-arrow"></span></button>';
     document.body.appendChild(bar);
+    /* 收起后的重开入口：必须一直留在底部，否则底栏就「没了」 */
+    if (!$('#ctabsReopen')) {
+      var reopen = document.createElement('button');
+      reopen.type = 'button';
+      reopen.id = 'ctabsReopen';
+      reopen.className = 'ctabs-reopen';
+      reopen.setAttribute('aria-label', '展开底部导航');
+      reopen.title = '展开底部导航';
+      reopen.innerHTML = '<span class="cr-arrow"></span><b>导航</b>';
+      document.body.appendChild(reopen);
+    }
     var decor = document.createElement('div');
     decor.className = 'sg-decor';
     decor.setAttribute('aria-hidden', 'true');
@@ -532,6 +546,30 @@
         setTimeout(markReadonly, 20);
       });
     };
+
+    /* 底栏折叠：收起 / 展开都记住，下次打开还是上次的样子 */
+    var TABS_KEY = 'sg_ctabs_collapsed';
+    function setTabsCollapsed(off, persist) {
+      document.body.classList.toggle('tabs-collapsed', !!off);
+      var fold = $('#ctabsFold');
+      if (fold) {
+        fold.setAttribute('aria-expanded', off ? 'false' : 'true');
+        fold.setAttribute('aria-label', off ? '展开底部导航' : '收起底部导航');
+        fold.title = off ? '展开底部导航' : '收起底部导航';
+      }
+      var ro = $('#ctabsReopen');
+      if (ro) ro.setAttribute('aria-expanded', off ? 'false' : 'true');
+      if (persist !== false) { try { localStorage.setItem(TABS_KEY, off ? '1' : '0'); } catch (e) { } }
+      if (window.ClassroomMode && ClassroomMode.syncReserve) ClassroomMode.syncReserve();
+      else window.dispatchEvent(new Event('resize'));
+    }
+    var foldBtn = $('#ctabsFold', bar);
+    if (foldBtn) foldBtn.onclick = function (e) { e.stopPropagation(); setTabsCollapsed(true); };
+    var reopenBtn = $('#ctabsReopen');
+    if (reopenBtn) reopenBtn.onclick = function () { setTabsCollapsed(false); };
+    var savedCollapsed = false;
+    try { savedCollapsed = localStorage.getItem(TABS_KEY) === '1'; } catch (e) { }
+    setTabsCollapsed(savedCollapsed, false);
     var ab = $('#aboutOpen', tag);
     if (ab) ab.onclick = openAbout;
     var tt = $('#toTeacher');

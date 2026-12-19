@@ -677,6 +677,7 @@
   window.ClassroomMode = {
     attach: attach,
     apply: apply,
+    syncReserve: syncReserve,
     speak: speak,
     previewVoice: previewVoice,
     zhVoices: zhVoices,

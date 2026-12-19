@@ -1,0 +1,453 @@
+/* =========================================================
+   ui-v21.css · 第 21 轮：点阵时钟 / 底栏折叠 / 滚动条 / 表单 / 关于页
+   最后加载，只做增量覆盖，不改既有盒尺寸的语义
+   ========================================================= */
+
+/* =========================================================
+   1. 左上角点阵时钟（5 列 × 7 行，圆点拼数字）
+   ========================================================= */
+.dot-clock {
+  --dot: 3.2px;
+  --dotgap: 1.2px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+  color: var(--ink, #2E2A26);
+  line-height: 1;
+  /* 冒号两侧留一点缝，读起来不粘 */
+}
+.dot-clock .dc {
+  display: grid;
+  grid-template-columns: repeat(5, var(--dot));
+  grid-auto-rows: var(--dot);
+  gap: var(--dotgap);
+  flex: none;
+}
+.dot-clock .dc:nth-child(3),
+.dot-clock .dc:nth-child(6) { margin: 0 1px; }
+
+.dot-clock .dc i {
+  display: block;
+  border-radius: 50%;
+  background: transparent;
+}
+.dot-clock .dc i.on {
+  background: currentColor;
+  box-shadow: 0 0 4px color-mix(in srgb, currentColor 45%, transparent);
+}
+
+/* 字符序：由 JS 在变化的 .dc 上写 inline --ci（本次变化的第几个字符），
+   这里只给默认值。字符步长 90ms：一个字符 35 点 × 14ms 才 490ms，
+   若按 490ms 排字符，秒个位要等 3.5s 才亮完，读秒会滞后。 */
+.dot-clock .dc { --ci: 0; }
+
+/* 行序：每行 5 格，行内 delay 递增 5×14ms */
+.dot-clock .dc i:nth-child(-n+5) { --rd: 0ms; }
+.dot-clock .dc i:nth-child(n+6):nth-child(-n+10) { --rd: 70ms; }
+.dot-clock .dc i:nth-child(n+11):nth-child(-n+15) { --rd: 140ms; }
+.dot-clock .dc i:nth-child(n+16):nth-child(-n+20) { --rd: 210ms; }
+.dot-clock .dc i:nth-child(n+21):nth-child(-n+25) { --rd: 280ms; }
+.dot-clock .dc i:nth-child(n+26):nth-child(-n+30) { --rd: 350ms; }
+.dot-clock .dc i:nth-child(n+31):nth-child(-n+35) { --rd: 420ms; }
+
+/* 列序：每列 14ms */
+.dot-clock .dc i:nth-child(5n+1) { --cd: 0ms; }
+.dot-clock .dc i:nth-child(5n+2) { --cd: 14ms; }
+.dot-clock .dc i:nth-child(5n+3) { --cd: 28ms; }
+.dot-clock .dc i:nth-child(5n+4) { --cd: 42ms; }
+.dot-clock .dc i:nth-child(5n) { --cd: 56ms; }
+
+/* 只有发生变化的字符才点亮：字符 → 行 → 列，逐点 14ms */
+.dot-clock .dc i.lit {
+  animation: dotLit .34s cubic-bezier(.2, 1.5, .4, 1) both;
+  animation-delay: calc(var(--ci, 0) * 90ms + var(--rd, 0ms) + var(--cd, 0ms));
+}
+/* 起点不要缩到看不见：秒个位每秒都在重播，整位数字「先消失再亮」会读不出数 */
+@keyframes dotLit {
+  0% { transform: scale(.62); opacity: .5; }
+  55% { transform: scale(1.22); opacity: 1; box-shadow: 0 0 7px color-mix(in srgb, currentColor 62%, transparent); }
+  100% { transform: scale(1); opacity: 1; box-shadow: 0 0 3px color-mix(in srgb, currentColor 42%, transparent); }
+}
+
+/* 大屏胶囊里点阵略放大；窄窗收一档，别把右侧按钮挤走 */
+/* 大屏胶囊里点阵：缩到和日期同一量级（日期 11.5px → 点阵总高约 18px）
+   不能再往小了压：7 行点阵低于 16px 时，1x 屏上圆点只剩 1-2 个物理像素，读不出数字。 */
+body.role-classroom .dot-clock { --dot: 2.05px; --dotgap: .5px; gap: 3.2px; }
+body.role-classroom .dot-clock .dc i.on { box-shadow: 0 0 2.5px color-mix(in srgb, currentColor 40%, transparent); }
+@media (max-width: 1366px) {
+  body.role-classroom .dot-clock { --dot: 1.85px; --dotgap: .46px; gap: 2.8px; }
+}
+@media (max-width: 1180px) {
+  body.role-classroom .dot-clock { --dot: 1.6px; --dotgap: .42px; gap: 2.4px; }
+}
+
+/* 减少动态：直接静态直出，不做逐点亮 */
+@media (prefers-reduced-motion: reduce) {
+  .dot-clock .dc i.lit { animation: none; }
+}
+
+/* =========================================================
+   2. 滚动条：教室大屏与教师端主区统一成一条细奶油条
+   ========================================================= */
+body.role-classroom .main::-webkit-scrollbar,
+body.role-teacher .main::-webkit-scrollbar,
+#view::-webkit-scrollbar { width: 10px; height: 10px; }
+
+body.role-classroom .main::-webkit-scrollbar-track,
+body.role-teacher .main::-webkit-scrollbar-track,
+#view::-webkit-scrollbar-track {
+  background: transparent;
+  margin: 14px 0;
+}
+body.role-classroom .main::-webkit-scrollbar-thumb,
+body.role-teacher .main::-webkit-scrollbar-thumb,
+#view::-webkit-scrollbar-thumb {
+  border-radius: 99px;
+  background: rgba(206, 168, 132, .55);
+  border: 3px solid transparent;
+  background-clip: padding-box;
+}
+body.role-classroom .main::-webkit-scrollbar-thumb:hover,
+body.role-teacher .main::-webkit-scrollbar-thumb:hover,
+#view::-webkit-scrollbar-thumb:hover {
+  background: rgba(184, 138, 100, .85);
+  background-clip: padding-box;
+}
+body.role-classroom .main,
+body.role-teacher .main { scrollbar-width: thin; scrollbar-color: rgba(206, 168, 132, .55) transparent; }
+
+/* 内容还有下半截时，底边给一条柔和渐隐，提示「下面还有」 */
+body.role-classroom .main {
+  --scroll-hint: linear-gradient(180deg, rgba(255, 253, 248, 0) 0%, rgba(255, 253, 248, .82) 100%);
+}
+
+/* =========================================================
+   3. 表单：填写框统一成纸质输入槽
+   ========================================================= */
+body .inp,
+body input[type="text"],
+body input[type="number"],
+body input[type="password"],
+body input[type="search"],
+body input[type="date"],
+body textarea,
+body .sel,
+body select {
+  border-radius: 12px !important;
+  border: 1.5px solid rgba(214, 189, 162, .75) !important;
+  background: #FFFDF9 !important;
+  box-shadow:
+    inset 0 2px 3px rgba(160, 128, 96, .09),
+    0 1px 0 rgba(255, 255, 255, .9) !important;
+  padding: 9px 12px !important;
+  font-size: 13.5px;
+  color: var(--ink, #2E2A26);
+  transition: border-color .16s ease, box-shadow .16s ease, background .16s ease;
+}
+body .inp:hover,
+body input[type="text"]:hover,
+body input[type="number"]:hover,
+body input[type="password"]:hover,
+body input[type="search"]:hover,
+body input[type="date"]:hover,
+body textarea:hover,
+body .sel:hover,
+body select:hover { border-color: rgba(198, 166, 132, .95) !important; }
+
+body .inp:focus,
+body input[type="text"]:focus,
+body input[type="number"]:focus,
+body input[type="password"]:focus,
+body input[type="search"]:focus,
+body input[type="date"]:focus,
+body textarea:focus,
+body .sel:focus,
+body select:focus {
+  outline: none !important;
+  border-color: var(--red, #C97C7E) !important;
+  background: #fff !important;
+  box-shadow:
+    inset 0 2px 3px rgba(160, 128, 96, .07),
+    0 0 0 3.5px color-mix(in srgb, var(--red, #C97C7E) 22%, transparent) !important;
+}
+body input::placeholder,
+body textarea::placeholder { color: rgba(122, 110, 98, .62); }
+
+body[data-theme-mode="dark"] .inp,
+body[data-theme-mode="dark"] input[type="text"],
+body[data-theme-mode="dark"] input[type="number"],
+body[data-theme-mode="dark"] input[type="password"],
+body[data-theme-mode="dark"] input[type="search"],
+body[data-theme-mode="dark"] input[type="date"],
+body[data-theme-mode="dark"] textarea,
+body[data-theme-mode="dark"] .sel,
+body[data-theme-mode="dark"] select {
+  background: rgba(38, 36, 54, .9) !important;
+  border-color: rgba(120, 112, 150, .6) !important;
+  color: #EFEAF6;
+  box-shadow: inset 0 2px 3px rgba(0, 0, 0, .28) !important;
+}
+body[data-theme-mode="dark"] .inp:focus,
+body[data-theme-mode="dark"] input:focus,
+body[data-theme-mode="dark"] textarea:focus,
+body[data-theme-mode="dark"] select:focus {
+  border-color: #B79BE0 !important;
+  box-shadow: 0 0 0 3.5px rgba(183, 155, 224, .26) !important;
+}
+
+/* =========================================================
+   3.5 底部互动区可收起 / 可展开
+   ========================================================= */
+.ctabs { isolation: isolate; }
+
+/* 收起把手：贴在底栏右上角，不占按钮位置 */
+.ctabs .ctabs-fold {
+  position: absolute;
+  right: 6px;
+  top: 4px;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, .92);
+  background: rgba(255, 253, 248, .82);
+  box-shadow: 0 2px 6px -2px rgba(120, 82, 56, .38);
+  cursor: pointer;
+  z-index: 4;
+  transition: background .16s ease, transform .16s ease;
+}
+.ctabs .ctabs-fold:hover { background: #fff; transform: translateY(1px); }
+.ctabs .ctabs-fold:focus-visible { outline: 3px solid rgba(201, 124, 126, .45); outline-offset: 2px; }
+.ctabs .ctabs-fold .cf-grip { display: none; }
+.ctabs .ctabs-fold .cf-arrow {
+  width: 8px; height: 8px;
+  border-right: 2.2px solid #8A7261;
+  border-bottom: 2.2px solid #8A7261;
+  transform: rotate(45deg) translate(-1.5px, -1.5px);
+  border-radius: 0 1px 0 0;
+}
+
+/* 收起状态 */
+body.tabs-collapsed .ctabs { display: none !important; }
+/* 收起后把底栏原本占的高度真正还给内容区：
+   cartoon.css 里 kids-mode 的 --ctabs-reserve 默认 112px，只把 inline 变量删掉是回落到 112，
+   所以这里必须显式压到「重开按钮 + 一点呼吸」的高度 */
+body.tabs-collapsed.role-classroom.kids-mode { --ctabs-reserve: 38px; }
+body.tabs-collapsed.role-classroom .app,
+body.tabs-collapsed.role-classroom.kids-mode .app { padding-bottom: 14px !important; }
+body.tabs-collapsed.role-classroom .main,
+body.tabs-collapsed.role-classroom.kids-mode .main { padding-bottom: 42px !important; }
+
+/* 收起后底部的重开入口 */
+.ctabs-reopen {
+  position: fixed;
+  left: 50%;
+  bottom: 0;
+  transform: translateX(-50%);
+  z-index: 62;
+  display: none;
+  align-items: center;
+  gap: 7px;
+  height: 30px;
+  padding: 0 15px 0 12px;
+  border: 1.5px solid rgba(214, 189, 162, .85);
+  border-bottom: 0;
+  border-radius: 14px 14px 0 0;
+  background: rgba(255, 253, 248, .97);
+  box-shadow: 0 -4px 12px -5px rgba(120, 82, 56, .34);
+  color: #7A6552;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .02em;
+  cursor: pointer;
+}
+.ctabs-reopen .cr-arrow {
+  width: 8px; height: 8px;
+  border-right: 2.2px solid #8A7261;
+  border-bottom: 2.2px solid #8A7261;
+  transform: rotate(-135deg) translate(-2px, -2px);
+}
+body.tabs-collapsed .ctabs-reopen { display: flex; }
+body.tabs-collapsed .ctabs-reopen:hover { background: #fff; }
+body.tabs-collapsed .ctabs-reopen:focus-visible { outline: 3px solid rgba(201, 124, 126, .45); outline-offset: 2px; }
+
+/* =========================================================
+   7. 天气背景层（真实天气驱动）
+   #wxTint 只做色调，#wxFx 画粒子；两者都在内容之前，不拦截点击。
+   ========================================================= */
+#wxTint,
+#wxFx {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  transition: background .8s ease;
+}
+#wxFx { display: block; }
+#wxTint { z-index: 0; }
+/* 雨雪落在页面最上层（像隔着窗户），云雾光只铺在内容底下，别糊住字 */
+#wxFx { z-index: 4; }
+body[data-wx="cloudy"] #wxFx,
+body[data-wx="partly"] #wxFx,
+body[data-wx="fog"] #wxFx,
+body[data-wx="clear"] #wxFx,
+body[data-wx="none"] #wxFx { z-index: 0; }
+
+body[data-wx="rain"] #wxTint { background: linear-gradient(180deg, rgba(118, 154, 196, .16), rgba(88, 122, 160, .07)); }
+body[data-wx="storm"] #wxTint { background: linear-gradient(180deg, rgba(78, 92, 132, .26), rgba(58, 70, 104, .13)); }
+body[data-wx="snow"] #wxTint { background: linear-gradient(180deg, rgba(196, 220, 244, .26), rgba(228, 240, 252, .12)); }
+body[data-wx="fog"] #wxTint { background: linear-gradient(180deg, rgba(212, 216, 220, .3), rgba(236, 238, 240, .16)); }
+body[data-wx="cloudy"] #wxTint { background: linear-gradient(180deg, rgba(176, 190, 208, .16), rgba(206, 216, 228, .08)); }
+body[data-wx="partly"] #wxTint { background: linear-gradient(180deg, rgba(255, 236, 196, .1), rgba(255, 246, 220, .04)); }
+body[data-wx="clear"] #wxTint { background: linear-gradient(180deg, rgba(255, 226, 164, .14), rgba(255, 244, 214, .05)); }
+
+/* 暗色主题下不要糊上一层奶白：改成压暗 */
+body[data-theme-mode="dark"][data-wx="rain"] #wxTint { background: linear-gradient(180deg, rgba(40, 62, 92, .3), rgba(24, 36, 56, .16)); }
+body[data-theme-mode="dark"][data-wx="storm"] #wxTint { background: linear-gradient(180deg, rgba(26, 32, 56, .42), rgba(16, 20, 36, .24)); }
+body[data-theme-mode="dark"][data-wx="snow"] #wxTint { background: linear-gradient(180deg, rgba(64, 78, 104, .3), rgba(34, 44, 62, .16)); }
+body[data-theme-mode="dark"][data-wx="fog"] #wxTint { background: linear-gradient(180deg, rgba(70, 76, 88, .3), rgba(38, 42, 52, .16)); }
+body[data-theme-mode="dark"][data-wx="cloudy"] #wxTint { background: linear-gradient(180deg, rgba(52, 62, 84, .26), rgba(30, 36, 52, .14)); }
+body[data-theme-mode="dark"][data-wx="clear"] #wxTint { background: linear-gradient(180deg, rgba(96, 70, 40, .18), rgba(44, 34, 24, .08)); }
+
+/* 晴天的暖光更贴一点：把背景装饰的太阳也调亮 */
+body[data-wx="clear"] .sg-decor .d-sun { filter: brightness(1.08) saturate(1.06); }
+body[data-wx="rain"] .sg-decor,
+body[data-wx="storm"] .sg-decor { filter: saturate(.82) brightness(.96); }
+
+/* =========================================================
+   6. 标题栏里的页面导航（返回 / 前进 / 主页）
+   ========================================================= */
+#sg-shell .sg-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: 10px;
+  padding-left: 10px;
+  border-left: 1px solid rgba(140, 120, 100, .16);
+  flex: 0 0 auto;
+  -webkit-app-region: no-drag;
+}
+#sg-shell .sg-nb {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: #7C6E60;
+  cursor: pointer;
+  transition: background .14s ease, color .14s ease;
+}
+#sg-shell .sg-nb svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#sg-shell .sg-nb:hover:not(:disabled) { background: rgba(201, 124, 126, .12); color: #B4696B; }
+#sg-shell .sg-nb:active:not(:disabled) { background: rgba(201, 124, 126, .2); }
+#sg-shell .sg-nb:focus-visible { outline: 2px solid rgba(201, 124, 126, .5); outline-offset: 1px; }
+#sg-shell .sg-nb:disabled { opacity: .32; cursor: default; }
+html[data-theme-mode="dark"] #sg-shell .sg-nav,
+body[data-theme-mode="dark"] #sg-shell .sg-nav { border-left-color: rgba(255, 255, 255, .14); }
+body[data-theme-mode="dark"] #sg-shell .sg-nb { color: #CDBFAE; }
+body[data-theme-mode="dark"] #sg-shell .sg-nb:hover:not(:disabled) { background: rgba(255, 255, 255, .1); color: #F0D8C4; }
+
+/* 面包屑精简版：只有一行路径，高度收到最小 */
+.wb-crumb.wb-crumb-slim {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 0;
+  padding: 5px 12px;
+  margin: 0 0 8px;
+  border-radius: 10px;
+  background: var(--paper, #fff);
+  border: 1px solid var(--line, #E3E8F0);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink2, #5C6880);
+}
+
+/* =========================================================
+   4.5 右上角「后台」并入顶栏同排按钮体系
+   （原来单独一版粉底实心按钮，跟旁边白纸胶囊不是一套）
+   ========================================================= */
+#toTeacher.cdev-admin-fab {
+  height: 34px !important;
+  min-height: 34px !important;
+  padding: 0 13px !important;
+  border-radius: 999px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  line-height: 1 !important;
+  white-space: nowrap;
+  color: var(--ink2, #5C6880) !important;
+  background: var(--paper, #fff) !important;
+  border: 1.5px solid var(--line, #E3E8F0) !important;
+  box-shadow: 0 2px 0 var(--line, #E3E8F0) !important;
+  transform: none;
+  transition: transform .15s ease, box-shadow .15s ease, border-color .15s ease, background .15s ease, color .15s ease;
+}
+#toTeacher.cdev-admin-fab .ic {
+  width: 16px !important;
+  height: 16px !important;
+  padding: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  color: currentColor !important;
+  flex: none;
+}
+#toTeacher.cdev-admin-fab:hover {
+  color: var(--sg-accent-ink, #2F86C9) !important;
+  background: var(--sg-accent-soft, #EEF6FF) !important;
+  border-color: color-mix(in srgb, var(--sg-accent, #4A9BFF) 55%, var(--line, #E3E8F0)) !important;
+  box-shadow: 0 3px 0 color-mix(in srgb, var(--sg-accent, #4A9BFF) 32%, transparent) !important;
+  transform: translateY(-1px) !important;
+}
+#toTeacher.cdev-admin-fab:active { transform: translateY(1px) !important; box-shadow: 0 1px 0 var(--line, #E3E8F0) !important; }
+#toTeacher.cdev-admin-fab:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--sg-accent, #4A9BFF) 45%, transparent) !important;
+  outline-offset: 2px !important;
+}
+
+/* 与同排按钮对齐：cdevtag 顶在 60px 上（矮屏也是 60，别自己跳一格） */
+html.sg-desktop #toTeacher.cdev-admin-fab { top: 60px !important; }
+html.sg-desktop.sg-fs #toTeacher.cdev-admin-fab { top: 14px !important; }
+
+/* =========================================================
+   4. 关于页：信息卡密度与层级再收一档
+   ========================================================= */.about-v3 .about-hero {
+  border-radius: 24px;
+  padding: 22px 24px;
+}
+.about-v3 .about-hero h2 { letter-spacing: .01em; }
+.about-v3 .about-hero p { margin-top: 2px; line-height: 1.6; }
+.about-v3 .about-grid { gap: 16px; }
+.about-v3 .about-card { border-radius: 20px; overflow: hidden; }
+.about-v3 .about-card .p-h { padding: 12px 16px; }
+.about-v3 .about-card .p-b { padding: 14px 16px; }
+.about-v3 .about-kv > div {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 7px 0;
+  border-bottom: 1px dashed rgba(206, 178, 148, .45);
+}
+.about-v3 .about-kv > div:last-child { border-bottom: 0; }
+.about-v3 .about-kv span { color: var(--ink2); font-size: 12.5px; flex: none; min-width: 72px; }
+.about-v3 .about-kv b { font-weight: 600; font-size: 13px; }
+.about-v3 .about-feature-list .chip { margin: 0 6px 8px 0; }
+.about-v3 .about-logs { border-radius: 20px; }

@@ -1249,7 +1249,8 @@
       '<div class="fsd-confetti" id="fsdConfetti" aria-hidden="true"></div>';
     document.body.appendChild(box);
     hydrateFx(box);
-    requestFS(box);
+    /* 不再自动进入浏览器全屏：全屏会闪一下窗口、还会顶掉教室大屏的底栏。
+       计时器本身仍是铺满应用的大字画面，需要真全屏时点顶栏「全屏」即可。 */
 
     var numEl = box.querySelector('#fsdNum'), barEl = box.querySelector('#fsdTrack'),
       runEl = box.querySelector('#fsdRunner'), spriteEl = box.querySelector('#fsdSprite'),

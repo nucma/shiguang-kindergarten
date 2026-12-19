@@ -45,6 +45,16 @@
         '<span class="sg-logo"><img class="bk-logo" src="assets/brand/img/logo-128.png" alt="拾光"></span>' +
         '<span class="sg-bname">拾光</span>' +
       '</div>' +
+      /* 页面导航（返回 / 前进 / 主页）收进标题栏：页面内不再放返回按钮，
+         把本来就不宽裕的内容区整条让出来。 */
+      '<nav class="sg-nav" id="sg-nav" aria-label="页面导航">' +
+        '<button type="button" class="sg-nb" data-nav="back" title="返回（Alt+←）" aria-label="返回">' +
+          '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5L8 12l6.5 6.5"/></svg></button>' +
+        '<button type="button" class="sg-nb" data-nav="forward" title="前进（Alt+→）" aria-label="前进">' +
+          '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 5.5L16 12l-6.5 6.5"/></svg></button>' +
+        '<button type="button" class="sg-nb" data-nav="home" title="回到主页（Alt+Home）" aria-label="回到主页">' +
+          '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 11.2L12 4.8l7.5 6.4"/><path d="M6.8 10.4v8.2h10.4v-8.2"/></svg></button>' +
+      '</nav>' +
       '<nav class="sg-tabs" id="sg-tabs" aria-label="切换端">' +
         ROLES.map(function (r) {
           return '<button type="button" class="sg-tab" data-role="' + r.key + '">' +
@@ -73,6 +83,25 @@
         } else if (w === 'close') invoke('close');
       });
     });
+
+    // 页面导航：走 App 的页面历史，不再各自 iframe 式地跳转
+    Array.prototype.forEach.call(shell.querySelectorAll('[data-nav]'), function (b) {
+      b.addEventListener('click', function (e) {
+        e.stopPropagation();
+        var k = b.getAttribute('data-nav');
+        if (!window.App) return;
+        if (k === 'back') App.back && App.back();
+        else if (k === 'forward') App.forward && App.forward();
+        else if (k === 'home') App.home && App.home();
+      });
+    });
+    document.addEventListener('keydown', function (e) {
+      if (!e.altKey || !window.App) return;
+      if (e.key === 'ArrowLeft') { e.preventDefault(); App.back && App.back(); }
+      else if (e.key === 'ArrowRight') { e.preventDefault(); App.forward && App.forward(); }
+      else if (e.key === 'Home') { e.preventDefault(); App.home && App.home(); }
+    });
+    syncNav();
 
     // 两端切换：复用 roles.js 的路由，避免重复权限逻辑
     Array.prototype.forEach.call(tabBar.querySelectorAll('.sg-tab'), function (b) {
@@ -111,6 +140,15 @@
     });
   }
 
+  /* 前进/后退/主页的可用态：栈底禁用返回，栈顶禁用前进 */
+  function syncNav() {
+    if (!shell || !window.App || !App.hist) return;
+    var h = App.hist;
+    var back = $('[data-nav="back"]', shell), fwd = $('[data-nav="forward"]', shell);
+    if (back) { back.disabled = h.idx <= 0; back.setAttribute('aria-disabled', h.idx <= 0 ? 'true' : 'false'); }
+    if (fwd) { fwd.disabled = h.idx >= h.stack.length - 1; fwd.setAttribute('aria-disabled', h.idx >= h.stack.length - 1 ? 'true' : 'false'); }
+  }
+
   function syncMaxIcon() {
     var b = shell && $('[data-win="max"]', shell);
     if (!b) return;
@@ -130,7 +168,7 @@
     shell.style.display = on ? 'none' : '';
   });
 
-  window.DesktopShell = { build: build, sync: syncActive };
+  window.DesktopShell = { build: build, sync: syncActive, syncNav: syncNav };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', build);
   else build();
 })();
