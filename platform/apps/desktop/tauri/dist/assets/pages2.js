@@ -1555,8 +1555,6 @@
       '<h3>软件与作者</h3></div><div class="p-b about-kv">' +
       '<div><span>作者</span><b>李晓静&陈虎飞</b></div>' +
       '<div><span>当前版本</span><b>' + esc(v) + '</b></div>' +
-      '<div><span>运行方式</span><span>' + (isDesktop() ? '桌面版 · 数据只在本机' : '本机浏览器 · 数据只在本机') + '</span></div>' +
-      '<div><span>数据与隐私</span><span>孩子数据只保存在这台电脑，不上传任何服务器</span></div>' +
       '</div></section>' +
 
       '<section class="panel about-card ab-update"><div class="p-h"><span class="ic"><svg class="ic"><use href="#ic-refresh"/></svg></span>' +
