@@ -1,7 +1,7 @@
 /* =========================================================
-   classroom-mode.js · 教室端双模式
-   展示模式：给小朋友看的大屏，教师操作收进二级面板
-   互动模式：小朋友自己点，大图标 + 语音提示；点幼儿视图的脸只庆祝播报，不改账本
+   classroom-mode.js · 教室端互动模式
+   默认且唯一使用「互动样式」：底部大图标导航常驻、学生可点头像互动，语音提示随操作触发；
+   原来的「展示 / 操作」切换已移除（展示模式功能重复、操作入口与常驻底栏重复）。
    不依赖外部库；Web Speech 不可用时静默降级
    ========================================================= */
 (function () {
@@ -11,8 +11,7 @@
   }
 
   var KEY = 'sg_classroom_mode';
-  var mode = 'show';
-  var attached = false;
+  var mode = 'kids';
 
   var LABELS = {
     kidwall: '总览', show: '今日展示', attend: '点名', duty: '值日', water: '喝水',
@@ -20,14 +19,9 @@
   };
 
   function readMode() {
-    try {
-      var v = sessionStorage.getItem(KEY);
-      if (v === 'show' || v === 'kids') mode = v;
-    } catch (e) { /* 存储禁用时保持默认 */ }
-  }
-
-  function remember() {
-    try { sessionStorage.setItem(KEY, mode); } catch (e) { /* 忽略 */ }
+    // 旧版本可能在 sessionStorage 里留有 'show'；一律回到互动模式并清掉旧值
+    mode = 'kids';
+    try { sessionStorage.removeItem(KEY); } catch (e) { /* 存储禁用时保持默认 */ }
   }
 
   /* ---------- 中文语音播报（唯一出口）----------
@@ -208,29 +202,15 @@
     speak(text || '小朋友们好！欢迎来到拾光乐园｜今天也要开开心心哦！', { pack: pack || 'auto', style: style || 'full', delay: 60, important: true });
   }
 
-  function syncSwitch() {
-    $$('.mode-switch button[data-mode]').forEach(function (b) {
-      b.classList.toggle('on', b.dataset.mode === mode);
-      b.setAttribute('aria-pressed', b.dataset.mode === mode ? 'true' : 'false');
-    });
-  }
-
   function apply(next, announce) {
-    mode = next === 'kids' ? 'kids' : 'show';
-    document.body.classList.toggle('show-mode', mode === 'show');
-    document.body.classList.toggle('kids-mode', mode === 'kids');
-    syncSwitch();
-    remember();
-    closeKidLayer();
-    if (mode === 'show') closePanel();
-    if (announce) speak(mode === 'kids' ? '小朋友们好！欢迎来到拾光乐园｜动动小手指，我们一起点一点吧！' : '大屏准备好啦！小朋友们快来看呀！');
-  }
-
-  function openPanel() {
+    // 不再切换展示模式：无论外部传什么，教室大屏一律使用互动样式
+    mode = 'kids';
+    document.body.classList.remove('show-mode');
+    document.body.classList.add('kids-mode');
     var bar = $('.ctabs');
-    if (bar) bar.classList.add('open');
-    var t = $('#panelToggle');
-    if (t) t.classList.add('on');
+    if (bar) bar.classList.remove('open');
+    closeKidLayer();
+    if (announce) speak('小朋友们好！欢迎来到拾光乐园｜动动小手指，我们一起点一点吧！');
   }
 
   /* ---------- 互动模式：小朋友自己签到 / 选值日 ---------- */
@@ -629,48 +609,53 @@
     } else showEdit();
   }
 
-  function closePanel() {
-    var bar = $('.ctabs');
-    if (bar) bar.classList.remove('open');
-    var t = $('#panelToggle');
-    if (t) t.classList.remove('on');
+  /* 底部导航实际高度会随窗口宽度/字体/主题换行变化：直接量出来写进 --ctabs-reserve，
+     主区底部永远停在导航栏上方，不靠猜固定像素。 */
+  var reserveRO = null;
+  function syncReserve() {
+    var tabs = $('.ctabs');
+    if (!tabs) { document.body.style.removeProperty('--ctabs-reserve'); return; }
+    var cs = getComputedStyle(tabs);
+    var rect = tabs.getBoundingClientRect();
+    var h = Math.ceil(rect.height || 0);
+    if (!h || cs.display === 'none' || cs.visibility === 'hidden') { document.body.style.removeProperty('--ctabs-reserve'); return; }
+    var bottom = parseFloat(cs.bottom) || 0;
+    document.body.style.setProperty('--ctabs-reserve', Math.max(0, Math.ceil(h + bottom)) + 'px');
   }
+  window.addEventListener('resize', syncReserve);
 
-  /** 在教室端建好底部栏与设备标签后调用一次 */
+  /** 在教室端建好底部栏与设备标签后调用；每次重建教室端顶栏都要重新挂事件与模式 */
   function attach() {
-    if (attached) return;
-    attached = true;
     readMode();
     apply(mode, false);
 
     var tag = $('.cdevtag');
     if (!tag) return;
 
-    var sw = document.createElement('div');
-    sw.className = 'mode-switch';
-    sw.innerHTML =
-      '<button type="button" data-mode="show" title="给小朋友看"><svg class="ic"><use href="#ic-screen"/></svg>展示</button>' +
-      '<button type="button" data-mode="kids" title="小朋友自己点"><svg class="ic"><use href="#ic-users"/></svg>互动</button>' +
-      '<button type="button" id="panelToggle" title="教师操作面板"><svg class="ic"><use href="#ic-cog"/></svg>操作</button>';
-    tag.appendChild(sw);
+    if (reserveRO) { try { reserveRO.disconnect(); } catch (e) { /* 忽略 */ } reserveRO = null; }
+    var navBar = $('.ctabs');
+    if (navBar) {
+      if (window.ResizeObserver) { reserveRO = new ResizeObserver(syncReserve); reserveRO.observe(navBar); }
+      syncReserve();
+      requestAnimationFrame(syncReserve);
+      setTimeout(syncReserve, 260);
+    }
 
-    $$('.mode-switch button[data-mode]', sw).forEach(function (b) {
-      b.onclick = function () { apply(b.dataset.mode, true); };
-    });
-    var pt = $('#panelToggle', sw);
-    if (pt) pt.onclick = function () {
-      if ($('.ctabs') && $('.ctabs').classList.contains('open')) closePanel();
-      else openPanel();
-    };
+    // 顶栏右侧工具位：只留给主题/明暗切换（theme-v3.js 会把 #themeQuick 挂进来），不再放展示/操作切换
+    var tools = $('.cdev-tools', tag);
+    if (!tools) {
+      tools = document.createElement('div');
+      tools.className = 'cdev-tools';
+      tag.appendChild(tools);
+    }
 
-    // 签到/值日/喝水在任何模式下都走儿童面板并拦截教师页面；互动模式其余图标补语音报功能名（capture 早于页面逻辑）
+    // 签到/值日/喝水一律走儿童面板并拦截教师页面；其余图标补语音报功能名（capture 早于页面逻辑）
     var bar = $('.ctabs');
     if (bar) {
       bar.addEventListener('click', function (e) {
         var b = e.target && e.target.closest ? e.target.closest('button[data-r]') : null;
         if (!b) return;
         if (handleKidTab(b)) { e.stopPropagation(); e.preventDefault(); return; }
-        if (mode !== 'kids') return;
         var TAB_TALK = {
           show: '一起来看看今天的精彩安排吧！｜现在是什么时间呢？',
           pick: '我们来抽签啦！｜看看今天的小幸运是谁呢？',

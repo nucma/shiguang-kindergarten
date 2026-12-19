@@ -36,7 +36,7 @@
 
   /** 三端在同一页面内切换：不重载页面，避免禁用存储的环境丢失数据 */
   function start(role) {
-    $$('.ctabs,.cdevtag,.petals-wrap,#aboutCorner,.sg-decor').forEach(function (e) { e.remove(); });
+    $$('.ctabs,.cdevtag,#toTeacher,.petals-wrap,#aboutCorner,.sg-decor').forEach(function (e) { e.remove(); });
     UI.close && UI.close();
     hideNav(true);
     document.body.classList.remove('about-open', 'cpick-open');
@@ -494,9 +494,9 @@
     tag.innerHTML = '<svg class="ic"><use href="#ic-device"/></svg> ' +
       '<span class="cdev-label">' + miniLogo + '<span class="cdev-label-txt">' + esc(label) + '</span></span>' +
       '<button type="button" class="cdev-act" id="classSwitch" aria-label="切换班级">' +
-      '<svg class="ic"><use href="#ic-users"/></svg>切换班级</button>' +
+      '<svg class="ic"><use href="#ic-users"/></svg><span class="cdev-btn-label">切换班级</span></button>' +
       '<button type="button" class="cdev-act" id="aboutOpen" aria-label="关于拾光">' +
-      '<svg class="ic"><use href="#ic-info"/></svg>关于</button>' +
+      '<svg class="ic"><use href="#ic-info"/></svg><span class="cdev-btn-label">关于</span></button>' +
       '<button type="button" class="cdev-act cdev-full" id="fullToggle" aria-label="切换全屏">' +
       '<svg class="ic"><use href="#ic-screen"/></svg><span id="fullLabel">全屏</span></button>' +
       (dev && dev.id ? ' <a href="#" id="unbind">解除设备</a>' : '');
@@ -543,7 +543,10 @@
       var b = $('#fullToggle'), l = $('#fullLabel');
       if (!b || !l) return;
       var on = !!document.fullscreenElement;
+      // 桌面壳全屏时标题栏隐藏，同步 html.sg-fs 让页面顶部安全区归零，避免留下 48px 空白与顶栏错位
+      document.documentElement.classList.toggle('sg-fs', on);
       b.classList.toggle('is-on', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
       b.setAttribute('aria-label', on ? '退出全屏' : '全屏');
       b.title = on ? '退出全屏' : '全屏';
       l.textContent = on ? '退出全屏' : '全屏';

@@ -119,10 +119,12 @@
     }).catch(function () { });
   }
 
-  // 全屏倒计时进入/退出时，隐藏或恢复外壳栏
+  // 全屏进入/退出时，隐藏或恢复外壳栏；同时同步 html.sg-fs，避免残留 48px 顶部占位
   document.addEventListener('fullscreenchange', function () {
+    var on = !!document.fullscreenElement;
+    document.documentElement.classList.toggle('sg-fs', on);
     if (!shell) return;
-    shell.style.display = document.fullscreenElement ? 'none' : '';
+    shell.style.display = on ? 'none' : '';
   });
 
   window.DesktopShell = { build: build, sync: syncActive };

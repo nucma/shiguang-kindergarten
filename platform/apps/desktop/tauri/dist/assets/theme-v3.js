@@ -200,7 +200,7 @@
     document.documentElement.dataset.themeMode = mode;
     document.documentElement.dataset.preset = a.preset;
     ensureDecor();
-    var mp = document.querySelector('.mode-switch');
+    var mp = document.querySelector('.cdev-tools') || document.querySelector('.mode-switch');
     if (mp) {
       var btn = mp.querySelector('#themeQuick');
       if (!btn) {
