@@ -1170,3 +1170,88 @@ body[data-preset] #main::before {
 body[data-preset] .wb-head, body[data-preset] .phead { position: relative; z-index: 1; }
 body[data-preset] #view.wide { position: relative; z-index: 1; }
 @media (prefers-reduced-motion: reduce) { body[data-preset] #main::before, body[data-preset] .praise-strip-ico, body[data-preset] .cd-card-ico, body[data-preset].role-teacher .p-h > .ic { animation: none !important; } }
+
+/* =========================================================
+   v2.0.2 · 教室大屏上下遮挡修复（桌面外壳 + 固定顶栏/底栏）
+   要点：主区顶部始终预留「外壳标题栏 + 设备胶囊/时钟」的完整高度；
+   即使窗口很矮，也从预留区下方开始排版并可在主区内滚动，不再被标题栏压住。
+   ========================================================= */
+html.sg-desktop .sg-ambient-big { top: 60px !important; left: 16px !important; }
+@media (max-height: 760px) {
+  html.sg-desktop .sg-ambient-big { top: 54px !important; }
+  .cdevtag { top: 54px !important; }
+}
+html.sg-desktop body.role-classroom .app,
+body.role-classroom .app {
+  height: calc(100vh - var(--shell-offset, 0px)) !important;
+  height: calc(100dvh - var(--shell-offset, 0px)) !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+}
+html.sg-desktop body.role-classroom .main,
+body.role-classroom .main {
+  height: 100% !important;
+  padding: 72px clamp(14px, 2vw, 30px) 30px !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  box-sizing: border-box !important;
+  scroll-padding-top: 78px;
+  scroll-padding-bottom: 130px;
+}
+html.sg-desktop body.role-classroom.kids-mode .main,
+body.role-classroom.kids-mode .main { padding-bottom: 132px !important; }
+html.sg-desktop body.role-classroom.show-mode .main,
+body.role-classroom.show-mode .main { padding-bottom: 30px !important; }
+body.role-classroom.show-mode:has(.ctabs.open) .main { padding-bottom: 132px !important; }
+/* 顶栏底下的磨砂安全区：滚动内容经过顶栏后方时被柔化淡出，不会与胶囊/时钟叠字 */
+body.role-classroom::before {
+  content: ''; position: fixed; left: 0; right: 0; top: var(--shell-offset, 0px); height: 70px;
+  z-index: 55; pointer-events: none;
+  background: linear-gradient(180deg, rgba(240, 249, 255, .96) 0%, rgba(240, 249, 255, .90) 62%, rgba(240, 249, 255, 0) 100%);
+  -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px);
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 70%, transparent 100%);
+  mask-image: linear-gradient(180deg, #000 0%, #000 70%, transparent 100%);
+}
+body[data-theme-mode="dark"].role-classroom::before {
+  background: linear-gradient(180deg, rgba(24, 30, 46, .96) 0%, rgba(24, 30, 46, .88) 62%, rgba(24, 30, 46, 0) 100%);
+}
+body.role-classroom .sg-ambient-big, body.role-classroom .cdevtag { z-index: 61; }
+/* 修掉「flex 垂直居中 + 内容超高」导致的顶部负溢出：内容超高时从顶部开始排，由主区滚动承接 */
+html.sg-desktop body.role-classroom #view,
+body.role-classroom #view {
+  height: auto !important; min-height: 100% !important; display: block !important;
+  padding-bottom: 12px; box-sizing: border-box;
+}
+html.sg-desktop body.role-classroom .kw-shell,
+body.role-classroom .kw-shell,
+html.sg-desktop body.role-classroom .kp-shell,
+body.role-classroom .kp-shell,
+html.sg-desktop body.role-classroom .kg-shell,
+body.role-classroom .kg-shell,
+html.sg-desktop body.role-classroom .kgift-shell,
+body.role-classroom .kgift-shell,
+html.sg-desktop body.role-classroom .kpr-shell,
+body.role-classroom .kpr-shell {
+  min-height: 0 !important; height: auto !important;
+  justify-content: flex-start !important; align-content: flex-start !important;
+}
+html.sg-desktop body.role-classroom .kid-show,
+body.role-classroom .kid-show { min-height: 0 !important; height: auto !important; }
+/* 窗口较矮时压缩脸墙卡片高度，尽量一屏放下；仍放不下就平滑滚动 */
+@media (max-height: 840px) {
+  body.role-classroom .kw-grid { gap: 10px 12px !important; }
+  body.role-classroom .kw-card { min-height: 132px !important; height: auto !important; padding: 10px 8px 8px !important; }
+  body.role-classroom .kw-card .kw-face-wrap, body.role-classroom .kw-card .kw-face { width: 68px !important; height: 68px !important; }
+}
+body.role-classroom #view { min-height: 0; }
+body.role-classroom .tree-stage { min-height: 0; }
+/* 窗口很矮时：压缩预留高度但始终保留完整顶栏空间 */
+@media (max-height: 680px) {
+  html.sg-desktop body.role-classroom .main,
+  body.role-classroom .main { padding-top: 64px !important; padding-bottom: 24px !important; }
+  html.sg-desktop body.role-classroom .kids-mode .main,
+  body.role-classroom.kids-mode .main { padding-bottom: 118px !important; }
+  html.sg-desktop .cdevtag, .cdevtag { top: 48px !important; }
+  html.sg-desktop .sg-ambient-big, .sg-ambient-big { top: 50px !important; padding-top: 5px !important; padding-bottom: 5px !important; }
+  body.role-classroom::before { height: 60px; }
+}
