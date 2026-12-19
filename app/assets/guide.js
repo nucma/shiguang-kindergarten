@@ -17,13 +17,15 @@
   var esc = U.esc, $ = U.$, $$ = U.$$;
   var ANN_KEY = 'sg_ann_cache', ANN_READ = 'sg_ann_read', TOUR_KEY = 'sg_tour_done';
   /* 公告地址必须是「允许跨域」的静态地址：
-     - Gitee 的 raw 不回 Access-Control-Allow-Origin，浏览器里一律被拦，别用；
-     - raw.githubusercontent.com 实测 200 且自带 CORS:*，做首选；
-     - jsDelivr 是 GitHub 的镜像，突发访问快，但国内经常连不上，只做兜底。 */
+     - raw.githubusercontent.com 实测 200 且自带 CORS:*，内容即时，做首选；
+     - Gitee 的 raw 国内最快，但通常不回 Access-Control-Allow-Origin，浏览器里会被拦，只做并行陪跑；
+     - jsDelivr 有十几小时 CDN 缓存，改了公告不一定马上变，所以只在上面都拿不到时兜底。 */
   var ANN_CLOUD = [
     'https://raw.githubusercontent.com/nucma/shiguang-kindergarten/main/announce.json',
+    'https://gitee.com/nucma/shiguang-kindergarten/raw/main/announce.json',
     'https://cdn.jsdelivr.net/gh/nucma/shiguang-kindergarten@main/announce.json'
   ];
+  var ANN_STALE_OK = ['https://cdn.jsdelivr.net/gh/nucma/shiguang-kindergarten@main/announce.json'];
   var CFG_DEFAULT = { announceUrl: '', announceUrls: ANN_CLOUD, autoAnnounce: true, autoTour: true };
 
   /** 公告地址：设置页填过就用它（可用 | 分隔多个），没填就用仓库里的约定地址 */
@@ -40,6 +42,13 @@
     var g = S.db.config.guide || {};
     if (g.announceUrl == null) g.announceUrl = CFG_DEFAULT.announceUrl;
     if (!Array.isArray(g.announceUrls) || !g.announceUrls.length) g.announceUrls = ANN_CLOUD.slice();
+    /* 老版本把默认源存进了数据里（只有 raw + jsDelivr 两项），不迁移的话新加的即时源永远用不上；
+       只有在用户没自定义主地址时才覆盖。 */
+    if (!g.announceUrl) {
+      var arr = g.announceUrls;
+      var hasFast = arr.some(function (u) { return u.indexOf('gitee.com') >= 0; });
+      if (!hasFast) g.announceUrls = ANN_CLOUD.slice();
+    }
     if (g.autoAnnounce == null) g.autoAnnounce = CFG_DEFAULT.autoAnnounce;
     if (g.autoTour == null) g.autoTour = CFG_DEFAULT.autoTour;
     S.db.config.guide = g;
@@ -83,7 +92,7 @@
    *  多个来源依次尝试（Gitee 优先、GitHub 兜底），4 秒超时，离线时秒回落缓存。 */
   function fetchAnnJson(url) {
     var ctrl = typeof AbortController === 'function' ? new AbortController() : null;
-    var t = setTimeout(function () { if (ctrl) ctrl.abort(); }, 4000);
+    var t = setTimeout(function () { if (ctrl) ctrl.abort(); }, 5000);
     return fetch(url + (url.indexOf('?') < 0 ? '?' : '&') + '_t=' + Date.now(), { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined })
       .then(function (r) { clearTimeout(t); if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
       .catch(function (e) { clearTimeout(t); throw e; });
@@ -94,19 +103,32 @@
     var cached = readCache();
     if (!list.length) { if (!cached) { cached = BUILTIN; saveCache(cached); } return Promise.resolve(cached); }
     if (cached && !force && Date.now() - (cached._at || 0) < 60 * 1000) return Promise.resolve(cached);
-    var i = 0;
-    function step() {
-      if (i >= list.length) return Promise.resolve(cached || BUILTIN);
-      var url = list[i++];
+    function fetchOne(url) {
       return fetchAnnJson(url).then(function (d) {
         if (!d || !Array.isArray(d.items)) throw new Error('bad json');
         var out = { version: d.version || String(Date.now()), items: d.items };
         out._at = Date.now();
         saveCache(out);
         return out;
-      }).catch(function () { return step(); });
+      });
     }
-    return step();
+    function race(urls) {
+      var tries = urls.map(fetchOne);
+      if (Promise.any) return Promise.any(tries);
+      return new Promise(function (res, rej) {
+        var left = tries.length;
+        if (!left) return rej(new Error('empty'));
+        tries.forEach(function (p) { p.then(res, function () { if (--left === 0) rej(new Error('all failed')); }); });
+      });
+    }
+    /* 先只用「即时源」并行抢答：哪台机器到哪条线路快就用哪条，谁先回来用谁的；
+       全挂才退到有 CDN 缓存的镜像（内容可能旧十几小时），最后才用本地缓存。 */
+    var fast = list.filter(function (u) { return ANN_STALE_OK.indexOf(u) < 0; });
+    var slow = list.filter(function (u) { return ANN_STALE_OK.indexOf(u) >= 0; });
+    var first = fast.length ? race(fast) : Promise.reject(new Error('no fast source'));
+    return first.catch(function () {
+      return slow.length ? race(slow) : Promise.reject(new Error('no fallback'));
+    }).catch(function () { return cached || BUILTIN; });
   }
 
   function unread(data) {
@@ -511,8 +533,16 @@
       }
     }
     var t = setTimeout(function () { go(fallback); }, 1500);
-    loadAnnounce(false).then(function (d) { clearTimeout(t); go(d); })
-      .catch(function () { clearTimeout(t); go(fallback); });
+    loadAnnounce(false).then(function (d) {
+      clearTimeout(t);
+      /* 兜底已经用缓存弹出来了：云端结果这时才到，如果内容变了就地把这张公告换掉，
+         既不让老师干等，也不会"改了公告看不见"。 */
+      if (fired) {
+        if (annEl && !annEl.hidden && d && d.items) { renderAnnounce(d); markRead(d); }
+        return;
+      }
+      go(d);
+    }).catch(function () { clearTimeout(t); go(fallback); });
   }
 
   function init() {
