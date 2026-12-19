@@ -210,7 +210,8 @@
           luckyColor: '#FF8B84', luckyAnimal: 'rabbit', luckySymbol: 'flower',
           luckyWord: '每天进步一点点', zodiacBg: 'lucky'
         },
-        voice: { pack: 'auto', style: 'full' },
+        /* 语音默认关闭：大屏一开机就说话会打断正在进行的活动，需要时在设置里打开 */
+        voice: { pack: 'auto', style: 'off' },
         showcase: {
           routine: {
             items: [

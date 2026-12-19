@@ -1569,13 +1569,16 @@
      关于拾光 · 三端只读页（作者 / 版本 / 检测更新 / 运行日志）
      不放任何孩子数据；除「清空日志」外全部只读。
      ========================================================= */
+  /* 更新源：GitHub 匿名 API 带 Access-Control-Allow-Origin，网页版和桌面版都能直连；
+     Gitee 的 api/v5 对公开仓库仍要 token（无 token 直接 401），放在最后只当兜底，
+     且超时单独压短，别让一个必然失败的源拖住整个检测。 */
   var UPDATE_SRC = [
-    { name: 'Gitee', api: 'https://gitee.com/api/v5/repos/nucma/shiguang-kindergarten/releases/latest',
-      list: 'https://gitee.com/api/v5/repos/nucma/shiguang-kindergarten/releases?per_page=30&page=1',
-      repo: 'https://gitee.com/nucma/shiguang-kindergarten' },
     { name: 'GitHub', api: 'https://api.github.com/repos/nucma/shiguang-kindergarten/releases/latest',
       list: 'https://api.github.com/repos/nucma/shiguang-kindergarten/releases?per_page=30&page=1',
-      repo: 'https://github.com/nucma/shiguang-kindergarten' }
+      repo: 'https://github.com/nucma/shiguang-kindergarten', timeout: 6000 },
+    { name: 'Gitee', api: 'https://gitee.com/api/v5/repos/nucma/shiguang-kindergarten/releases/latest',
+      list: 'https://gitee.com/api/v5/repos/nucma/shiguang-kindergarten/releases?per_page=30&page=1',
+      repo: 'https://gitee.com/nucma/shiguang-kindergarten', timeout: 4000 }
   ];
   var UPDATE_TIMEOUT = 8000;
 
@@ -1619,10 +1622,10 @@
     }
     return 0;
   }
-  function fetchRelease(url) {
+  function fetchRelease(url, ms) {
     if (typeof window.fetch !== 'function') return Promise.reject(new Error('no fetch'));
     var ctl = typeof AbortController === 'function' ? new AbortController() : null;
-    var timer = setTimeout(function () { if (ctl) ctl.abort(); }, UPDATE_TIMEOUT);
+    var timer = setTimeout(function () { if (ctl) ctl.abort(); }, ms || UPDATE_TIMEOUT);
     var opt = { headers: { Accept: 'application/json' } };
     if (ctl) opt.signal = ctl.signal;
     return window.fetch(url, opt).then(function (res) {
@@ -1672,7 +1675,7 @@
   }
   function fetchReleaseList() {
     var jobs = UPDATE_SRC.map(function (s) {
-      return fetchRelease(s.list).then(function (arr) {
+      return fetchRelease(s.list, s.timeout).then(function (arr) {
         return (Array.isArray(arr) ? arr : []).map(function (d) { return normRelease(d, s.name); })
           .filter(Boolean);
       }, function () { return []; });
@@ -1684,7 +1687,7 @@
           var key = r.tag.replace(/^v/i, '');
           var hit = seen[key];
           if (!hit) { seen[key] = r; out.push(r); return; }
-          /* 同一版本两边都有：谁有安装包用谁的，其次保留 Gitee（国内可直连） */
+          /* 同一版本两边都有：谁有安装包用谁的；两边都没有则保留先取到的那条 */
           if (!hit.asset && r.asset) { hit.asset = r.asset; hit.src = r.src; }
           if (!hit.notes && r.notes) hit.notes = r.notes;
           if (!hit.page && r.page) hit.page = r.page;
@@ -1733,7 +1736,7 @@
       return acc.release ? Promise.resolve(acc) : Promise.reject(new Error('all sources failed'));
     }
     var src = UPDATE_SRC[i];
-    return fetchRelease(src.api).then(function (data) {
+    return fetchRelease(src.api, src.timeout).then(function (data) {
       if (!data || !data.tag_name) throw new Error('no tag');
       var rel = { tag: String(data.tag_name), href: data.html_url || src.repo, src: src.name };
       if (!acc.release || verCmp(rel.tag, acc.release.tag) > 0) acc.release = rel;

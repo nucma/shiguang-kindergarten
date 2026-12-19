@@ -1,4 +1,4 @@
-; ============================================================
+﻿; ============================================================
 ; 拾光 · 幼儿园班级工作台 —— 安装程序脚本（Inno Setup 6）
 ; 界面语言：简体中文（使用官方 ChineseSimplified.isl 语言包）
 ; 生成日期：2026-12-19
@@ -6,7 +6,7 @@
 ; ============================================================
 
 #define MyAppName "拾光 · 幼儿园班级工作台"
-#define MyAppVersion "2.0.4"
+#define MyAppVersion "2.0.5"
 #define MyAppPublisher "李晓静&陈虎飞"
 #define MyAppExeName "shiguang-classroom-desktop.exe"
 
@@ -27,7 +27,7 @@ UninstallDisplayName=卸载 拾光 · 幼儿园班级工作台
 ; ---- 输出 ----
 ; 输出用纯英文路径+文件名：中文路径在「为所有用户」提权重启(ShellExecuteEx)时会触发错误代码5
 OutputDir=F:\sg-installer
-OutputBaseFilename=shiguang-setup-v2.0.4
+OutputBaseFilename=shiguang-setup-v2.0.5
 SetupIconFile=F:\0Project\幼儿积分\platform\apps\desktop\tauri\icons\icon.ico
 Compression=lzma2/max
 SolidCompression=yes

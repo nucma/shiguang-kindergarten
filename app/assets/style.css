@@ -49,6 +49,8 @@
   --radius-lg:   16px;
   --radius-xl:   20px;
   --radius-panel:28px;
+  /* 胶囊/圆形件专用：头像、状态点、进度条帽用这一个，别再各写各的 */
+  --radius-pill:  999px;
   /* 兼容旧选择器名，值改为精确对称（一处改，全站生效） */
   --r:    var(--radius-xl);
   --r-sm: var(--radius-md);
