@@ -16,9 +16,13 @@
   var S = window.Store, U = window.UI, A = window.App;
   var esc = U.esc, $ = U.$, $$ = U.$$;
   var ANN_KEY = 'sg_ann_cache', ANN_READ = 'sg_ann_read', TOUR_KEY = 'sg_tour_done';
+  /* 公告地址必须是「允许跨域」的静态地址：
+     - Gitee 的 raw 不回 Access-Control-Allow-Origin，浏览器里一律被拦，别用；
+     - raw.githubusercontent.com 实测 200 且自带 CORS:*，做首选；
+     - jsDelivr 是 GitHub 的镜像，突发访问快，但国内经常连不上，只做兜底。 */
   var ANN_CLOUD = [
-    'https://gitee.com/nucma/shiguang-kindergarten/raw/main/announce.json',
-    'https://raw.githubusercontent.com/nucma/shiguang-kindergarten/main/announce.json'
+    'https://raw.githubusercontent.com/nucma/shiguang-kindergarten/main/announce.json',
+    'https://cdn.jsdelivr.net/gh/nucma/shiguang-kindergarten@main/announce.json'
   ];
   var CFG_DEFAULT = { announceUrl: '', announceUrls: ANN_CLOUD, autoAnnounce: true, autoTour: true };
 
@@ -156,6 +160,27 @@
     $('#annMeta', annEl).textContent = data && data.version ? '版本 ' + data.version : '';
   }
 
+  var annOutside = null;
+  function bindAnnOutside() {
+    if (annOutside) return;
+    /* 弹层不再铺满屏幕（见 ui-v21.css 的说明），所以「点外面关掉」改由文档级监听负责 */
+    annOutside = function (e) {
+      var sheet = annEl && annEl.querySelector('.sg-sheet');
+      if (sheet && e.target && sheet.contains(e.target)) return;
+      /* 没有全屏遮罩了，这一下点击由公告自己吃掉，避免顺带点到下面的卡片 */
+      e.preventDefault(); e.stopPropagation();
+      var swallow = function (ev) { ev.preventDefault(); ev.stopPropagation(); document.removeEventListener('click', swallow, true); };
+      document.addEventListener('click', swallow, true);
+      closeAnnounce();
+    };
+    setTimeout(function () { document.addEventListener('pointerdown', annOutside, true); }, 0);
+  }
+  function unbindAnnOutside() {
+    if (!annOutside) return;
+    document.removeEventListener('pointerdown', annOutside, true);
+    annOutside = null;
+  }
+
   function openAnnounce(data, done) {
     buildAnnounce();
     if (data) renderAnnounce(data);
@@ -165,19 +190,36 @@
     annEl._done = done || null;
     var btn = $('#annOk', annEl);
     if (btn) btn.focus();
+    bindAnnOutside();
   }
   function closeAnnounce() {
     if (!annEl || annEl.hidden) return;
     annEl.hidden = true;
     document.body.classList.remove('sg-modal-open');
+    unbindAnnOutside();
     var d = annEl._done; annEl._done = null;
     if (d) d();
   }
 
   /* ---------------- 公告按钮 ---------------- */
   function mountAnnButton() {
-    if ($('#annBtn')) return;
-    var host = document.querySelector('.nav-foot') || document.querySelector('.cdevtag');
+    /* 教室大屏没有侧栏，.nav-foot 是 0×0 的空壳；先看现有按钮挂的容器还露出没有，
+       露着就不动，藏起来了就摘下来挂到真正可见的那一条顶栏上。 */
+    var cur = $('#annBtn');
+    if (cur) {
+      var cp = cur.parentElement, cr = cp ? cp.getBoundingClientRect() : null;
+      if (cr && cr.width > 2 && cr.height > 2) return;
+      if (cur.parentNode) cur.parentNode.removeChild(cur);
+    }
+    var hosts = [document.querySelector('.nav-foot'), document.querySelector('.cdevtag')];
+    var host = null;
+    for (var i = 0; i < hosts.length; i++) {
+      var h = hosts[i];
+      if (!h) continue;
+      var r = h.getBoundingClientRect();
+      if (r.width > 2 && r.height > 2) { host = h; break; }
+    }
+    if (!host) host = hosts[0] || hosts[1];
     if (!host) return;
     var b = document.createElement('button');
     b.type = 'button'; b.id = 'annBtn'; b.className = 'ann-btn';
@@ -482,6 +524,7 @@
       // 换端后 DOM 要重绘一遍，等 600ms 再量尺寸，别在新页面还没画出来时就用旧过滤结果。
       var roleT = 0;
       new MutationObserver(function () {
+        mountAnnButton();
         if (!tour || tour.hidden || !tRole || role() === tRole) return;
         clearTimeout(roleT);
         roleT = setTimeout(function () {
@@ -491,13 +534,14 @@
         }, 600);
       }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
     }
-    loadAnnounce(false).then(refreshAnnDot);
+    loadAnnounce(false).then(function () { mountAnnButton(); refreshAnnDot(); });
     setTimeout(function () {
       mountAnnButton();
       if (!document.body.classList.contains('sg-tour-open') && !isBusy()) bootAnnounceThenTour();
     }, 1600);
     setInterval(function () {
       loadAnnounce(true).then(function (d) {
+        mountAnnButton();
         refreshAnnDot();
         if (cfg().autoAnnounce && !autoShownThisRun && unread(d).length && !isBusy() && !document.body.classList.contains('sg-modal-open')) {
           autoShownThisRun = true;

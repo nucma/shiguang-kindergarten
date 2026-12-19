@@ -25,13 +25,14 @@
       }
     ],
     "security": {
+      "dangerousDisableAssetCspModification": true,
       "csp": {
         "default-src": "'self' customprotocol: asset:",
-        "connect-src": "'self' ipc: http://ipc.localhost https://api.github.com https://github.com https://gitee.com https://api.gitee.com https://api.open-meteo.com https://geocoding-api.open-meteo.com",
+        "connect-src": "'self' ipc: http://ipc.localhost https://api.github.com https://github.com https://raw.githubusercontent.com https://objects.githubusercontent.com https://release-assets.githubusercontent.com https://cdn.jsdelivr.net https://gitee.com https://api.gitee.com https://dl.gitee.com https://api.open-meteo.com https://geocoding-api.open-meteo.com",
         "script-src": "'self' customprotocol: 'unsafe-inline'",
         "style-src": "'self' 'unsafe-inline'",
         "font-src": "'self' data:",
-        "img-src": "'self' asset: http://asset.localhost blob: data:",
+        "img-src": "'self' asset: http://asset.localhost blob: data: https:",
         "object-src": "'none'",
         "base-uri": "'none'"
       }

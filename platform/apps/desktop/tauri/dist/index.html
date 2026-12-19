@@ -57,6 +57,8 @@
   --radius-lg:   16px;
   --radius-xl:   20px;
   --radius-panel:28px;
+  /* 胶囊/圆形件专用：头像、状态点、进度条帽用这一个，别再各写各的 */
+  --radius-pill:  999px;
   /* 兼容旧选择器名，值改为精确对称（一处改，全站生效） */
   --r:    var(--radius-xl);
   --r-sm: var(--radius-md);
@@ -635,20 +637,23 @@ body.role-teacher.page-tree #treeStats .tl .it { padding: 4px 0; }
 .dist .d .bar { flex: 1; height: 8px; border-radius: 4px; background: var(--paper2); overflow: hidden; }
 .dist .d .bar i { display: block; height: 100%; border-radius: 4px; }
 
-/* ---------------- 模态 ---------------- */
+/* ---------------- 模态 ----------------
+   同样不做全屏遮罩：桌面端 WebView2 遇到铺满视口的 fixed 层会丢掉底层绘制（白屏），
+   这里改成「卡片居中悬浮」，点卡片外面由 ui.js 的全局 pointerdown 收起。 */
 .mask {
-  position: fixed; inset: 0; background: rgba(46,40,34,.32); z-index: 500;
-  display: grid; place-items: center; padding: 20px;
-  -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
-  animation: scrim-in var(--dur-modal) var(--ease-out) both;
+  position: fixed; inset: auto; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  z-index: 500;
+  display: block; padding: 0; width: max-content; max-width: calc(100vw - 40px);
+  background: transparent;
 }
 .modal {
-  background: var(--paper); border: 0; border-radius: var(--radius-panel); box-shadow: var(--elev-3);
-  width: 100%; max-width: 520px; max-height: 88vh; display: flex; flex-direction: column;
+  background: var(--paper); border: 0; border-radius: var(--radius-panel);
+  box-shadow: 0 24px 64px rgba(20, 28, 44, .28), 0 2px 6px rgba(20, 28, 44, .10);
+  width: min(520px, calc(100vw - 40px)); max-width: 520px; max-height: 88vh; display: flex; flex-direction: column;
   animation: modal-in var(--dur-modal) var(--ease-out) both;
 }
 .modal.closing { animation: modal-out 200ms var(--ease-out) both; }  /* 从下方进，也从下方出 */
-.modal.wide { max-width: 780px; }
+.modal.wide { max-width: 780px; width: min(780px, calc(100vw - 40px)); }
 @keyframes modal-in  { from { transform: translateY(14px) scale(.98); opacity: 0 } to { transform: none; opacity: 1 } }
 @keyframes modal-out { from { transform: none; opacity: 1 } to { transform: translateY(14px) scale(.98); opacity: 0 } }
 @keyframes scrim-in  { from { opacity: 0; -webkit-backdrop-filter: blur(0); backdrop-filter: blur(0) }

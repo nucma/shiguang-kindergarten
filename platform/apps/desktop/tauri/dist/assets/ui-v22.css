@@ -333,13 +333,14 @@ body[data-theme-mode="dark"] .ctabs { background: rgba(30, 34, 46, var(--g-bar))
 /* 抽屉里也走同一套，别又回到大圆按钮 */
 body .sg-sheet,
 body .modal {
-  border: 1px solid var(--g-line) !important;
+  border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent) !important;
   border-radius: 20px !important;
-  background: rgba(255, 255, 255, calc(var(--g-a) * .99)) !important;
+  /* 弹窗是"要读字"的层：玻璃只留一点点透，避免背后的卡片/头像透上来把文字搅花 */
+  background: rgba(255, 255, 255, .965) !important;
   box-shadow: 0 24px 64px rgba(20, 28, 44, .24) !important;
 }
 body[data-theme-mode="dark"] .sg-sheet,
-body[data-theme-mode="dark"] .modal { background: rgba(30, 34, 46, calc(var(--g-a) * .99)) !important; }
+body[data-theme-mode="dark"] .modal { background: rgba(30, 34, 46, .955) !important; }
 
 /* =========================================================
    第二段：同一批组件的"更深一层"修正

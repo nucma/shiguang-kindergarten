@@ -1569,13 +1569,16 @@
      关于拾光 · 三端只读页（作者 / 版本 / 检测更新 / 运行日志）
      不放任何孩子数据；除「清空日志」外全部只读。
      ========================================================= */
+  /* 更新源：GitHub 匿名 API 带 Access-Control-Allow-Origin，网页版和桌面版都能直连；
+     Gitee 的 api/v5 对公开仓库仍要 token（无 token 直接 401），放在最后只当兜底，
+     且超时单独压短，别让一个必然失败的源拖住整个检测。 */
   var UPDATE_SRC = [
-    { name: 'Gitee', api: 'https://gitee.com/api/v5/repos/nucma/shiguang-kindergarten/releases/latest',
-      list: 'https://gitee.com/api/v5/repos/nucma/shiguang-kindergarten/releases?per_page=30&page=1',
-      repo: 'https://gitee.com/nucma/shiguang-kindergarten' },
     { name: 'GitHub', api: 'https://api.github.com/repos/nucma/shiguang-kindergarten/releases/latest',
       list: 'https://api.github.com/repos/nucma/shiguang-kindergarten/releases?per_page=30&page=1',
-      repo: 'https://github.com/nucma/shiguang-kindergarten' }
+      repo: 'https://github.com/nucma/shiguang-kindergarten', timeout: 6000 },
+    { name: 'Gitee', api: 'https://gitee.com/api/v5/repos/nucma/shiguang-kindergarten/releases/latest',
+      list: 'https://gitee.com/api/v5/repos/nucma/shiguang-kindergarten/releases?per_page=30&page=1',
+      repo: 'https://gitee.com/nucma/shiguang-kindergarten', timeout: 4000 }
   ];
   var UPDATE_TIMEOUT = 8000;
 
@@ -1619,10 +1622,10 @@
     }
     return 0;
   }
-  function fetchRelease(url) {
+  function fetchRelease(url, ms) {
     if (typeof window.fetch !== 'function') return Promise.reject(new Error('no fetch'));
     var ctl = typeof AbortController === 'function' ? new AbortController() : null;
-    var timer = setTimeout(function () { if (ctl) ctl.abort(); }, UPDATE_TIMEOUT);
+    var timer = setTimeout(function () { if (ctl) ctl.abort(); }, ms || UPDATE_TIMEOUT);
     var opt = { headers: { Accept: 'application/json' } };
     if (ctl) opt.signal = ctl.signal;
     return window.fetch(url, opt).then(function (res) {
@@ -1670,9 +1673,36 @@
       src: srcName
     };
   }
+  /* 本地版本史：远端 Release 没建全时（或断网）也要让「更新日志」有东西可看。
+     远端同版本存在时以远端为准（可带安装包资产），这里只补缺失的版本。 */
+  var LOCAL_LOG = [
+    { tag: 'v2.0.5', date: '2026-12-20', notes: '关于页去掉首块多余的彩虹条 · 公告改为云端托管，改一次所有教室同步 · 检测更新按源分别计时，源不通不再整体干等 · 语音默认关闭，抽签只念「抽到某某啦」 · 补齐胶囊圆角变量，间距统一为 4 的倍数 · 安装脚本补 UTF-8 BOM，中文不再乱码' },
+    { tag: 'v2.0.4', date: '2026-12-20', notes: '顶栏与底栏收成单行浮动工具条 · 磨砂玻璃四档可调可关 · 关于页更新日志（每版带安装包下载） · 侧栏选中态改为浅底加左红条 · 窄窗折叠把手回到文档流' },
+    { tag: 'v2.0.3', date: '2026-12-19', notes: '导航移入标题栏 · 天气驱动动态背景 · 关于页瘦身，移除「关于拾光」重复块 · 日志按钮不再跳回顶部' },
+    { tag: 'v2.0.2', date: '2026-12-19', notes: '底栏常驻与折叠 · 点名与表扬合并 · 独立倒计时页 · 幼儿卡通动效与 5×7 点阵时钟' },
+    { tag: 'v2.0.1', date: '2026-12-19', notes: '布局遮挡修复 · 幼儿插画清单与流程 · 多合作目标 · 侧栏多彩图标' }
+  ];
+  function mergeLocalLog(list) {
+    var out = Array.isArray(list) ? list.slice() : [];
+    var byTag = {};
+    out.forEach(function (r) { byTag[String(r.tag).replace(/^v/i, '')] = r; });
+    LOCAL_LOG.forEach(function (l) {
+      var k = l.tag.replace(/^v/i, '');
+      var hit = byTag[k];
+      if (!hit) {
+        var rel = { tag: l.tag, date: l.date, notes: l.notes, asset: null, page: '', src: '' };
+        byTag[k] = rel; out.push(rel);
+      } else {
+        if (!hit.notes) hit.notes = l.notes;
+        if (!hit.date) hit.date = l.date;
+      }
+    });
+    out.sort(function (a, b) { return verCmp(b.tag, a.tag); });
+    return out;
+  }
   function fetchReleaseList() {
     var jobs = UPDATE_SRC.map(function (s) {
-      return fetchRelease(s.list).then(function (arr) {
+      return fetchRelease(s.list, s.timeout).then(function (arr) {
         return (Array.isArray(arr) ? arr : []).map(function (d) { return normRelease(d, s.name); })
           .filter(Boolean);
       }, function () { return []; });
@@ -1684,14 +1714,14 @@
           var key = r.tag.replace(/^v/i, '');
           var hit = seen[key];
           if (!hit) { seen[key] = r; out.push(r); return; }
-          /* 同一版本两边都有：谁有安装包用谁的，其次保留 Gitee（国内可直连） */
+          /* 同一版本两边都有：谁有安装包用谁的；两边都没有则保留先取到的那条 */
           if (!hit.asset && r.asset) { hit.asset = r.asset; hit.src = r.src; }
           if (!hit.notes && r.notes) hit.notes = r.notes;
           if (!hit.page && r.page) hit.page = r.page;
         });
       });
       out.sort(function (a, b) { return verCmp(b.tag, a.tag); });
-      return out;
+      return mergeLocalLog(out);
     });
   }
   function relNotes(txt) {
@@ -1720,7 +1750,10 @@
         (r.asset
           ? '<a class="btn sm" href="' + esc(r.asset.url) + '" target="_blank" rel="noopener" download>' +
             '<svg class="ic"><use href="#ic-save"/></svg>下载 ' + esc(r.asset.name) + '</a>'
-          : '<span class="small muted">该版本没有附安装包</span>') +
+          : (isDesktop()
+            ? '<button type="button" class="btn sm ghost" data-upd-act="open-local">' +
+              '<svg class="ic"><use href="#ic-save"/></svg>本机安装包目录</button>'
+            : '<span class="small muted">网页版请到发布页下载</span>')) +
         (r.page ? '<a class="btn sm ghost" href="' + esc(r.page) + '" target="_blank" rel="noopener">发布说明</a>' : '') +
         '</div></article>';
     }).join('');
@@ -1733,7 +1766,7 @@
       return acc.release ? Promise.resolve(acc) : Promise.reject(new Error('all sources failed'));
     }
     var src = UPDATE_SRC[i];
-    return fetchRelease(src.api).then(function (data) {
+    return fetchRelease(src.api, src.timeout).then(function (data) {
       if (!data || !data.tag_name) throw new Error('no tag');
       var rel = { tag: String(data.tag_name), href: data.html_url || src.repo, src: src.name };
       if (!acc.release || verCmp(rel.tag, acc.release.tag) > 0) acc.release = rel;
@@ -1872,7 +1905,7 @@
       '</div></div></section>' +
 
       '<section class="panel about-card ab-update"><div class="p-h"><span class="ic"><svg class="ic"><use href="#ic-refresh"/></svg></span>' +
-      '<h3>检测在线更新</h3><div class="right"><span class="small muted">Gitee 优先 · GitHub 备用</span></div></div><div class="p-b">' +
+      '<h3>检测在线更新</h3><div class="right"><span class="small muted">GitHub 优先 · Gitee 备用</span></div></div><div class="p-b">' +
       '<div class="about-upd-state" id="updState" role="status" aria-live="polite">' + updHTML(st) + '</div>' +
       '<div class="row about-src">' +
       '<button class="btn primary" id="updCheck"><svg class="ic"><use href="#ic-refresh"/></svg>检测更新</button>' +
@@ -1929,6 +1962,10 @@
           A.state.aboutRels = list;
           updLogList.dataset.done = '1';
           updLogList.innerHTML = updLogHTML(list, window.APP_VERSION || App.VERSION);
+          /* 没有远端资产的版本走「打开安装包目录」——安装包就在本机更新目录里 */
+          Array.prototype.forEach.call(updLogList.querySelectorAll('[data-upd-act="open-local"]'), function (btn) {
+            btn.onclick = function () { openDesktopDir(); };
+          });
         });
       };
       var lgBtn = $('#updLogBtn', root);

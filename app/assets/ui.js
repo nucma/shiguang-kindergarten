@@ -43,6 +43,7 @@
     if (i < 0) return;
     var m = modalStack.splice(i, 1)[0];
     m._closed = true;
+    if (m._outside) { document.removeEventListener('pointerdown', m._outside, true); m._outside = null; }
     var box = $('.modal', m);
     if (box && !box.classList.contains('closing')) {
       box.classList.add('closing');                   // 退场与入场同路径（契约 §4.4）
@@ -69,6 +70,22 @@
       foot.appendChild(btn);
     });
     mask.addEventListener('mousedown', function (e) { if (e.target === mask) closeModal(mask); });
+    /* 弹层本身不再铺满屏幕（WebView2 白屏问题），点卡片外面统一用文档级监听收起；
+       自定义下拉的浮层挂在 body 上，必须放过，否则点选项会被当成"点外面"。 */
+    mask._outside = function (e) {
+      if (mask._closed) return;
+      var t = e.target;
+      if (!t || mask.contains(t)) return;
+      if (t.closest && t.closest('.csel-list')) return;
+      /* 弹窗不再有全屏遮罩挡着，点外面那一下要吃掉，别让底下的按钮跟着响应 */
+      e.preventDefault(); e.stopPropagation();
+      var swallow = function (ev) { ev.preventDefault(); ev.stopPropagation(); document.removeEventListener('click', swallow, true); };
+      document.addEventListener('click', swallow, true);
+      closeModal(mask);
+    };
+    setTimeout(function () {
+      if (!mask._closed) document.addEventListener('pointerdown', mask._outside, true);
+    }, 0);
     $('[data-x]', mask).onclick = function () { closeModal(mask); };
     $('#modalRoot').appendChild(mask);
     enhanceSelects(mask);
