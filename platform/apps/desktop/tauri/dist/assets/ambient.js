@@ -137,7 +137,7 @@
   }
 
   function weatherHtml(city, wx, loading, err) {
-    if (wx && wx.city === city) {
+    if (wx && typeof wx.temp === 'number') {
       var m = weatherMeta(wx.code);
       return '<span class="amb-wx"><svg class="ic"><use href="#ic-' + m.ic + '"/></svg>' +
         '<b>' + m.t + ' ' + Math.round(wx.temp) + '°</b></span>';
@@ -174,38 +174,111 @@
     var city = cityName();
     var cached = readCache();
     if (lastCity !== city) { lastCity = city; wxLoading = false; }
-    var wx = cached && cached.city === city ? cached : null;
-    var need = !wx || (Date.now() - (wx.at || 0) > CACHE_MS);
+    /* 天气缓存跟着真实坐标走：过期即重取，不再因为改了班级城市而整体丢弃 */
+    var wx = cached && (Date.now() - (cached.at || 0) <= CACHE_MS) ? cached : null;
+    var need = !wx;
+    var shownCity = (cached && cached.city) ? cached.city : city;
     var d = new Date();
     var clockHTML = isClassroom ? dotClockHTML(d) : '<span class="amb-clock">' + timeText(d) + '</span>';
     host.innerHTML =
       clockHTML +
       '<span class="amb-date">' + dateText(d) + '</span>' +
       '<span class="amb-sep"></span>' +
-      '<span class="amb-place"><svg class="ic"><use href="#ic-home"/></svg><b>' + esc(city) + '</b></span>' +
-      weatherHtml(city, wx, need && !wx, false);
-    paintWeatherBg(city, wx);
+      '<span class="amb-place"><svg class="ic"><use href="#ic-home"/></svg><b>' + esc(shownCity) + '</b></span>' +
+      weatherHtml(shownCity, wx, need && !wx, false);
+    paintWeatherBg(shownCity, wx);
     if (need && !wxLoading && Date.now() - lastFailAt > 300000) fetchWeather(city);
   }
 
-  function fetchWeather(city) {
-    if (!window.fetch) return;
-    wxLoading = true;
-    var t = setTimeout(function () { wxLoading = false; paint(); }, 8000);
-    fetch('https://geocoding-api.open-meteo.com/v1/search?name=' + encodeURIComponent(city) + '&count=1&language=zh&format=json', { cache: 'no-store' })
-      .then(function (r) { return r.json(); })
-      .then(function (g) {
-        var hit = g && g.results && g.results[0];
-        if (!hit) throw new Error('city not found');
-        return fetch('https://api.open-meteo.com/v1/forecast?latitude=' + hit.latitude + '&longitude=' + hit.longitude +
-          '&current=temperature_2m,weather_code&timezone=auto', { cache: 'no-store' });
-      })
+  /* ---------------- 真实定位 ----------------
+     优先级：浏览器/系统定位（GPS/Wi-Fi）→ IP 粗定位 → 后台手填城市。
+     坐标拿到后直接按经纬度取天气，不再用「城市名 → 城市中心」的近似点。 */
+  var GEO_KEY = 'sg_geo_v1';
+  var GEO_MS = 12 * 60 * 60 * 1000;
+
+  function readGeo() {
+    try {
+      var g = JSON.parse(localStorage.getItem(GEO_KEY) || 'null');
+      if (g && typeof g.lat === 'number' && typeof g.lon === 'number' && Date.now() - (g.at || 0) < GEO_MS) return g;
+    } catch (e) { }
+    return null;
+  }
+  function writeGeo(g) { try { localStorage.setItem(GEO_KEY, JSON.stringify(g)); } catch (e) { } }
+
+  function geoFromBrowser() {
+    return new Promise(function (resolve) {
+      if (!navigator.geolocation) return resolve(null);
+      var done = false;
+      var t = setTimeout(function () { if (!done) { done = true; resolve(null); } }, 6000);
+      navigator.geolocation.getCurrentPosition(function (p) {
+        if (done) return; done = true; clearTimeout(t);
+        resolve({ lat: p.coords.latitude, lon: p.coords.longitude, src: 'gps' });
+      }, function () {
+        if (done) return; done = true; clearTimeout(t); resolve(null);
+      }, { enableHighAccuracy: false, timeout: 5500, maximumAge: GEO_MS });
+    });
+  }
+
+  function geoFromIP() {
+    var apis = [
+      { url: 'https://ipwho.is/?lang=zh-CN', pick: function (j) { return j && j.success !== false && { lat: j.latitude, lon: j.longitude, city: j.city }; } },
+      { url: 'https://ipapi.co/json/', pick: function (j) { return j && j.latitude && { lat: j.latitude, lon: j.longitude, city: j.city }; } }
+    ];
+    return apis.reduce(function (chain, api) {
+      return chain.then(function (got) {
+        if (got) return got;
+        return fetch(api.url, { cache: 'no-store' }).then(function (r) { return r.json(); })
+          .then(function (j) { return api.pick(j) || null; }).catch(function () { return null; });
+      });
+    }, Promise.resolve(null));
+  }
+
+  function cityFromCoords(lat, lon) {
+    return fetch('https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=' + lat + '&longitude=' + lon +
+      '&localityLanguage=zh', { cache: 'no-store' })
       .then(function (r) { return r.json(); })
       .then(function (j) {
-        var cur = j && j.current;
-        if (!cur || typeof cur.temperature_2m !== 'number') throw new Error('no weather');
-        var c = { city: city, temp: cur.temperature_2m, code: cur.weather_code, at: Date.now() };
-        writeCache(c); wxLoading = false; clearTimeout(t); paint();
+        return (j && (j.city || j.locality || j.principalSubdivision)) || '';
+      }).catch(function () { return ''; });
+  }
+
+  function fetchWeather(fallbackCity) {
+    if (!window.fetch) return;
+    wxLoading = true;
+    var t = setTimeout(function () { wxLoading = false; paint(); }, 12000);
+    var geo = readGeo();
+    (geo ? Promise.resolve(geo) : geoFromBrowser().then(function (g) { return g || geoFromIP(); }))
+      .then(function (g) {
+        if (g && typeof g.lat === 'number') {
+          var rec = { lat: g.lat, lon: g.lon, at: Date.now() };
+          writeGeo(rec);
+          return cityFromCoords(g.lat, g.lon).then(function (city) {
+            return { lat: g.lat, lon: g.lon, city: city || g.city || fallbackCity };
+          });
+        }
+        /* 拿不到坐标时退回城市名查中心点（保持可用） */
+        return fetch('https://geocoding-api.open-meteo.com/v1/search?name=' + encodeURIComponent(fallbackCity) + '&count=1&language=zh&format=json', { cache: 'no-store' })
+          .then(function (r) { return r.json(); })
+          .then(function (j) {
+            var hit = j && j.results && j.results[0];
+            if (!hit) throw new Error('city not found');
+            return { lat: hit.latitude, lon: hit.longitude, city: fallbackCity };
+          });
+      })
+      .then(function (loc) {
+        return fetch('https://api.open-meteo.com/v1/forecast?latitude=' + loc.lat + '&longitude=' + loc.lon +
+          '&current=temperature_2m,weather_code,relative_humidity_2m,wind_speed_10m&timezone=auto', { cache: 'no-store' })
+          .then(function (r) { return r.json(); })
+          .then(function (j) {
+            var cur = j && j.current;
+            if (!cur || typeof cur.temperature_2m !== 'number') throw new Error('no weather');
+            writeCache({
+              city: loc.city, temp: cur.temperature_2m, code: cur.weather_code, at: Date.now(),
+              hum: cur.relative_humidity_2m, wind: cur.wind_speed_10m,
+              lat: loc.lat, lon: loc.lon
+            });
+            wxLoading = false; clearTimeout(t); paint();
+          });
       })
       .catch(function () {
         wxLoading = false; lastFailAt = Date.now(); clearTimeout(t); paint();

@@ -200,6 +200,27 @@
     return c.glass;
   }
 
+  /* 字体：整套界面只有一个字族变量，后台切换后立刻生效并持久化 */
+  function applyFont() {
+    var f = (S && S.db && S.db.config && S.db.config.font) || {};
+    var map = {
+      yahei: '"Microsoft YaHei UI","Microsoft YaHei",sans-serif',
+      source: '"Source Han Sans SC","Noto Sans SC","Microsoft YaHei",sans-serif',
+      kai: '"KaiTi","STKaiti","Microsoft YaHei",serif',
+      song: '"SimSun","Songti SC","Microsoft YaHei",serif',
+      auto: '"Microsoft YaHei UI","Microsoft YaHei","Source Han Sans SC","Noto Sans SC",sans-serif'
+    };
+    var fam = map[f.family] || map.auto;
+    var sc = Number(f.scale || 1);
+    if (!isFinite(sc) || sc < 0.85 || sc > 1.25) sc = 1;
+    var r = document.documentElement;
+    r.style.setProperty('--font-ui', fam);
+    r.style.setProperty('--sans', fam);
+    r.style.setProperty('--fs-scale', String(sc));
+    r.dataset.font = f.family || 'auto';
+    r.style.setProperty('font-size', (100 * sc).toFixed(1) + '%');
+  }
+
   function apply() {
     if (!S || !S.db) return;
     var a = get(), mode = resolveMode(a), zi = zodiacInfo(a.luckyAnimal), zk = activeZodiacBg(a);
@@ -220,6 +241,7 @@
     document.documentElement.dataset.themeMode = mode;
     document.documentElement.dataset.preset = a.preset;
     ensureDecor();
+    applyFont();
     var mp = document.querySelector('.cdev-tools') || document.querySelector('.mode-switch');
     if (mp) {
       var btn = mp.querySelector('#themeQuick');
@@ -361,7 +383,7 @@
   window.Theme = {
     PRESETS: PRESETS, ZODIAC: ZODIAC, MASCOTS: MASCOTS, SYMBOLS: SYMBOLS, COLORS: COLORS,
     defaults: defaults, get: get, save: save, reset: reset, apply: apply, celebrate: celebrate,
-    glass: glass,
+    glass: glass, applyFont: applyFont,
     resolveMode: resolveMode, zodiacInfo: zodiacInfo, zodiacSrc: zodiacSrc,
     mascotSrc: mascotSrc, mascotName: mascotName, logoSrc: logoSrc, logoSnippet: logoSnippet,
     symbolIcon: symbolIcon, activeZodiacBg: activeZodiacBg,

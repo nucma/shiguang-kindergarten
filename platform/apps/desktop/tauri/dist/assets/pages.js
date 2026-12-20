@@ -563,10 +563,12 @@
     var weekDays = [];
     for (var i = 0; i < 5; i++) weekDays.push(S.today(S.dateAdd(i, new Date(wk + 'T00:00:00'))));
     var wrows = duties.map(function (d) {
-      return '<tr><td style="white-space:nowrap">' + esc(d.name) + '</td>' + weekDays.map(function (ds) {
+      return '<tr><td class="dwk-name">' + esc(d.name) + '</td>' + weekDays.map(function (ds) {
         var rec = S.dutyLogOf(ds).filter(function (x) { return x.dutyId === d.id; })[0];
         var c = rec ? S.child(rec.childId) : null;
-        return '<td>' + (c ? '<span class="chip' + (rec.status === 'done' ? ' ok' : '') + '">' + esc(c.name) + '</span>' : '<span class="muted">—</span>') + '</td>';
+        return '<td>' + (c
+          ? '<span class="dwk-who' + (rec.status === 'done' ? ' done' : '') + '">' + av(c, 'sm') + '<b>' + esc(c.name) + '</b></span>'
+          : '<span class="muted">—</span>') + '</td>';
       }).join('') + '</tr>';
     }).join('');
 
@@ -1110,41 +1112,185 @@
   /* =========================================================
      倒计时（独立页）
      ========================================================= */
+  /* ---------------- 倒计时：预设 / 项目名 / 背景音乐 ---------------- */
+  var CD_PRESET_KEY = 'sg_cd_presets';
+  function readCdPresets() {
+    try {
+      var a = JSON.parse(localStorage.getItem(CD_PRESET_KEY) || 'null');
+      if (Array.isArray(a) && a.length) {
+        return a.filter(function (x) { return x && x.sec > 0; }).slice(0, 8);
+      }
+    } catch (e) { }
+    return [1, 2, 3, 5, 10, 15, 20, 30].map(function (m) { return { sec: m * 60, label: m + ' 分钟' }; });
+  }
+  function writeCdPresets(a) { try { localStorage.setItem(CD_PRESET_KEY, JSON.stringify(a.slice(0, 8))); } catch (e) { } }
+
+  /* 背景音乐：全部用 Web Audio 现场合成，不打包音频文件、不联网、不发声朗读。
+     forest＝低通白噪（像窗外的风）；piano＝正弦琶音（安静的四音循环）。 */
+  function cdMusic(kind) {
+    var ctx = null, gain = null, nodes = [], timer = null, stopped = false;
+    function ensure() {
+      if (ctx) return ctx;
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      ctx = new AC();
+      gain = ctx.createGain();
+      gain.gain.value = 0.0;
+      gain.connect(ctx.destination);
+      return ctx;
+    }
+    function noise(ctx) {
+      var len = ctx.sampleRate * 2;
+      var buf = ctx.createBuffer(1, len, ctx.sampleRate);
+      var d = buf.getChannelData(0);
+      for (var i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * 0.35;
+      var src = ctx.createBufferSource();
+      src.buffer = buf; src.loop = true;
+      var lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass'; lp.frequency.value = 720; lp.Q.value = 0.6;
+      src.connect(lp); lp.connect(gain); src.start();
+      nodes.push(src, lp);
+    }
+    function arp(ctx) {
+      var notes = [261.63, 329.63, 392.0, 493.88];
+      var i = 0;
+      timer = setInterval(function () {
+        if (stopped) return;
+        var o = ctx.createOscillator(), g2 = ctx.createGain();
+        o.type = 'sine';
+        o.frequency.value = notes[i % notes.length];
+        i++;
+        g2.gain.setValueAtTime(0.0001, ctx.currentTime);
+        g2.gain.exponentialRampToValueAtTime(0.22, ctx.currentTime + 0.4);
+        g2.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 2.4);
+        o.connect(g2); g2.connect(gain);
+        o.start(); o.stop(ctx.currentTime + 2.6);
+        setTimeout(function () { try { o.disconnect(); g2.disconnect(); } catch (e) { } }, 2800);
+      }, 1200);
+    }
+    return {
+      start: function () {
+        if (kind === 'none' || !kind) return;
+        var c = ensure();
+        if (!c) return;
+        try { if (c.state === 'suspended') c.resume(); } catch (e) { }
+        if (kind === 'forest') noise(c); else arp(c);
+        try {
+          gain.gain.setValueAtTime(0.0001, c.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.09, c.currentTime + 2.5);
+        } catch (e) { }
+      },
+      stop: function () {
+        stopped = true;
+        if (timer) { clearInterval(timer); timer = null; }
+        if (!ctx) return;
+        try {
+          gain.gain.cancelScheduledValues(ctx.currentTime);
+          gain.gain.setValueAtTime(gain.gain.value, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.6);
+        } catch (e) { }
+        var c = ctx;
+        setTimeout(function () {
+          nodes.forEach(function (n) { try { n.stop && n.stop(); n.disconnect(); } catch (e) { } });
+          try { c.close(); } catch (e) { }
+        }, 800);
+        ctx = null; gain = null; nodes = [];
+      }
+    };
+  }
+  A.cdMusic = cdMusic;
+
   A.pages.countdown = function (root) {
-    var mins = [1, 2, 3, 5, 10, 15, 20, 30];
-    var cards = mins.map(function (m, i) {
-      var cols = ['coral', 'sun', 'mint', 'sky', 'grape', 'peach', 'berry', 'leaf'];
-      return '<button type="button" class="cd-card cd-' + cols[i % cols.length] + '" data-cd="' + m + '">' +
+    var presets = readCdPresets();
+    var cols = ['coral', 'sun', 'mint', 'sky', 'grape', 'peach', 'berry', 'leaf'];
+    var cards = presets.map(function (p, i) {
+      var m = p.sec / 60;
+      var arc = Math.max(10, Math.min(107, 107 * Math.min(1, p.sec / 1800)));
+      return '<button type="button" class="cd-card cd-' + cols[i % cols.length] + '" data-cd="' + p.sec + '" data-label="' + esc(p.label) + '">' +
         '<span class="cd-card-ico"><span class="cd-mini-ring"><svg viewBox="0 0 48 48" aria-hidden="true">' +
         '<circle cx="24" cy="26" r="17" class="cd-ring-bg"/><circle cx="24" cy="26" r="17" class="cd-ring-fg" stroke-dasharray="' +
-        (107 * m / 30).toFixed(1) + ' 107"/><path d="M20 3h8M24 3v6M24 26l8-6" class="cd-hand"/></svg></span></span>' +
-        '<b>' + m + '</b><small>分钟</small></button>';
+        arc.toFixed(1) + ' 107"/><path d="M20 3h8M24 3v6M24 26l8-6" class="cd-hand"/></svg></span></span>' +
+        '<b>' + (m >= 1 ? Math.round(m * 10) / 10 : m.toFixed(1)) + '</b><small>分钟</small></button>';
     }).join('');
+    var music = (S.db.config.cdMusic || 'none');
+    var musicChips = [
+      ['none', '静音'], ['forest', '森林窗风'], ['piano', '轻钢琴']
+    ].map(function (x) {
+      return '<button type="button" class="chip cd-mus' + (music === x[0] ? ' on' : '') + '" data-music="' + x[0] + '">' + x[1] + '</button>';
+    }).join('');
+
     root.innerHTML = '<div class="phead"><div><h1>倒计时</h1>' +
-      '<div class="sub">点一个常用分钟直接开始，小动物会沿着跑道陪小朋友一起跑</div></div>' +
-      '<div class="right"><span class="chip"><svg class="ic"><use href="#ic-timer"/></svg>全屏投影 · 最后 10 秒会响铃</span></div></div>' +
-      '<div class="cd-grid" role="group" aria-label="选择倒计时时长">' + cards +
+      '<div class="sub">选时长、给它起个名字，小动物会沿着跑道陪小朋友一起跑</div></div>' +
+      '<div class="right"><span class="chip"><svg class="ic"><use href="#ic-timer"/></svg>全屏投影 · 最后 10 秒响铃</span></div></div>' +
+      '<div class="panel"><div class="p-b cd-setup">' +
+      '<div class="cd-field"><label for="cdName">这次倒计时叫什么</label>' +
+      '<input class="inp" id="cdName" maxlength="12" placeholder="例如：收玩具、洗手、喝水时间" value="' + esc(S.db.config.cdLabel || '') + '"></div>' +
+      '<div class="cd-field"><label>背景音乐</label><div class="cd-musics">' + musicChips +
+      '<button type="button" class="chip cd-mus" data-music="file"><svg class="ic"><use href="#ic-save"/></svg>选本地音乐</button>' +
+      '<input type="file" id="cdMusicFile" accept="audio/*" hidden></div>' +
+      '<div class="small muted">音量很轻，只做环境声；选本地文件只在这一次倒计时里用。</div></div>' +
+      '</div></div>' +
+      '<div class="cd-grid mt16" role="group" aria-label="选择倒计时时长">' + cards +
       '<div class="cd-card cd-custom">' +
       '<span class="cd-card-ico"><svg class="ic"><use href="#ic-edit"/></svg></span>' +
       '<b>自定义</b>' +
       '<div class="cd-custom-row"><input class="inp" id="cdCustomMin" type="number" min="1" max="180" inputmode="numeric" value="6" aria-label="自定义分钟数"><span>分钟</span>' +
-      '<button type="button" class="btn primary sm" id="cdCustomGo">开始</button></div></div></div>' +
-      '<div class="panel mt16"><div class="p-b cd-tip-row">' +
-      '<span class="cd-tip-ico"><svg class="ic"><use href="#ic-star"/></svg></span>' +
-      '<div><b>给小朋友的小提示</b><div class="small muted">倒计时开始后：空格暂停 / 继续，Esc 退出，点小动物可以换一只更喜欢的生肖陪跑。</div></div>' +
-      '</div></div>';
+      '<button type="button" class="btn primary sm" id="cdCustomGo">开始</button></div>' +
+      '<button type="button" class="btn ghost sm cd-save-pre" id="cdSavePreset">存为常用</button></div></div>';
+
+    var curMusic = music === 'file' ? 'none' : music;
+    var fileUrl = '';
+    $$('[data-music]', root).forEach(function (b) {
+      b.onclick = function () {
+        var k = b.dataset.music;
+        if (k === 'file') { var f = $('#cdMusicFile', root); if (f) f.click(); return; }
+        curMusic = k;
+        S.db.config.cdMusic = k; S.save();
+        $$('[data-music]', root).forEach(function (x) { x.classList.toggle('on', x === b); });
+      };
+    });
+    var fInp = $('#cdMusicFile', root);
+    if (fInp) fInp.onchange = function () {
+      var f = this.files && this.files[0]; if (!f) return;
+      if (fileUrl) { try { URL.revokeObjectURL(fileUrl); } catch (e) { } }
+      fileUrl = URL.createObjectURL(f);
+      curMusic = 'file';
+      U.toast('已选择本地音乐：' + f.name, 'ok');
+      $$('[data-music]', root).forEach(function (x) { x.classList.toggle('on', x.dataset.music === 'file'); });
+    };
+
+    function start(sec, label) {
+      var name = ($('#cdName', root) || {}).value || '';
+      name = String(name).trim();
+      if (name) { S.db.config.cdLabel = name; S.save(); }
+      var title = name || label;
+      A.fullCountdown(sec, title, { music: curMusic, musicUrl: curMusic === 'file' ? fileUrl : '' });
+    }
     $$('[data-cd]', root).forEach(function (b) {
-      b.onclick = function () { A.fullCountdown(+b.dataset.cd * 60, b.dataset.cd + ' 分钟'); };
+      b.onclick = function () { start(+b.dataset.cd, b.dataset.label); };
     });
     var go = $('#cdCustomGo', root), inp = $('#cdCustomMin', root);
     function startCustom() {
       var m = parseFloat(inp && inp.value);
       if (!m || m <= 0) { U.toast('先填一个分钟数', 'bad'); if (inp) inp.focus(); return; }
       if (m > 180) m = 180;
-      A.fullCountdown(Math.round(m * 60), Math.round(m) + ' 分钟');
+      start(Math.round(m * 60), Math.round(m) + ' 分钟');
     }
     if (go) go.onclick = startCustom;
     if (inp) inp.onkeydown = function (e) { if (e.key === 'Enter') startCustom(); };
+
+    var sp = $('#cdSavePreset', root);
+    if (sp) sp.onclick = function () {
+      var m = parseFloat(inp && inp.value);
+      if (!m || m <= 0) { U.toast('先填一个分钟数', 'bad'); return; }
+      var arr = readCdPresets();
+      var sec = Math.round(Math.min(180, m) * 60);
+      if (arr.some(function (x) { return x.sec === sec; })) { U.toast('这个时长已经在常用里了', 'warn'); return; }
+      arr.push({ sec: sec, label: (Math.round(m * 10) / 10) + ' 分钟' });
+      writeCdPresets(arr);
+      U.toast('已存为常用时长', 'ok');
+      A.go('countdown');
+    };
   };
 
   function makeGroups(kids, n, mode) {
@@ -1191,6 +1337,25 @@
   function fullscreenCountdown(total, label, io) {
     if (!total || total <= 0) { if (window.UI) UI.toast('先选一个时长'); return; }
     io = io || { beep: beep, chime: chime };
+    /* 背景音乐：合成环境声，或用户这一次选的本地音频 */
+    var bgm = null, audioEl = null;
+    (function startBgm() {
+      try {
+        if (io.music === 'file' && io.musicUrl) {
+          audioEl = new Audio(io.musicUrl);
+          audioEl.loop = true;
+          audioEl.volume = 0.35;
+          audioEl.play().catch(function () { });
+        } else if (io.music && io.music !== 'none') {
+          bgm = cdMusic(io.music);
+          bgm.start();
+        }
+      } catch (e) { }
+    })();
+    function stopBgm() {
+      try { if (bgm) { bgm.stop(); bgm = null; } } catch (e) { }
+      try { if (audioEl) { audioEl.pause(); audioEl.src = ''; audioEl = null; } } catch (e) { }
+    }
     var left = total, tmr = null, paused = false, ended = false, cur = zodiacSaved();
     var box = document.createElement('div');
     box.className = 'fsd zsc-' + cur;
@@ -1357,6 +1522,7 @@
     function end() {
       if (ended) return;
       ended = true; clearInterval(tmr); tmr = null;
+      stopBgm();
       box.classList.add('done'); draw(); burst();
       io.chime(); setTimeout(function () { io.chime(); }, 1700);
     }
@@ -1364,6 +1530,7 @@
 
     function stopAll() {
       clearInterval(tmr); tmr = null; exitFS();
+      stopBgm();
       if (box.parentNode) box.remove();
       document.removeEventListener('keydown', onKey);
     }
@@ -1438,294 +1605,18 @@
 
   A.fullCountdown = function (sec, label) { fullscreenCountdown(sec, label, { beep: beep, chime: chime }); };
 
-  var toolsTmr = null;               // 工具箱计时器：全程唯一，页面重建（给花/撤销后 A.go('tools')）不清零
-  /* 计时器状态提升到模块级：paint() 重建 DOM 时只按这里重绘，不重置 left/total */
-  var toolsClock = { left: 300, total: 300, running: false, done: false, label: '', min: 0 };
-  var WATER_MAX = 8;
-  var WATER_REASON = '今天喝够了 8 杯水';
-
-  /** 水位对应的 translateY：0 杯在杯底外（opacity 0），满杯再抬 4px 与杯口对齐 */
-  function waterTy(n) {
-    var h = Math.max(0, Math.min(WATER_MAX, n)) / WATER_MAX;
-    return (1 - h) * 52 - (n >= WATER_MAX ? 4 : 0);
-  }
-  /** 当前水位处的杯内半宽，仅用于椭圆水面宽度；真正裁切由 clipPath 兜底 */
-  function waterHalf(n) {
-    var y = 58 - (Math.max(0, Math.min(WATER_MAX, n)) / WATER_MAX) * 52;
-    if (y <= 48) return Math.max(0, 22 - (y - 6) / 21);
-    return Math.max(0, 20 * Math.sqrt(Math.max(0, (58 - y) / 10)));
-  }
-  /** 胶囊旁的小花标识；flying=飞行动画期间的隐藏态 */
-  function wcFlowerHTML(flying) {
-    return '<span class="wc-flower' + (flying ? ' wc-flower-flying' : '') +
-      '" title="今天已因喝水获得小红花" aria-label="今天已因喝水获得小红花">' +
-      '<svg class="ic" aria-hidden="true"><use href="#ic-bloom"/></svg></span>';
-  }
-  /** 喝水卡：独立结构和类名，不套签到卡的 .att-card / .ok 天蓝顶条 */
-  function waterCard(c, n, gotFlower) {
-    var key = String(c.id).replace(/[^\w-]/g, '');
-    var rx = (waterHalf(n) + 0.4).toFixed(2);
-    return '<div class="water-card' + (n >= WATER_MAX ? ' full' : '') + '" data-w="' + esc(c.id) +
-      '" role="button" tabindex="0" aria-label="' + esc(c.name) + '，' + n + '/' + WATER_MAX + ' 杯' +
-      (n >= WATER_MAX ? '，已达标' : '') + (gotFlower ? '，今天已因喝水获得小红花' : '') +
-      '，点击记一杯水，按回车或空格也可以">' +
-      '<div class="wc-head"><span class="wc-head-left">' +
-      '<span class="wc-who">' + av(c, 'sm') + '<span class="wc-name">' + esc(c.name) + '</span></span>' +
-      (gotFlower ? wcFlowerHTML(!!(A.waterFlyFrom && String(A.waterFlyFrom.id) === String(c.id))) : '') +
-      '</span>' +
-      '<button class="wc-undo" type="button" data-wm="' + esc(c.id) + '" aria-label="撤销一杯水" title="撤销一杯">' +
-      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-      '<path d="M9 8 L5 12 L9 16"/><path d="M5 12 H14 a5 5 0 0 1 5 5"/></svg></button>' +
-      '</div>' +
-      '<div class="wc-cup"><svg class="wc-svg" viewBox="0 0 46 62" aria-hidden="true">' +
-      '<defs><clipPath id="wclip-' + key + '"><path d="M1 6 L3 48 Q3 58 23 58 Q43 58 43 48 L45 6 A22 4 0 0 0 1 6 Z"/></clipPath>' +
-      '<linearGradient class="wc-grad" id="wgrad-' + key + '" x1="0" y1="0" x2="0" y2="1">' +
-      '<stop offset="0%"/><stop offset="45%"/><stop offset="100%"/></linearGradient></defs>' +
-      '<g clip-path="url(#wclip-' + key + ')"><g class="wc-water" style="transform:translateY(' + waterTy(n).toFixed(2) +
-      'px);opacity:' + (n === 0 ? '0' : '1') + '">' +
-      '<rect x="0" y="6" width="46" height="64" fill="url(#wgrad-' + key + ')"/>' +
-      '<ellipse class="wc-wave" cx="19" cy="7" rx="' + rx + '" ry="2.6"/>' +
-      '<ellipse class="wc-surface" cx="23" cy="6" rx="' + rx + '" ry="2.5"/></g></g>' +
-      '<path class="wc-wall" d="M1 6 L3 48 Q3 58 23 58 Q43 58 43 48 L45 6"/>' +
-      '<ellipse class="wc-rim" cx="23" cy="5" rx="22" ry="4"/></svg></div>' +
-      '<div class="wc-foot"><span class="wc-count"><span class="wc-pre">今日喝水</span><strong class="wc-num t">' + n +
-      '/8 杯</strong></span><span class="wc-badge">' +
-      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12 L10 18 L20 6"/></svg>' +
-      '达标</span></div></div>';
-  }
-
-  A.pages.water = function (root) {
-    var date = S.today();
-    var ui = S.db.ui || (S.db.ui = {});
-    var water = ui.water && ui.water[date] ? ui.water[date] : {};
-    var kids = S.activeChildren(A.grade);
-
-    function paint() { A.go('water'); }
-
-    root.innerHTML = head('喝水打卡', '点卡片 +1 杯 · 右上角撤销钮可退回 · 喝满 8 杯 +1 朵 · ' + U.cnDate(date),
-      gseg(A.grade) + '<button class="btn ghost" id="tReset"><svg class="ic"><use href="#ic-refresh"/></svg>清空今日</button>');
-
-    /** 该孩子今天是否已因喝满水得过花（用于防重复发放 / 退回时撤销） */
-    function todayWaterEntry(id) {
-      return S.ledgerOf(id).filter(function (l) {
-        return !l.void && !l.voided && l.reason === WATER_REASON && (l.at || '').slice(0, 10) === date;
-      })[0] || null;
-    }
-    var wcards = kids.map(function (c) {
-      return waterCard(c, water[c.id] || 0, !!todayWaterEntry(c.id));
-    }).join('');
-
-    var lowWater = kids.filter(function (c) { return (water[c.id] || 0) < 3; }).length;
-
-    root.innerHTML += '<div class="tools-stack">' +
-      '<div class="panel tools-water"><div class="p-h"><span class="ic"><svg><use href="#ic-water"/></svg></span><h3>喝水打卡</h3>' +
-      '<div class="right"><span class="small muted">点卡片 +1 杯 · 右上角撤销钮可退回 · 喝满 8 杯 +1 朵</span></div></div>' +
-      '<div class="p-b"><div class="water-grid">' + wcards + '</div>' +
-      '<div class="small muted mt12">' + (lowWater ? '少于 3 杯的有 <b>' + lowWater + '</b> 人，' +
-        kids.filter(function (c) { return (water[c.id] || 0) < 3; }).slice(0, 4).map(function (c) { return esc(c.name); }).join('、') + '。'
-        : '全班都喝够了。') + '</div></div></div>' +
-
-
-
-      '<div class="panel"><div class="p-h"><span class="ic"><svg><use href="#ic-info"/></svg></span><h3>为什么只有喝水给花</h3></div>' +
-      '<div class="p-b small" style="line-height:1.85">' +
-      '喝水是能靠自己完成的事，也最容易被忽略，所以给了 1 朵。<br>' +
-      '计时、座位都<b>不产生红花</b>：' +
-      '排队快、收拾快属于常规，如果什么都给花，红花就贬值了——孩子很快会发现"老师给花不值钱"。<br>' +
-      '<span class="muted">这条原则在设置里可以改，但建议别改。</span></div></div>' +
-      '</div>';
-
-    bseg(root, null, function (g) { A.grade = g; paint(); });
-    $('#tReset').onclick = function () {
-      U.confirm('清空今日', '清空今天的喝水记录？同时撤销今天因喝满水发出的花', function () {
-        /* 先撤花：否则水记录清了、红花还留在账上 */
-        (S.db.ledger || []).filter(function (l) {
-          return !l.void && !l.voided && l.reason === WATER_REASON && (l.at || '').slice(0, 10) === date;
-        }).forEach(function (l) { S.voidEntry(l.id); });
-        if (S.db.ui.water) delete S.db.ui.water[date];
-        S.save(); paint();
-      }, '清空');
-    };
-
-    /* 局部更新单个水杯：不重建整页，水位按 420ms 缓动涨到位；clipPath 保证不越界 */
-    function updateCup(cd, n, instant) {
-      n = Math.max(0, Math.min(WATER_MAX, n));
-      var w = cd.querySelector('.wc-water');
-      var rx = (waterHalf(n) + 0.4).toFixed(2);
-      if (instant && w) w.style.transition = 'none';
-      if (w) {
-        w.style.transform = 'translateY(' + waterTy(n).toFixed(2) + 'px)';
-        w.style.opacity = n === 0 ? '0' : '1';
-      }
-      var surf = cd.querySelector('.wc-surface'); if (surf) surf.setAttribute('rx', rx);
-      var wave = cd.querySelector('.wc-wave'); if (wave) wave.setAttribute('rx', rx);
-      cd.classList.toggle('full', n >= WATER_MAX);
-      var num = cd.querySelector('.wc-num'); if (num) num.textContent = String(n) + '/' + WATER_MAX + ' 杯';
-      var name = cd.querySelector('.wc-name');
-      cd.setAttribute('aria-label', (name ? name.textContent : '') + '，' + n + '/' + WATER_MAX + ' 杯' +
-        (n >= WATER_MAX ? '，已达标' : '') + (cd.querySelector('.wc-flower') ? '，今天已因喝水获得小红花' : '') +
-        '，点击记一杯水，按回车或空格也可以');
-      var undo = cd.querySelector('.wc-undo'); if (undo) undo.disabled = n <= 0;
-      if (instant && w) { void w.getBoundingClientRect(); w.style.transition = ''; }
-    }
-    /** 只在当前卡片上增删小花标识，不重建页面 */
-    function refreshFlower(cd, has, flying) {
-      var head = cd && cd.querySelector('.wc-head-left'); if (!head) return;
-      var old = cd.querySelector('.wc-flower');
-      if (has && !old) head.insertAdjacentHTML('beforeend', wcFlowerHTML(!!flying));
-      if (!has && old) old.remove();
-    }
-    function ripple(cd) {
-      var w = cd.querySelector('.wc-water'); if (!w) return;
-      w.classList.remove('ripple'); void w.getBoundingClientRect(); w.classList.add('ripple');
-      clearTimeout(cd._waveTimer);
-      cd._waveTimer = setTimeout(function () { w.classList.remove('ripple'); }, 700);
-    }
-    function addOne(cd) {
-      var id = cd.dataset.w;
-      ui.water = ui.water || {}; ui.water[date] = ui.water[date] || {};
-      var n = (ui.water[date][id] || 0) + 1;
-      if (n > WATER_MAX) n = 0;
-      ui.water[date][id] = n;
-      // 同一天只发一次：否则 8 杯归零后可以反复刷一朵
-      var already = todayWaterEntry(id);
-      if (n === WATER_MAX && !already) {
-        var cupRect = cd.querySelector('.wc-cup').getBoundingClientRect();
-        A.waterFlyFrom = { id: id, x: cupRect.left + cupRect.width / 2, y: cupRect.top + cupRect.height / 2 };
-        updateCup(cd, n); ripple(cd);
-        A.give(id, 1, WATER_REASON, [], function () {
-          S.save(); refreshFlower(cd, true, true); updateCup(cd, n);
-        });
-      } else { S.save(); updateCup(cd, n); ripple(cd); }
-    }
-    $$('.water-grid [data-w]', root).forEach(function (cd) {
-      cd.onclick = function (e) {
-        if (e.target.closest('.wc-undo')) return;   // 撤销钮不冒泡到卡片
-        addOne(cd);
-      };
-      cd.onkeydown = function (e) {
-        if (e.target !== cd) return;                // 撤销钮上的按键不触发加杯
-        if (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar') {
-          e.preventDefault(); addOne(cd);
-        }
-      };
-    });
-    /* 撤回一杯：误点两次可以退回；退回后已发的那朵花自动撤销 */
-    $$('.water-grid .wc-undo', root).forEach(function (b) {
-      b.onclick = function (e) {
-        e.stopPropagation();
-        var id = b.dataset.wm;
-        ui.water = ui.water || {}; ui.water[date] = ui.water[date] || {};
-        var n = (ui.water[date][id] || 0) - 1;
-        if (n < 0) n = 0;
-        ui.water[date][id] = n;
-        // 退回后条件不成立 → 撤销今天发出去的那朵；每天最多一朵，不会误撤
-        var got = todayWaterEntry(id);
-        if (got) S.voidEntry(got.id);
-        S.save();
-        var cd = b.closest('[data-w]');
-        updateCup(cd, n); ripple(cd);
-        refreshFlower(cd, false); updateCup(cd, n);
-        if (got) U.toast('已退回一杯，同时撤销了那朵花');
-      };
-      b.onkeydown = function (e) { e.stopPropagation(); };
-    });
-  };
-
-  /* =========================================================
-     班级工具箱（计时器等；喝水打卡已独立为 water 页）
-     ========================================================= */
+  /* 班级工具箱（v2.0.7）：原来的计时器与「倒计时」页是同一件东西的两套皮，
+     两处都能开、两处都能投影，老师记不清哪个在响。现在只留倒计时页（预设、命名、背景音乐都在那儿），
+     工具箱改成一句说明 + 一个入口，不再自己维护第二套计时状态。 */
   A.pages.tools = function (root) {
     var date = S.today();
-
-    root.innerHTML = head('班级工具箱', '计时器等课堂工具 · ' + U.cnDate(date), '');
-    root.innerHTML += '<div class="grid2">' +
-      '<div class="grid2 mt16">' +
-      '<div class="panel"><div class="p-h"><span class="ic"><svg><use href="#ic-timer"/></svg></span><h3>计时器</h3>' +
-      '<div class="right"><span class="small muted">选时长开始 · 可一键投影</span></div></div>' +
-      '<div class="p-b">' +
-      '<div class="tcard" id="tCard">' +
-      '<div class="tcard-main">' +
-      '<div class="tclock-face" id="tClock">' + UI.clockFace(72) + '</div>' +
-      '<div class="tnum-wrap"><div class="tnum" id="tnum">05:00</div><div class="tstate" id="tState">选个时长开始</div></div>' +
-      '</div>' +
-      '<div class="ttrack"><div class="ttrack-fill" id="tTrack"></div></div>' +
-      '<div class="t-group t-dur"><span class="t-label">时长</span><div class="t-btns">' +
-      [[1, '1 分钟'], [3, '3 分钟'], [5, '5 分钟'], [10, '10 分钟'], [15, '15 分钟']].map(function (t) {
-        return '<button class="btn sm" data-t="' + t[0] + '">' + t[1] + '</button>';
-      }).join('') + '</div></div>' +
-      '<div class="t-group t-scene"><span class="t-label">常用</span><div class="t-btns">' +
-      [[2, '洗手'], [5, '收玩具'], [10, '户外活动'], [15, '午睡安抚'], [30, '自由活动']].map(function (t) {
-        return '<button class="btn sm ghost" data-ft="' + t[0] + '">' + t[1] + ' ' + t[0] + '′</button>';
-      }).join('') + '</div></div>' +
-      '<div class="t-actions">' +
-      '<button class="btn sm ghost" id="tStop">停</button>' +
-      '<button class="btn sm primary" id="tFull"><svg class="ic"><use href="#ic-pc"/></svg>全屏倒计时</button>' +
-      '</div>' +
-      '<div class="t-tip">洗手、收玩具、排队都用它，结束会响铃。<b>全屏模式</b>给孩子看：大数字 + 小动物沿跑道跑，终点撒彩带；空格暂停 / Esc 退出 / 可临时加减 30 秒。</div>' +
-      '</div></div></div>' +
-
-      '</div>';
-
-    /* 计时器：状态在模块级 toolsClock；A.go('tools') 重建 DOM 后只按状态重绘，不重置 */
-    function paintClock(scope) {
-      scope = scope || document;
-      var left = Math.max(0, toolsClock.left), total = toolsClock.total;
-      var el = scope.querySelector('#tnum');
-      if (el) el.textContent = S.pad(Math.floor(left / 60)) + ':' + S.pad(left % 60);
-      UI.setClock(scope.querySelector('#tClock'), left, total);
-      var bar = scope.querySelector('#tTrack');
-      if (bar) bar.style.width = (total > 0 ? Math.max(0, Math.min(1, left / total)) * 100 : 0) + '%';
-      var card = scope.querySelector('#tCard');
-      if (card) card.classList.toggle('warn', left <= 30 && left > 0);
-    }
-    function paintState(scope) {
-      scope = scope || document;
-      var state = scope.querySelector('#tState'), card = scope.querySelector('#tCard');
-      if (card) card.classList.toggle('running', !!toolsClock.running);
-      if (state) state.textContent = toolsClock.done ? '时间到'
-        : toolsClock.running ? '计时中 · ' + toolsClock.label
-          : (toolsClock.left > 0 && toolsClock.left < toolsClock.total ? '已暂停' : '选个时长开始');
-      $$('#tCard [data-t]', scope).forEach(function (x) {
-        x.classList.toggle('on', +x.dataset.t === toolsClock.min && toolsClock.running);
-      });
-    }
-    function tick() {
-      toolsClock.left--;
-      if (toolsClock.left <= 0) {
-        clearInterval(toolsTmr); toolsTmr = null;
-        toolsClock.left = 0; toolsClock.running = false; toolsClock.done = true;
-      }
-      paintClock(); paintState();          // document 级选择器：不绑定旧 root
-      if (toolsClock.done) { beep(); U.toast('时间到'); }
-    }
-    paintClock(root); paintState(root);
-    $$('#tCard [data-t]', root).forEach(function (b) {
-      b.onclick = function () {
-        toolsClock.total = +b.dataset.t * 60; toolsClock.left = toolsClock.total;
-        toolsClock.running = true; toolsClock.done = false;
-        toolsClock.label = b.textContent.trim(); toolsClock.min = +b.dataset.t;
-        clearInterval(toolsTmr);
-        toolsTmr = setInterval(tick, 1000);
-        paintClock(root); paintState(root);
-      };
-    });
-    var st = $('#tStop', root); if (st) st.onclick = function () {
-      clearInterval(toolsTmr); toolsTmr = null;
-      toolsClock.running = false;
-      paintState(root);
-    };
-
-    /* 全屏倒计时：上面选好时长后点这里投影到白板 */
-    if ($('#tFull', root)) $('#tFull').onclick = function () {
-      fullscreenCountdown(toolsClock.left, '时间到', { beep: beep, chime: chime });
-    };
-    $$('#tCard [data-ft]', root).forEach(function (b) {
-      b.onclick = function () {
-        fullscreenCountdown(+b.dataset.ft * 60, b.textContent.replace(/\s*\d+′$/, '').trim(),
-          { beep: beep, chime: chime });
-      };
-    });
-
+    root.innerHTML = head('班级工具箱', U.cnDate(date), '');
+    root.innerHTML += '<div class="panel"><div class="p-h"><span class="ic"><svg><use href="#ic-timer"/></svg></span>' +
+      '<h3>计时与倒计时</h3></div>' +
+      '<div class="p-b"><div class="small muted">计时器已经收进「倒计时」页：预设常用时长、给这次计时起名字、配背景音乐，都在那里。</div>' +
+      '<div class="row mt16"><button class="btn primary" id="toolsToCd"><svg class="ic"><use href="#ic-timer"/></svg>打开倒计时</button></div>' +
+      '</div></div>';
+    var go = $('#toolsToCd', root);
+    if (go) go.onclick = function () { A.go('countdown'); };
   };
 })();

@@ -6,12 +6,13 @@
 ; ============================================================
 
 #define MyAppName "拾光 · 幼儿园班级工作台"
-#define MyAppVersion "2.0.6"
+#define MyAppVersion "2.0.7"
 #define MyAppPublisher "李晓静&陈虎飞"
 #define MyAppExeName "shiguang-classroom-desktop.exe"
 
 [Setup]
 ; ---- 应用基本信息（全部中文）----
+AppId={{8F3C1A92-4C61-4E0B-9A57-2D7E6B4F1C33}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 AppVerName={#MyAppName} {#MyAppVersion}
@@ -27,7 +28,7 @@ UninstallDisplayName=卸载 拾光 · 幼儿园班级工作台
 ; ---- 输出 ----
 ; 输出用纯英文路径+文件名：中文路径在「为所有用户」提权重启(ShellExecuteEx)时会触发错误代码5
 OutputDir=F:\sg-installer
-OutputBaseFilename=shiguang-setup-v2.0.6
+OutputBaseFilename=shiguang-setup-v2.0.7
 SetupIconFile=F:\0Project\幼儿积分\platform\apps\desktop\tauri\icons\icon.ico
 Compression=lzma2/max
 SolidCompression=yes
@@ -36,6 +37,14 @@ DiskSpanning=no
 
 ; ---- 界面 ----
 WizardStyle=modern
+WizardImageFile=F:\0Project\幼儿积分\.workbuddy\installer\wizard-large.png
+WizardSmallImageFile=F:\0Project\幼儿积分\.workbuddy\installer\wizard-small.png
+WizardImageStretch=yes
+WizardImageAlphaFormat=defined
+ShowTasksTreeLines=no
+UsePreviousAppDir=yes
+CloseApplications=yes
+RestartApplications=no
 ShowLanguageDialog=no
 DisableProgramGroupPage=no
 ; 启动即请求管理员权限（UAC）。Inno 在已提权状态下默认「为所有用户安装」，
@@ -52,7 +61,6 @@ ChineseSimplified.AppLaunchTitle=运行 拾光 · 班级工作台
 [Tasks]
 Name: "desktopicon"; Description: "在桌面创建快捷方式，方便老师双击打开"; GroupDescription: "快捷方式："; Flags: unchecked
 Name: "startmenuicon"; Description: "在开始菜单创建「拾光 · 幼儿园班级工作台」文件夹"; GroupDescription: "快捷方式："; Flags: unchecked
-Name: "launchapp"; Description: "安装完成后立即运行拾光"; GroupDescription: "安装后："; Flags: unchecked
 
 [Files]
 ; ---- 主程序与运行库 ----
@@ -70,7 +78,7 @@ Name: "{group}\卸载 拾光"; Filename: "{uninstallexe}"; Tasks: startmenuicon
 Name: "{autodesktop}\拾光 · 班级工作台"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\{#MyAppExeName}"; Description: "{cm:AppLaunchTitle}"; Tasks: launchapp; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#MyAppExeName}"; Description: "{cm:AppLaunchTitle}"; Flags: nowait postinstall skipifsilent runascurrentuser
 
 [UninstallDelete]
 Type: filesandordirs; Name: "{app}\网页版"

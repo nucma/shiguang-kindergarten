@@ -1,0 +1,1757 @@
+/* =========================================================
+   ui-v23.css · 设计语言收敛层（v2.0.7）
+   只做「统一」，不重新设计。原则：
+   1) 所有数值走 4 的倍数（4pt 栅格）：间距 4/8/12/16/24/32，圆角 8/12/16/20，行高 4 的倍数。
+   2) 边框统一 1px 发丝线，颜色一律 var(--line)，不再有 2px 蓝描边 / 硬投影。
+   3) 圆角按容器层级同心：外框 16，内块 12，控件 8，胶囊 999。
+   4) 嵌套：panel 里再放 panel 时，内层去底、去边、去阴影，只留分隔线（减少框中框）。
+   5) 不出现跑马灯式条状装饰与整条色带。
+   ========================================================= */
+
+:root {
+  /* 栅格与圆角阶梯 */
+  --g1: 4px;
+  --g2: 8px;
+  --g3: 12px;
+  --g4: 16px;
+  --g5: 24px;
+  --g6: 32px;
+  --r1: 8px;
+  --r2: 12px;
+  --r3: 16px;
+  --r4: 20px;
+  --rpill: 999px;
+  --bw: 1px;
+  /* 滚动条 */
+  --sb-thumb: color-mix(in srgb, var(--ink, #1B2440) 18%, transparent);
+  --sb-thumb-h: color-mix(in srgb, var(--ink, #1B2440) 32%, transparent);
+  --sb-track: transparent;
+}
+
+/* ---------------------------------------------------------
+   1. 滚动条：全站一套（细、圆、无箭头、悬停加深）
+   --------------------------------------------------------- */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--sb-thumb) var(--sb-track);
+}
+
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+*::-webkit-scrollbar-track {
+  background: var(--sb-track);
+}
+
+*::-webkit-scrollbar-thumb {
+  background: var(--sb-thumb);
+  border: 3px solid transparent;
+  background-clip: padding-box;
+  border-radius: var(--rpill);
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: var(--sb-thumb-h);
+  background-clip: padding-box;
+}
+
+*::-webkit-scrollbar-thumb:active {
+  background: color-mix(in srgb, var(--ink, #1B2440) 44%, transparent);
+  background-clip: padding-box;
+}
+
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* 内部滚动容器不再各自画一条粗条 */
+.duty-week-scroll,
+.side-scroll,
+.kw-scroll {
+  scrollbar-width: thin;
+}
+
+/* ---------------------------------------------------------
+   2. 边框统一：所有卡片/面板/输入 1px 发丝线 + 同一套圆角
+   --------------------------------------------------------- */
+.panel,
+.card,
+.kid-card,
+.duty-card,
+.gift-card,
+.sc-goal-card,
+.sc-rt-row,
+.sc-bday-item,
+.fam-item,
+.obs-item,
+.care-card,
+.stat,
+.kpi {
+  border: var(--bw) solid var(--line, #E3E8F0);
+  border-radius: var(--r3);
+  box-shadow: none;
+}
+
+.panel > .p-h + .p-b,
+.panel > .p-b + .p-b {
+  border-top: var(--bw) solid var(--line2, var(--line));
+}
+
+/* 最小控件：按钮、输入、下拉、chip 全部 8px 圆角 */
+.btn,
+.inp,
+.sel,
+.chip,
+.tag,
+.pill {
+  border-radius: var(--r1);
+}
+
+.btn,
+.inp,
+.sel {
+  border: var(--bw) solid var(--line, #E3E8F0);
+}
+
+.btn.icon,
+.btn.icon-btn,
+.btn.ghost.icon {
+  border-radius: var(--r1);
+}
+
+/* 去掉历史上遗留的 2px 描边与硬投影（第 15 / 22 条） */
+.btn,
+.btn:hover,
+.btn:focus,
+.btn:focus-visible,
+.chip,
+.sel,
+.inp {
+  outline: none;
+}
+
+.btn:focus-visible,
+.inp:focus-visible,
+.sel:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--sg-accent, #FF8B84) 55%, transparent);
+  outline-offset: 2px;
+}
+
+/* ---------------------------------------------------------
+   3. 减少框中框（第 20 条）：panel 里套 panel 不再画第二层框
+   --------------------------------------------------------- */
+.panel .panel {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  border-radius: 0;
+  padding: 0;
+}
+
+.panel .panel > .p-h {
+  padding: 0 0 var(--g2);
+  background: transparent;
+  border-bottom: var(--bw) solid var(--line2, var(--line));
+}
+
+.panel .panel > .p-h h3 {
+  font-size: 15px;
+}
+
+.panel .panel > .p-b {
+  padding: var(--g3) 0 0;
+}
+
+/* 卡片里再套卡片（名册、明细行）同样收敛 */
+.kid-card .card,
+.kid-card .panel,
+.panel .kid-card {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+/* ---------------------------------------------------------
+   4. 移除跑马灯式条状装饰与整条色带（第 19 条）
+   --------------------------------------------------------- */
+.marquee,
+.marquee-bar,
+.ribbon,
+.rainbow,
+.bar-deco,
+.stripe,
+.tape,
+.ticker,
+.sc-rainbow,
+.about-rainbow {
+  display: none !important;
+}
+
+/* 全站禁止无限横向平移的条状动画 */
+@keyframes sg-marquee-off {
+  from { transform: none; }
+  to { transform: none; }
+}
+
+[class*="marquee"],
+[class*="ticker"] {
+  animation: none !important;
+}
+
+/* ---------------------------------------------------------
+   5. 侧栏：图标与文字严格对齐（第 16 条）
+   --------------------------------------------------------- */
+.nav-item,
+.nav a,
+.side-nav a,
+.sidebar a {
+  display: flex;
+  align-items: center;
+  gap: var(--g3);
+  min-height: 40px;
+  padding: 0 var(--g3);
+  border-radius: var(--r2);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.nav-item .ic,
+.nav a .ic,
+.side-nav a .ic,
+.sidebar a .ic,
+.nav-item svg,
+.nav a svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  display: block;
+  margin: 0;
+}
+
+.nav-item > span,
+.nav a > span,
+.side-nav a > span {
+  display: block;
+  line-height: 20px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 侧栏分组小标题与条目左对齐同一条基线 */
+.nav-group,
+.nav-sec,
+.side-title {
+  padding: var(--g3) var(--g3) var(--g2);
+  font-size: 12px;
+  line-height: 16px;
+  letter-spacing: .04em;
+}
+
+/* 收起的窄侧栏：只留图标且居中 */
+body.nav-mini .nav-item,
+body[data-nav="mini"] .nav-item {
+  justify-content: center;
+  padding: 0;
+}
+
+/* ---------------------------------------------------------
+   6. 表格：小标题居中（第 14 条），数值列右对齐，行高统一
+   --------------------------------------------------------- */
+.tbl {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.tbl thead th {
+  text-align: center;
+  vertical-align: middle;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  padding: var(--g2) var(--g3);
+  border-bottom: var(--bw) solid var(--line, #E3E8F0);
+  background: transparent;
+  white-space: nowrap;
+}
+
+.tbl tbody td {
+  vertical-align: middle;
+  padding: var(--g2) var(--g3);
+  font-size: 13px;
+  line-height: 20px;
+  border-bottom: var(--bw) solid var(--line2, var(--line));
+}
+
+.tbl tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+/* 表头里的小字（日期）也居中 */
+.tbl thead th small {
+  display: block;
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 400;
+  opacity: .66;
+}
+
+/* 值日周表：项目名列左对齐，人员单元格居中并显示头像（第 11 条） */
+.tbl.duty-week-tbl td.dwk-name,
+.tbl.duty-week-tbl th:first-child {
+  text-align: left;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.tbl.duty-week-tbl td {
+  text-align: center;
+}
+
+.dwk-who {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px 2px 2px;
+  border-radius: var(--rpill);
+  background: color-mix(in srgb, var(--ink, #1B2440) 5%, transparent);
+  max-width: 100%;
+}
+
+.dwk-who .av,
+.dwk-who img,
+.dwk-who .kid-av {
+  width: 22px;
+  height: 22px;
+  border-radius: var(--rpill);
+  flex: none;
+  object-fit: cover;
+}
+
+.dwk-who b {
+  font-weight: 600;
+  font-size: 12px;
+  line-height: 16px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dwk-who.done {
+  background: color-mix(in srgb, var(--ok, #58D69A) 16%, transparent);
+}
+
+.dwk-who.done b {
+  color: var(--ok-text, #2E8B62);
+}
+
+/* ---------------------------------------------------------
+   7. 进度条长度一致（第 13 条）：全班被肯定的横条统一轨道宽度
+   --------------------------------------------------------- */
+.dist .d {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: var(--g3);
+}
+
+.dist .d .bar,
+.dist .d .track {
+  width: 100%;
+  min-width: 0;
+  height: 12px;
+  border-radius: var(--rpill);
+  background: color-mix(in srgb, var(--ink, #1B2440) 8%, transparent);
+  overflow: hidden;
+  position: relative;
+}
+
+.dist .d .bar > i,
+.dist .d .bar > span,
+.dist .d .track > i {
+  display: block;
+  height: 100%;
+  border-radius: var(--rpill);
+}
+
+.dist .d .num,
+.dist .d .cnt {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+}
+
+/* ---------------------------------------------------------
+   8. 后台「大屏展示」流程行：删除按钮不再塌陷、选择框统一边框（第 6 条）
+   --------------------------------------------------------- */
+.sc-rt-row {
+  display: grid;
+  grid-template-columns: 40px 96px minmax(0, 1fr) 128px 36px;
+  align-items: center;
+  gap: var(--g2);
+  padding: 6px var(--g2);
+  border-radius: var(--r2);
+}
+
+.sc-rt-row .icon-btn,
+.sc-rt-row .btn.sc-rdel {
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border-radius: var(--r1);
+  flex: none;
+  align-self: center;
+  line-height: 0;
+}
+
+.sc-rt-row .icon-btn .ic,
+.sc-rt-row .icon-btn svg {
+  width: 16px;
+  height: 16px;
+  display: block;
+}
+
+.sc-rt-row .inp,
+.sc-rt-row .sel {
+  height: 34px;
+  min-width: 0;
+  padding: 0 10px;
+  border: var(--bw) solid var(--line, #E3E8F0);
+  border-radius: var(--r1);
+  background: var(--paper, #fff);
+  color: inherit;
+  font-size: 14px;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.sc-rt-row .sel {
+  padding-right: 28px;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%),
+    linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: calc(100% - 15px) 14px, calc(100% - 10px) 14px;
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+}
+
+.sc-rt-row .sel:focus,
+.sc-rt-row .inp:focus {
+  border-color: color-mix(in srgb, var(--sg-accent, #FF8B84) 60%, var(--line));
+}
+
+.sc-rt-row .sc-rt-prev {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--r2);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+
+.sc-goal-card .sc-gdel,
+.sc-goal-card .sc-gc-head .icon-btn {
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border-radius: var(--r1);
+  flex: none;
+}
+
+/* ---------------------------------------------------------
+   9. 班级数据页「连续 3 天没被点名」：一行装下，挤不下才换行（第 2 条）
+   --------------------------------------------------------- */
+.tl.kw-one {
+  display: block;
+}
+
+.tl .it.one {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--g2);
+  padding: 6px var(--g3);
+  border-radius: var(--r2);
+  border: var(--bw) solid transparent;
+  min-width: 0;
+}
+
+@media (max-width: 900px) {
+  .tl .it.one {
+    flex-wrap: wrap;
+  }
+}
+
+.tl .it.one:hover {
+  border-color: var(--line2, var(--line));
+  background: color-mix(in srgb, var(--ink, #1B2440) 3%, transparent);
+}
+
+.tl .it.one .tm {
+  flex: none;
+  width: 56px;
+  font-size: 12px;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink3, #7A86A0);
+}
+
+.tl .it.one .av,
+.tl .it.one img {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--rpill);
+}
+
+.tl .it.one .nm {
+  flex: 0 1 auto;
+  min-width: 0;
+  font-weight: 600;
+  font-size: 14px;
+  line-height: 20px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tl .it.one .chip {
+  flex: none;
+  height: 20px;
+  padding: 0 8px;
+  font-size: 11px;
+  line-height: 20px;
+}
+
+.tl .it.one .cnt {
+  flex: none;
+  font-size: 12px;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink2, #5A6A88);
+}
+
+.tl .it.one .btn {
+  flex: none;
+  margin-left: auto;
+  height: 28px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+
+/* ---------------------------------------------------------
+   10. 页面搜索框（第 11 条后半：需要搜的地方自动出现）
+   --------------------------------------------------------- */
+.pg-search {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 4px 0 10px;
+  border: var(--bw) solid var(--line, #E3E8F0);
+  border-radius: var(--rpill);
+  background: color-mix(in srgb, var(--ink, #1B2440) 4%, transparent);
+  transition: border-color .16s, background .16s;
+  max-width: 220px;
+}
+
+.pg-search.on,
+.pg-search:focus-within {
+  border-color: color-mix(in srgb, var(--sg-accent, #FF8B84) 55%, var(--line));
+  background: var(--paper, #fff);
+}
+
+.pg-search .ic {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  opacity: .5;
+}
+
+.pg-search .inp {
+  height: 30px;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font-size: 13px;
+  min-width: 0;
+  width: 128px;
+  outline: none;
+}
+
+.pg-search .inp::-webkit-search-cancel-button {
+  display: none;
+}
+
+.pg-search-x {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  border: 0;
+  background: transparent;
+  border-radius: var(--rpill);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  color: inherit;
+  opacity: .5;
+}
+
+.pg-search-x:hover {
+  opacity: 1;
+  background: color-mix(in srgb, var(--ink, #1B2440) 8%, transparent);
+}
+
+.pg-search-x .ic {
+  width: 12px;
+  height: 12px;
+}
+
+/* ---------------------------------------------------------
+   11. 字体（第 25 条）：正文与标题各一条链，全部由 --sans/--title 决定
+   --------------------------------------------------------- */
+html,
+body,
+input,
+select,
+textarea,
+button,
+.tbl,
+.chip,
+.btn {
+  font-family: var(--sans, var(--font-ui, "Microsoft YaHei UI", "PingFang SC", system-ui, sans-serif));
+}
+
+h1, h2, h3, h4,
+.p-h h3,
+.page-title,
+.brand-name {
+  font-family: var(--title, var(--sans, system-ui, sans-serif));
+}
+
+/* 数字统一等宽，避免跳动 */
+.tm,
+.cnt,
+.num,
+.dur,
+.clock,
+.digital,
+.sc-rtime {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+
+/* 字号阶梯只允许这几级 */
+.p-h h3 { font-size: 16px; line-height: 24px; }
+.page-title { font-size: 20px; line-height: 28px; }
+.small { font-size: 12px; line-height: 16px; }
+.muted { color: var(--ink3, #7A86A0); }
+
+/* ---------------------------------------------------------
+   12. 前后台同一套主题色（第 12 条）：
+   大屏与后台都读同一组 token，后台不再被 data-preset 单独改写强调色
+   --------------------------------------------------------- */
+/* 强调色不再在后台被单独改写：后台直接继承 html 上的 --sg-accent，
+   原来那条 `--sg-accent: var(--sg-accent, ...)` 是自引用（保证无效值），等于没写，已删。 */
+html body.role-teacher .chip,
+html body.role-teacher .tag,
+html body.role-teacher .pill {
+  border: var(--bw) solid var(--line, #E3E8F0);
+  background: transparent;
+  box-shadow: none;
+}
+
+/* 选中/聚焦态统一：淡底 + 发丝边，不再整块实心高饱和（去掉红底） */
+.chip.sel-on,
+.chip.on,
+.tab.on,
+.seg .on,
+.kid-chip.on {
+  background: color-mix(in srgb, var(--sg-accent, #FF8B84) 16%, transparent) !important;
+  border-color: color-mix(in srgb, var(--sg-accent, #FF8B84) 45%, var(--line)) !important;
+  color: var(--ink, #1B2440) !important;
+  box-shadow: none !important;
+}
+
+/* ---------------------------------------------------------
+   13. 暗色下的发丝线与底色对齐（避免深色下白边刺眼）
+   --------------------------------------------------------- */
+body[data-theme-mode="dark"] .panel,
+body[data-theme-mode="dark"] .card,
+body[data-theme-mode="dark"] .kid-card,
+body[data-theme-mode="dark"] .duty-card,
+body[data-theme-mode="dark"] .stat,
+body[data-theme-mode="dark"] .sc-rt-row {
+  border-color: rgba(255, 255, 255, .09);
+}
+
+body[data-theme-mode="dark"] .tbl thead th {
+  border-bottom-color: rgba(255, 255, 255, .10);
+}
+
+body[data-theme-mode="dark"] .tbl tbody td {
+  border-bottom-color: rgba(255, 255, 255, .06);
+}
+
+body[data-theme-mode="dark"] *::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, .18);
+  background-clip: padding-box;
+}
+
+body[data-theme-mode="dark"] *::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, .30);
+  background-clip: padding-box;
+}
+
+/* ---------------------------------------------------------
+   14. 窄屏 / 扁屏：控件降高、表头缩写，避免挤压
+   --------------------------------------------------------- */
+@media (max-width: 1180px) {
+  .pg-search .inp { width: 96px; }
+  .sc-rt-row { grid-template-columns: 40px 88px minmax(0, 1fr) 36px; }
+  .sc-rt-row .sc-ricon { grid-column: 1 / 4; grid-row: 2; }
+  .sc-rt-row .sc-rdel { grid-column: 4; grid-row: 1; }
+}
+
+@media (max-height: 720px) {
+  .pg-search { height: 28px; }
+  .tbl tbody td { padding: 6px var(--g3); }
+}
+
+/* ---------------------------------------------------------
+   15. 统一「说明文字」的视觉层级：提示只保留一行、不再堆叠
+   --------------------------------------------------------- */
+.p-b > .muted:last-child:empty,
+.p-b > .small.muted:only-child {
+  margin: 0;
+}
+
+.mt8 { margin-top: var(--g2); }
+.mt12 { margin-top: var(--g3); }
+.mt16 { margin-top: var(--g4); }
+
+
+/* =========================================================
+   16. 卡片等高与内部对齐（v2.0.7）
+   同一行卡片一律拉齐到最高那张；卡片内部用 flex 顶/底两端固定，
+   名字占两行高度、数量行贴底，字多字少的卡片看起来一样整齐。
+   ========================================================= */
+.kg-grid,
+.kgift-grid,
+.kw-grid,
+.duty-cards,
+.kids-grid,
+.gift-grid,
+.sc-grid2,
+.kpi-grid,
+.stat-grid {
+  align-items: stretch;
+}
+
+.kg-card,
+.kgift-card,
+.duty-card,
+.gift-card,
+.kid-card,
+.stat,
+.kpi {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* 名字最多两行，超出省略，不再把卡片撑高或压扁 */
+.kgift-card .kgift-nm,
+.gift-card .gift-nm,
+.kid-card .kid-nm {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  min-height: 40px;
+  line-height: 20px;
+  font-size: 14px;
+  font-weight: 600;
+  margin: 0 0 var(--g2);
+}
+
+/* 价格行在上、状态行贴底：不同礼物卡片的下沿永远在同一条线上 */
+.kgift-card .kgift-price { margin-top: auto; }
+.kgift-card .kgift-state { margin-top: var(--g2); min-height: 20px; }
+
+.kg-card .kg-kids {
+  flex: 1;
+  align-content: flex-start;
+}
+
+.kg-card .kg-hd,
+.duty-card .top,
+.gift-card .gift-hd {
+  flex: none;
+}
+
+.kg-kn,
+.kg-nm,
+.kw-name,
+.kp-nm,
+.duty-card .nm {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+/* 单人条目（已抽到 / 明细行）高度一致 */
+.picked,
+.tl .it,
+.list .it {
+  min-height: 40px;
+}
+
+/* =========================================================
+   17. 常驻状态栏（前后台同一位置、同一套按钮）
+   ========================================================= */
+.sg-status {
+  position: fixed;
+  top: calc(env(safe-area-inset-top, 0px) + var(--g3));
+  right: var(--g3);
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: var(--g2);
+  height: 36px;
+  padding: 0 var(--g1) 0 var(--g3);
+  border: var(--bw) solid var(--line, #E3E8F0);
+  border-radius: var(--rpill);
+  background: color-mix(in srgb, var(--paper, #fff) 88%, transparent);
+  -webkit-backdrop-filter: blur(10px) saturate(120%);
+  backdrop-filter: blur(10px) saturate(120%);
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--ink2, #5A6A88);
+  box-shadow: 0 4px 16px rgba(20, 30, 60, .06);
+}
+
+.sg-status[hidden] { display: none; }
+
+.sg-status .sgs-class {
+  max-width: 160px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 600;
+  color: var(--ink, #1B2440);
+}
+
+.sg-status .sgs-sep {
+  width: var(--bw);
+  height: 14px;
+  background: var(--line, #E3E8F0);
+  flex: none;
+}
+
+.sg-status .sgs-time {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: var(--ink, #1B2440);
+}
+
+.sg-status .sgs-flow {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--ink2, #5A6A88);
+}
+
+.sg-status .sgs-flow .ic {
+  width: 13px;
+  height: 13px;
+  color: #E4706F;
+}
+
+.sg-status .sgs-flow b {
+  font-variant-numeric: tabular-nums;
+  color: var(--ink, #1B2440);
+}
+
+.sg-status .sgs-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--rpill);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.sg-status .sgs-btn:hover {
+  background: color-mix(in srgb, var(--ink, #1B2440) 7%, transparent);
+}
+
+.sg-status .sgs-btn .ic {
+  width: 15px;
+  height: 15px;
+}
+
+.sg-status .sgs-switch {
+  background: color-mix(in srgb, var(--sg-accent, #FF8B84) 14%, transparent);
+  color: var(--sg-accent-ink, #C95957);
+  font-weight: 600;
+  padding: 0 10px;
+}
+
+.sg-status .sgs-switch:hover {
+  background: color-mix(in srgb, var(--sg-accent, #FF8B84) 24%, transparent);
+}
+
+.sg-status .sgs-dot {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 6px;
+  height: 6px;
+  border-radius: var(--rpill);
+  background: #E4706F;
+}
+
+.sg-status .sgs-dot[hidden] { display: none; }
+
+/* 状态栏占位：内容顶部别被它盖住（后台标题栏右侧留白） */
+body.role-teacher .page-chrome .phead .right { padding-right: 8px; }
+
+body.role-classroom .sg-status {
+  top: calc(env(safe-area-inset-top, 0px) + var(--g2));
+}
+
+/* 大屏顶栏右端原本的独立后台按钮已被状态栏接管 */
+body.role-classroom #toTeacher { display: none !important; }
+
+@media (max-width: 720px) {
+  .sg-status .sgs-class { max-width: 92px; }
+  .sg-status .sgs-sep,
+  .sg-status .sgs-flow { display: none; }
+}
+
+/* =========================================================
+   18. 长按进度（按住 520ms 才解锁）：环走完才动手
+   ========================================================= */
+.is-pressing {
+  position: relative;
+}
+
+.is-pressing::after {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  border-radius: inherit;
+  border: 2px solid transparent;
+  border-top-color: var(--sg-accent, #FF8B84);
+  animation: sgHoldSpin .52s linear forwards;
+  pointer-events: none;
+}
+
+@keyframes sgHoldSpin {
+  from { transform: rotate(0deg); clip-path: inset(0 0 75% 0); }
+  to { transform: rotate(360deg); clip-path: inset(0 0 0 0); }
+}
+
+.kg-kid { cursor: grab; }
+.kg-kid.is-drag { opacity: .35; cursor: grabbing; }
+
+.kg-ghost {
+  position: fixed;
+  z-index: 999;
+  transform: translate(-50%, -50%) scale(.9);
+  pointer-events: none;
+  opacity: .9;
+  filter: drop-shadow(0 8px 16px rgba(20, 30, 60, .22));
+}
+
+.kg-card.is-drop {
+  border-color: color-mix(in srgb, var(--sg-accent, #FF8B84) 60%, var(--line));
+  background: color-mix(in srgb, var(--sg-accent, #FF8B84) 10%, var(--paper));
+}
+
+.kg-kid.just-moved {
+  animation: kgJustMoved .6s cubic-bezier(.34, 1.56, .64, 1) both;
+}
+
+@keyframes kgJustMoved {
+  0% { transform: scale(.6); opacity: 0; }
+  60% { transform: scale(1.12); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+/* =========================================================
+   19. 抽签：换玩法当场给出舞台预览（以前只改高亮，页面不动）
+   ========================================================= */
+.kp-preview {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--g2);
+  width: 100%;
+  min-height: 200px;
+  text-align: center;
+  color: var(--ink2, #5A6A88);
+}
+
+.kp-preview-ic {
+  width: 64px;
+  height: 64px;
+  border-radius: var(--r3);
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--sg-accent, #FF8B84) 12%, transparent);
+  color: var(--sg-accent-ink, #C95957);
+}
+
+.kp-preview-ic .ic { width: 32px; height: 32px; }
+
+.kp-preview b {
+  font-size: 18px;
+  line-height: 24px;
+  color: var(--ink, #1B2440);
+}
+
+.kp-preview > span {
+  font-size: 13px;
+  line-height: 20px;
+  max-width: 32em;
+}
+
+.kp-preview .kp-preview-tip {
+  font-size: 12px;
+  opacity: .7;
+}
+
+/* =========================================================
+   20. 暗色下状态栏与预览
+   ========================================================= */
+body[data-theme-mode="dark"] .sg-status {
+  background: rgba(36, 34, 67, .82);
+  border-color: rgba(255, 255, 255, .10);
+}
+
+body[data-theme-mode="dark"] .sgs-sep { background: rgba(255, 255, 255, .12); }
+body[data-theme-mode="dark"] .kg-card.is-drop { background: rgba(255, 255, 255, .06); }
+
+
+/* =========================================================
+   21. 大屏卡片区撑满 + 状态栏让位（v2.0.7 收尾）
+   实测：.kw-grid 只到 523px，下方 220px 全是空白；卡片行不参与分配。
+   改成 flex 里吃满剩余高度、每行 1fr，卡片随行高长大，空白消失。
+   ========================================================= */
+body.role-classroom .kw-shell {
+  display: flex !important;
+  flex-direction: column !important;
+  height: 100% !important;
+  min-height: 0 !important;
+}
+
+body.role-classroom .kw-top,
+body.role-classroom .kw-strip {
+  flex: 0 0 auto !important;
+}
+
+body.role-classroom .kw-grid {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  align-content: stretch !important;
+  grid-auto-rows: minmax(0, 1fr) !important;
+  overflow: auto !important;
+}
+
+body.role-classroom .kw-card {
+  min-height: 0 !important;
+  height: auto !important;
+  justify-content: center !important;
+}
+
+body.role-classroom .kw-card .kw-face-wrap {
+  flex: 0 1 auto;
+  min-height: 0;
+}
+
+/* 大屏状态栏只留「今日红花 + 后台」：时间和班名大屏自己已经有了 */
+body.role-classroom .sg-status .sgs-class,
+body.role-classroom .sg-status .sgs-sep,
+body.role-classroom .sg-status .sgs-time,
+body.role-classroom .sg-status #sgsAnn {
+  display: none !important;
+}
+
+body.role-classroom .sg-status {
+  gap: var(--g2);
+  padding: 0 var(--g1) 0 var(--g2);
+  height: 34px;
+}
+
+/* 让出状态栏宽度，顶栏胶囊不再被压住 */
+body.role-classroom .cdevtag,
+html.sg-desktop body.role-classroom .cdevtag {
+  right: 132px !important;
+  max-width: calc(100vw - 150px) !important;
+}
+
+
+/* =========================================================
+   22. 大屏顶栏收口（v2.0.7 收尾二）
+   实测两个硬伤：
+   ① 左上点阵钟的内容和「12月20日周日」压在一起 —— 容器是 block + inline 子项，
+      宽度 shrink-to-fit 算错就叠字，改成 flex 后有序排布。
+   ② 右上「443朵 · 后台」压住 .cdevtag 的「公告」，让位宽度不够。
+   ========================================================= */
+.sg-ambient-big {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: var(--g2) !important;
+  flex-wrap: nowrap !important;
+  width: max-content !important;
+  max-width: calc(100vw - 32px) !important;
+}
+
+.sg-ambient-big .amb-clock { flex: 0 0 auto; }
+.sg-ambient-big .amb-date,
+.sg-ambient-big .amb-place { white-space: nowrap; flex: 0 0 auto; }
+.sg-ambient-big .amb-sep { flex: 0 0 auto; }
+
+body.role-classroom .cdevtag,
+html.sg-desktop body.role-classroom .cdevtag {
+  right: 184px !important;
+  max-width: calc(100vw - 200px) !important;
+}
+
+/* 卡片长大了，头像跟着长，卡片里不再空一大片 */
+body.role-classroom .kw-card .kw-face {
+  width: clamp(44px, 4.4vw, 82px) !important;
+  height: clamp(44px, 4.4vw, 82px) !important;
+}
+
+body.role-classroom .kw-card .kw-name {
+  font-size: clamp(13px, 1.05vw, 17px) !important;
+  margin-top: var(--g2) !important;
+}
+
+/* 卡内红花数压住头像圈，不再甩到卡片外面 */
+body.role-classroom .kw-card .kw-c-br {
+  right: 6px !important;
+  bottom: 6px !important;
+}
+
+body.role-classroom .kw-card .kw-count {
+  position: absolute !important;
+  right: -4px !important;
+  bottom: -4px !important;
+  inset: auto !important;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--rpill);
+  font-size: 11px;
+  line-height: 1;
+}
+
+
+/* =========================================================
+   23. 分组 / 礼物屋 / 抽签 的宽屏收口（v2.0.7 收尾三）
+   实测：分组页 5 组排 4 列，第 5 组被底栏切掉；礼物屋 8 件礼物只占上半屏，下面一大片空。
+   ========================================================= */
+body.role-classroom .kg-shell,
+body.role-classroom .kgift-shell,
+body.role-classroom .kp-shell {
+  padding-bottom: 84px !important;
+}
+
+body.role-classroom .kg-grid {
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)) !important;
+  gap: 12px !important;
+  align-content: start !important;
+}
+
+body.role-classroom .kg-card {
+  padding: 12px !important;
+  gap: 8px !important;
+  overflow: auto !important;
+}
+
+body.role-classroom .kg-card .kg-kids {
+  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)) !important;
+  gap: 6px 4px !important;
+}
+
+body.role-classroom .kg-kid .kg-face,
+body.role-classroom .kg-kids .kg-face {
+  width: clamp(38px, 3.2vw, 62px) !important;
+  height: clamp(38px, 3.2vw, 62px) !important;
+}
+
+/* 礼物屋：标题 + 礼物 + 按钮整体居中，宽屏不再挤在上面一小条 */
+body.role-classroom .kgift-shell {
+  justify-content: center !important;
+  overflow: auto !important;
+}
+
+body.role-classroom .kgift-grid {
+  align-content: center !important;
+  gap: 12px !important;
+}
+
+body.role-classroom .kgift-card {
+  padding: 14px 10px 10px !important;
+}
+
+
+/* 24. 礼物屋容器本身要 flex，才谈得上「整体居中」；按钮宽度收回到内容 */
+body.role-classroom .kgift-shell {
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: center !important;
+  align-items: center !important;
+  gap: var(--g4) !important;
+}
+
+body.role-classroom .kgift-shell > .kgift-grid,
+body.role-classroom .kgift-shell > .kgift-head {
+  width: 100% !important;
+}
+
+body.role-classroom .kgift-shell > .btn,
+body.role-classroom .kgift-shell > button {
+  align-self: center !important;
+  width: auto !important;
+  min-width: 260px;
+}
+
+/* 礼物卡内：价格靠底、状态贴底，两行价格也不会把卡片挤歪 */
+body.role-classroom .kgift-card .kgift-price {
+  min-height: 40px;
+  align-content: flex-end;
+}
+
+
+/* =========================================================
+   25. 后台标题栏给状态栏让位（实测 .page-chrome y=24 w=1304，
+   #sgStatus y=12 w=355 直接盖住标题右侧的按钮）
+   ========================================================= */
+body.role-teacher .page-chrome,
+body.role-teacher .phead {
+  max-width: calc(100% - 372px);
+}
+
+body.role-teacher .page-chrome .right {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  row-gap: var(--g1);
+}
+
+/* 明细表最后一列（最近一次）不换行，行高整齐 */
+.tbl td:last-child,
+.tbl th:last-child {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 200px;
+}
+
+.tbl tbody tr {
+  height: 48px;
+}
+
+/* 两列区块：顶部对齐，高度各自交给内容，不再互相拉扯 */
+.grid2 {
+  align-items: start;
+}
+
+
+/* =========================================================
+   26. 标题条去「跑马灯 + 粗描边 + 硬投影」（第 19/22/23 条）
+   cartoon.css 给 body[data-preset] .page-chrome 加了 2.5px 蓝描边和一条
+   22px 一段的彩色虚线（::after），一起删掉，只留 1px 发丝线。
+   ========================================================= */
+body[data-preset] .page-chrome {
+  border: var(--bw) solid var(--line) !important;
+  border-radius: var(--r3) !important;
+  box-shadow: none !important;
+  min-height: 56px !important;
+  padding: 10px var(--g4) !important;
+}
+
+body[data-preset] .page-chrome::after,
+body[data-preset] .page-chrome::before {
+  display: none !important;
+}
+
+body[data-preset].role-teacher .phead h1,
+body[data-preset].role-teacher .wb-head h1 {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+}
+
+/* 区块内两条标题：同一行内左侧标题 + 右侧数字，不再占一大块 */
+.p-h h3,
+.panel .p-h h3 {
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: 600;
+}
+
+/* 两列区块同高（第 25 段里设的 start 取消）：同一行的两块下沿对齐 */
+.grid2 {
+  align-items: stretch;
+}
+
+
+/* =========================================================
+   27. 设置页 tab：三个大框改成一行胶囊（第 20/23 条：少框套框、统一语言）
+   原来 .set-nav 里每个分组是一个带底带边的框，框里再放按钮，一共三层。
+   ========================================================= */
+.set-nav {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  gap: var(--g2) !important;
+  padding: 0 !important;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+
+.set-group {
+  display: flex !important;
+  align-items: center !important;
+  gap: var(--g1) !important;
+  padding: 0 !important;
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+.set-group + .set-group {
+  padding-left: var(--g3) !important;
+  border-left: var(--bw) solid var(--line) !important;
+}
+
+.set-group-name {
+  font-size: 11px !important;
+  line-height: 16px !important;
+  color: var(--ink3, #7A86A0) !important;
+  margin-right: var(--g1) !important;
+  white-space: nowrap;
+}
+
+.set-tab {
+  height: 32px !important;
+  padding: 0 var(--g3) !important;
+  border: var(--bw) solid var(--line) !important;
+  border-radius: var(--rpill) !important;
+  background: var(--paper, #fff) !important;
+  color: var(--ink2, #5A6A88) !important;
+  font-size: 13px !important;
+  line-height: 30px !important;
+  box-shadow: none !important;
+  cursor: pointer;
+}
+
+.set-tab:hover {
+  border-color: color-mix(in srgb, var(--sg-accent, #FF8B84) 45%, var(--line)) !important;
+}
+
+.set-tab.on {
+  background: color-mix(in srgb, var(--sg-accent, #FF8B84) 15%, var(--paper, #fff)) !important;
+  border-color: color-mix(in srgb, var(--sg-accent, #FF8B84) 48%, var(--line)) !important;
+  color: var(--ink, #1B2440) !important;
+  font-weight: 600 !important;
+  box-shadow: none !important;
+}
+
+/* 设置页表单：一行多个输入框等宽，不再有窄到截断文案的框 */
+.set-body .row,
+.set-body .form-row {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)) !important;
+  gap: var(--g3) !important;
+  align-items: end !important;
+}
+
+.set-body .inp,
+.set-body .sel,
+.set-body input[type="text"],
+.set-body input[type="date"] {
+  width: 100% !important;
+  min-width: 0 !important;
+  height: 36px !important;
+  border: var(--bw) solid var(--line) !important;
+  border-radius: var(--r2, 12px) !important;
+  background: var(--paper, #fff) !important;
+  box-shadow: none !important;
+}
+
+/* 设置页里的主按钮不再整行拉伸 */
+.set-body .p-b > .btn,
+.set-body .p-b > .row > .btn {
+  width: auto !important;
+  min-width: 148px;
+}
+
+/* 区块之间统一 16px，别一处 40 一处 8 */
+.set-body > .panel + .panel,
+.set-body > div + div > .panel {
+  margin-top: var(--g4) !important;
+}
+
+
+/* 27b. 上一段被更具体的选择器压住（实测 .set-group 仍是 0.86 白底 + 20px 圆角 + 1px 边），
+   这里把选择器写死到 body 上，确保去掉「框中框」。 */
+html body .set-nav,
+html body .set-nav .set-group {
+  background: transparent !important;
+  background-image: none !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  padding: 0 !important;
+  margin: 0 !important;
+}
+
+html body .set-nav {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  gap: var(--g2) !important;
+}
+
+html body .set-nav .set-group {
+  display: flex !important;
+  align-items: center !important;
+  gap: var(--g1) !important;
+}
+
+html body .set-nav .set-group + .set-group {
+  padding-left: var(--g3) !important;
+  border-left: var(--bw) solid var(--line) !important;
+}
+
+/* 主按钮：宽度收到内容，不再横贯一整行（1192px 那一条） */
+html body.role-teacher .set-body .btn,
+html body.role-teacher .set-body .btn.primary,
+html body.role-teacher .set-body .p-b > .btn,
+html body.role-teacher .set-body .row > .btn {
+  width: auto !important;
+  align-self: flex-start !important;
+  min-width: 140px;
+}
+
+
+/* 27c. 选中态去红底（用户反复提过：整块实心红太丑）+ tab 之间留气 + 主按钮不再拉满 */
+html body .set-nav {
+  gap: var(--g3) !important;
+  align-items: center !important;
+}
+
+html body .set-nav .set-group {
+  gap: var(--g2) !important;
+  flex-wrap: wrap !important;
+}
+
+html body .set-nav .set-group-name {
+  flex: 0 0 100% !important;
+  margin: 0 0 var(--g1) !important;
+}
+
+html body .set-nav .set-tab {
+  background: var(--paper, #fff) !important;
+  background-image: none !important;
+  border: var(--bw) solid var(--line) !important;
+  border-radius: var(--rpill) !important;
+  color: var(--ink2, #5A6A88) !important;
+  box-shadow: none !important;
+  font-weight: 500 !important;
+  padding: 0 var(--g3) !important;
+  height: 32px !important;
+  line-height: 30px !important;
+}
+
+html body .set-nav .set-tab.on {
+  background: color-mix(in srgb, var(--sg-accent, #FF8B84) 16%, var(--paper, #fff)) !important;
+  background-image: none !important;
+  border-color: color-mix(in srgb, var(--sg-accent, #FF8B84) 50%, var(--line)) !important;
+  color: var(--ink, #1B2440) !important;
+  font-weight: 600 !important;
+  box-shadow: none !important;
+}
+
+html body.role-teacher .set-body .btn,
+html body.role-teacher .set-body .btn.primary {
+  flex: 0 0 auto !important;
+  width: auto !important;
+  min-width: 148px;
+  align-self: flex-start !important;
+}
+
+
+/* 27d. 选中 tab 一律淡底：不用 color-mix，写死颜色，避免任何解析回退回到红底 */
+html body .set-nav .set-tab.on,
+html body .set-nav .set-tab[aria-selected="true"],
+html body .set-nav .set-tab.is-on {
+  background-color: #FFF2F0 !important;
+  background-image: none !important;
+  color: #B8483F !important;
+  border: var(--bw) solid #F1B5AE !important;
+  font-weight: 600 !important;
+  box-shadow: none !important;
+}
+
+html body[data-theme-mode="dark"] .set-nav .set-tab.on {
+  background-color: rgba(255, 139, 132, .18) !important;
+  color: #FFD9D4 !important;
+  border-color: rgba(255, 139, 132, .45) !important;
+}
+
+/* =========================================================
+   28 · 收口：顶栏按钮统一 / 抽签选中态统一 / 页面纵向留白
+   ========================================================= */
+
+/* 28a 状态栏里「红花」「后台」原来比「全屏 / 夜间 / 公告」多一层粉色实底，
+      同一行两种按钮形态最扎眼；统一成同一套胶囊，只靠字重和图标区分主次。 */
+.sg-status .sgs-flow,
+.sg-status .sgs-switch {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  color: inherit !important;
+  font-weight: 600 !important;
+  padding: 0 8px !important;
+}
+.sg-status .sgs-flow:hover,
+.sg-status .sgs-switch:hover {
+  background: color-mix(in srgb, var(--ink, #1B2440) 7%, transparent) !important;
+}
+.sg-status .sgs-flow .ic { color: var(--sg-accent-ink, #C95957); }
+.sg-status .sgs-switch .ic { opacity: .72; }
+
+/* 28b 抽签六种玩法：选中态从整块红改成淡底描边，和设置页 tab 同一语言 */
+html body .kp-styles .kp-style.on {
+  background: #FFF2F0 !important;
+  border-color: #F1B5AE !important;
+  color: #B8483F !important;
+  box-shadow: none !important;
+}
+html body .kp-styles .kp-style.on .ic { color: #B8483F !important; }
+html body[data-theme-mode="dark"] .kp-styles .kp-style.on {
+  background: rgba(232, 101, 90, .22) !important;
+  border-color: rgba(241, 181, 174, .5) !important;
+  color: #FFC9C2 !important;
+}
+html body[data-theme-mode="dark"] .kp-styles .kp-style.on .ic { color: #FFC9C2 !important; }
+
+/* 28c 礼物屋 / 分组：内容整体垂直居中，别再顶在上半屏留一大片空 */
+body.role-classroom .kgift-shell.kp-shell,
+body.role-classroom .kp-shell {
+  min-height: 100%;
+  justify-content: center;
+  align-content: center;
+  gap: 16px;
+}
+body.role-classroom .kgift-grid,
+body.role-classroom .kg-grid {
+  align-content: center;
+}
+body.role-classroom .kgift-shell .kp-top,
+body.role-classroom .kp-shell .kp-top {
+  margin-bottom: 0;
+}
+
+/* 28d 底部动作区与「展开导航」条之间留够 24px，别再贴在一起 */
+body.role-classroom .kp-actions { margin: 8px 0 24px; }
+body.role-classroom .kp-actions .kp-go,
+body.role-classroom .kp-actions .kp-again { min-width: 200px; }
+body.role-classroom .kp-actions.kg-actions { gap: 12px; flex-wrap: wrap; }
+body.role-classroom .kp-actions.kg-actions .kg-count { max-width: 200px; }
+
+/* 28e 分组卡片随视口吃满，5 组一行时下沿对齐到底 */
+body.role-classroom .kg-grid { grid-auto-rows: minmax(0, 1fr); }
+body.role-classroom .kg-card { justify-content: flex-start; }
+
+/* 28f 后台数据页：图表框里撑满，别让柱子缩在顶部一小条 */
+body.role-teacher .card:has(.bars) { display: flex; flex-direction: column; }
+body.role-teacher .bars { flex: 1 1 auto; min-height: 200px; }
+body.role-teacher .empty-hint,
+body.role-teacher .card .empty { min-height: 120px; }
+
+/* =========================================================
+   29 · 弹窗与留白：公告卡去掉蓝粗边硬投影 / 大屏内页纵向居中
+   ========================================================= */
+
+/* 29a 公告 / 帮助弹窗：主题层给它套了 2.5px 亮蓝描边 + 硬投影（泡泡感），
+      收回成一张安静的白卡：1px 浅边 + 两层柔影。 */
+html body .sg-modal .sg-sheet,
+html body .sg-ann .sg-sheet {
+  border: 1px solid rgba(120, 140, 175, .22) !important;
+  border-radius: 20px !important;
+  box-shadow: 0 18px 48px rgba(20, 28, 44, .16), 0 2px 8px rgba(20, 28, 44, .06) !important;
+  outline: 0 !important;
+}
+html body .sg-modal .sg-sheet::before,
+html body .sg-modal .sg-sheet::after,
+html body .sg-ann .sg-sheet::before,
+html body .sg-ann .sg-sheet::after { display: none !important; }
+html body .sg-modal .sg-sheet-h { border-bottom: 1px solid rgba(120, 140, 175, .14); }
+html body .sg-modal .sg-sheet-f { border-top: 1px solid rgba(120, 140, 175, .14); }
+html body .ann-item { border: 0 !important; background: transparent !important; padding: 12px 0 !important; }
+html body .ann-item + .ann-item { border-top: 1px solid rgba(120, 140, 175, .14) !important; }
+html body .ann-item-h b { font-size: 14px; font-weight: 600; color: var(--ink, #1B2440); }
+html body .ann-item p { font-size: 13px; line-height: 22px; color: var(--ink2, #5A6A88); margin: 6px 0 0; }
+html body .ann-date { font-size: 12px; color: var(--ink3, #7A86A0); font-variant-numeric: tabular-nums; }
+
+/* 29b 大屏内页（礼物屋 / 分组 / 抽签）整块在可视区里垂直居中，
+      不再顶在上半屏、下半屏空一大片。基准扣掉顶栏与底栏高度。 */
+body.role-classroom .kp-shell {
+  min-height: calc(100vh - 176px);
+  height: auto;
+  justify-content: center;
+  align-content: center;
+}
+body.role-classroom .kp-shell > .kp-top,
+body.role-classroom .kp-shell > .kp-head { flex: 0 0 auto; }
+body.role-classroom .kgift-grid,
+body.role-classroom .kg-grid {
+  align-content: center;
+  flex: 0 0 auto;
+}
+body.role-classroom.kp-bottom .kp-actions { margin-bottom: 24px; }
+
+/* 29c 后台侧栏恢复后，主内容宽度跟着走，避免标题栏 max-width 算错 */
+body.role-teacher .page-chrome { max-width: calc(100% - 372px); }
+@media (max-width: 1180px) {
+  body.role-teacher .page-chrome { max-width: calc(100% - 168px); }
+}
+
+/* 29d 内页纵向居中（加强版）：kp-shell 明确 flex 列 + 最小高度，
+      再把底栏让出的 24px 用 padding 补齐，避免内容贴顶或贴着底栏。 */
+body.role-classroom .kp-shell {
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: center !important;
+  align-content: center !important;
+  min-height: calc(100vh - 168px) !important;
+  box-sizing: border-box !important;
+  padding-bottom: 8px !important;
+}
+body.role-classroom.kp-shell-wrap .kp-shell { min-height: calc(100vh - 200px) !important; }
+
+/* =========================================================
+   30 · 后台数据页收口：标题栏按钮不换行 / 柱状图居中 / 表格横向不挤
+   ========================================================= */
+body.role-teacher .page-chrome .chrome-head,
+body.role-teacher .page-chrome .phead,
+body.role-teacher .page-chrome .phead .right {
+  flex-wrap: nowrap !important;
+  white-space: nowrap;
+}
+body.role-teacher .page-chrome .phead .right { gap: 8px !important; }
+body.role-teacher .page-chrome { max-width: calc(100% - 344px) !important; }
+@media (max-width: 1180px) {
+  body.role-teacher .page-chrome { max-width: calc(100% - 156px) !important; }
+}
+body.role-teacher .page-chrome .phead .right .btn { flex: 0 0 auto; }
+
+/* 柱状图在卡片里垂直居中，别让柱子沉在卡片底部留一大块白 */
+body.role-teacher .bars {
+  margin: auto 0 !important;
+  height: 152px !important;
+  align-items: flex-end !important;
+}
+body.role-teacher .card:has(.bars) .card-b,
+body.role-teacher .card:has(.bars) > div:not(.card-b) { display: flex; flex-direction: column; }
+
+/* 明细表：横向可滚，避免「最近一次」被右边缘切掉 */
+body.role-teacher .tbl-wrap,
+body.role-teacher .table-wrap { overflow-x: auto; }
+body.role-teacher .tbl { min-width: 100%; }
+
+/* =========================================================
+   31 · 顶栏时钟与日期不再叠字
+   点阵钟是 5×7 的点阵字符拼出来的，宽度由 --dot 变量推算；某些主题把这组
+   变量改小或字符容器宽度塌陷时，后面的日期会直接压到钟面上。这里给钟一个
+   保底宽度 + 给日期一段固定间距，任何主题下都不会叠。
+   ========================================================= */
+.sg-ambient-big { align-items: center !important; }
+.sg-ambient-big .amb-clock.dot-clock {
+  display: inline-flex !important;
+  min-width: 208px;
+  flex: 0 0 auto !important;
+}
+.sg-ambient-big .dot-clock .dc {
+  width: calc(var(--dot, 3.2px) * 5 + var(--dotgap, 1.2px) * 4);
+  min-width: 17px;
+}
+.sg-ambient-big .amb-date { margin-left: 10px !important; }
+.sg-ambient-big .amb-sep { margin: 0 6px !important; }
+@media (max-width: 900px) {
+  .sg-ambient-big .amb-clock.dot-clock { min-width: 0; }
+  .sg-ambient-big .amb-date { margin-left: 6px !important; }
+}
+
+/* =========================================================
+   32 · 桌面端：状态栏避开窗口按钮
+   桌面壳（desktop-shell.js）在右上角画了一排窗口按钮 .sg-wb（最小化/最大化/关闭），
+   它们的层级在状态栏之上，实测把状态栏整个盖住 —— 屏幕上只剩一片空白，
+   看起来像「状态栏没做出来」。这里把状态栏下移一行到窗口按钮下方，
+   与顶栏胶囊错开；后台同一位置，右侧留白本来就是空的。
+   ========================================================= */
+html.sg-desktop .sg-status,
+html.sg-desktop body.role-classroom .sg-status,
+html.sg-desktop body.role-teacher .sg-status {
+  top: calc(env(safe-area-inset-top, 0px) + 44px) !important;
+  right: 12px !important;
+}
+html.sg-desktop body.role-classroom .cdevtag {
+  right: 132px !important;
+  max-width: calc(100vw - 150px) !important;
+}
+/* 状态栏下移后，后台标题栏不必再让出整整 372px，只留一点余量 */
+html.sg-desktop body.role-teacher .page-chrome { max-width: calc(100% - 40px) !important; }
+@media (max-width: 1180px) {
+  html.sg-desktop body.role-teacher .page-chrome { max-width: calc(100% - 24px) !important; }
+}
+
+/* =========================================================
+   33 · 桌面端顶栏三段排布（窗口按钮 / 顶栏胶囊 / 状态栏错层）
+   实测坐标：窗口按钮占右上 0–36px，.cdevtag 原本 top≈60 会与下移后的状态栏
+   纵向叠在一起。改成：胶囊 44 起、状态栏 84 起，各自独占一行，卡片区 130 起不受影响。
+   后台只有一行标题栏，状态栏留在 44，标题栏宽度收回到它左侧。
+   ========================================================= */
+html.sg-desktop body.role-classroom .cdevtag {
+  top: 44px !important;
+  right: 12px !important;
+  max-width: calc(100vw - 130px) !important;
+}
+html.sg-desktop .sg-status,
+html.sg-desktop body.role-classroom .sg-status { top: 84px !important; right: 12px !important; }
+html.sg-desktop body.role-teacher .sg-status { top: 44px !important; right: 12px !important; }
+html.sg-desktop body.role-teacher .page-chrome { max-width: calc(100% - 380px) !important; }
+@media (max-width: 1180px) {
+  html.sg-desktop body.role-teacher .page-chrome { max-width: calc(100% - 24px) !important; }
+}

@@ -12,7 +12,7 @@
   var MIN = 96, MAX = 360, DEF = 228, RAIL_BREAK = 184;
   var KEY = 'sg_nav_w', HIDE_KEY = 'sg_nav_hidden';
   var html = document.documentElement;
-  var nav = null, handle = null, dragging = false, startX = 0, startW = 0, resizeTimer = 0;
+  var nav = null, handle = null, reveal = null, dragging = false, startX = 0, startW = 0, resizeTimer = 0;
 
   function clamp(w) { return Math.max(MIN, Math.min(MAX, Math.round(w))); }
   function isTeacher() { return /(^|\s)role-teacher(\s|$)/.test(document.body.className || ''); }
@@ -52,6 +52,13 @@
     nav = nav || document.getElementById('nav');
     syncCompact();
     updateToggleUi();
+    /* 侧栏收起后，nav 自身被隐藏，原本挂在 nav 里的收起钮一起消失 → 用一个独立的
+       左上角浮动按钮负责「展开」，任何端、任何宽度都能点回来。 */
+    if (reveal) {
+      var showReveal = isHidden() && isTeacher();
+      reveal.hidden = !showReveal;
+      reveal.setAttribute('aria-expanded', 'false');
+    }
     if (!handle) return;
     if (!nav) { handle.hidden = true; return; }
     var visible = isTeacher() && !isHidden() &&
@@ -92,13 +99,24 @@
     } catch (e) { }
 
     handle = document.createElement('div');
-    handle.id = 'navResizer';
-    handle.setAttribute('role', 'separator');
+    handle.id = 'navResizer';    handle.setAttribute('role', 'separator');
     handle.setAttribute('aria-orientation', 'vertical');
     handle.setAttribute('aria-label', '调整侧栏宽度，左右方向键微调，双击复位');
     handle.tabIndex = 0;
     handle.title = '拖动调整侧栏宽度 · 双击复位 · 收窄自动变为图标栏';
     document.body.appendChild(handle);
+
+    /* 侧栏收起后仍可一键唤回：独立浮动按钮，不受 nav 隐藏影响 */
+    reveal = document.createElement('button');
+    reveal.type = 'button';
+    reveal.id = 'navReveal';
+    reveal.className = 'nav-reveal';
+    reveal.hidden = true;
+    reveal.title = '展开侧栏（Ctrl+B）';
+    reveal.setAttribute('aria-label', '展开侧栏');
+    reveal.innerHTML = '<svg class="ic" aria-hidden="true"><use href="#ic-next"/></svg><span>菜单</span>';
+    reveal.addEventListener('click', function (e) { e.stopPropagation(); setNavHidden(false, true); });
+    document.body.appendChild(reveal);
 
     handle.addEventListener('pointerdown', function (e) {
       if (handle.hidden) return;

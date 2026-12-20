@@ -209,6 +209,7 @@
     annEl.hidden = false;
     document.body.classList.add('sg-modal-open');
     if (data) markRead(data);
+    refreshAnnDot();                 /* 打开即已读：小红点必须当场灭掉 */
     annEl._done = done || null;
     var btn = $('#annOk', annEl);
     if (btn) btn.focus();
@@ -220,6 +221,7 @@
     document.body.classList.remove('sg-modal-open');
     unbindAnnOutside();
     var d = annEl._done; annEl._done = null;
+    refreshAnnDot();
     if (d) d();
   }
 
@@ -254,10 +256,11 @@
     refreshAnnDot();
   }
   function refreshAnnDot() {
-    var b = $('#annBtn');
-    if (!b) return;
     var d = readCache();
-    b.classList.toggle('has-new', unread(d).length > 0);
+    var has = unread(d).length > 0;
+    var b = $('#annBtn');
+    if (b) b.classList.toggle('has-new', has);
+    if (window.SGStatus && SGStatus.dot) SGStatus.dot(has);
   }
 
   /* ---------------- 聚焦引导 ---------------- */
@@ -267,17 +270,24 @@
   var STEPS = {
     teacher: [
       { sel: '#nav', title: '这里是后台', body: '后台只做维护和配置：名册、补录、值日排班、系统设置。表扬、点名、抽签、分组、礼物这些玩法都在教室大屏上。', place: 'right' },
-      { sel: '.page-chrome', title: '这一条是当前页', body: '标题、筛选都在这一行，下面的内容就是这一页真正要干的活。', place: 'bottom' },
-      { sel: '#sg-shell .sg-tab', title: '切到教室大屏', body: '点这里把界面换成孩子看的大屏：一页搞定送花、点名、表扬，还有抽签、分组、礼物屋。', place: 'bottom' },
-      { sel: '[data-r="kids"]', title: '孩子名册', body: '改名、换头像、调分组、导名单都在这儿，所有页面都用同一份名单。', place: 'right' },
-      { sel: '[data-r="setting"]', title: '班级名片 / 周计划', body: '在这里改班名、换主题、导入 Word 周计划，周计划会变成大屏的一日活动流程。', place: 'right' },
-      { sel: '#annBtn', title: '公告在这儿', body: '有新通知会亮一个小红点，点开就是同一条弹窗，随时可以回看。', place: 'top' }
+      { sel: '.page-chrome', title: '这一条是当前页', body: '标题、筛选都在这一行；右边那个搜索框只过滤这一页，输入名字就能定位。', place: 'bottom' },
+      { sel: '#sgStatus', title: '右上角随时换台', body: '这一条前后台都在：显示班级和时间，按「教室大屏」就回到孩子看的界面。', place: 'bottom' },
+      { sel: '[data-r="kids"]', title: '孩子名册', body: '改名、换头像、调分组、导名单都在这儿；头像可以上传也可以直接拍。', place: 'right' },
+      { sel: '[data-r="duty"]', title: '值日排班', body: '本周轮值表里直接是头像，点某天就能换人；每项不限人数，也能一键随机分配。', place: 'right' },
+      { sel: '[data-r="showcase"]', title: '大屏展示什么', body: '在这里决定大屏放哪些目标与一日流程；布好之后孩子那边自动同步。', place: 'right' },
+      { sel: '[data-r="setting"]', title: '班级名片 / 主题 / 字体', body: '班名、主题与外观、界面字体、开机自启都在这一页；导入 Word 周计划会变成大屏的一日活动流程。', place: 'right' },
+      { sel: '[data-r="help"]', title: '使用帮助', body: '忘了哪一步怎么点，回这一页看；也能从这儿再播一遍引导。', place: 'right' },
+      { sel: '#annBtn', title: '公告在这儿', body: '有新通知会亮一个小红点，点开就是同一条弹窗，看完红点就消失。', place: 'top' }
     ],
     classroom: [
-      { sel: '.ctabs', title: '底部这一排是玩法', body: '总览、今日展示、值日、抽签、分组、礼物……点一下直接切过去。', place: 'top' },
-      { sel: '.kw-card, .kid-card', title: '点小朋友加花', body: '点一下头像就加一朵小红花，长按可以减花或看记录。', place: 'top' },
+      { sel: '.ctabs', title: '底部这一排是玩法', body: '总览、今日展示、值日、抽签、分组、礼物、倒计时……点一下直接切过去。', place: 'top' },
+      { sel: '.kw-card, .kid-card', title: '点一下加花，长按能改', body: '点头像加一朵小红花；按住不放会转一圈红环，松开就打开这张卡片的编辑：换头像、换颜色牌。', place: 'top' },
       { sel: '.kw-tools', title: '一页做三件事', body: '送花、点名、表扬三个胶囊随时互转，底栏不再分三格占地方。', place: 'bottom' },
-      { sel: '.ctabs button[data-r="pick"]', title: '抽签有多种玩法', body: '跑马灯、老虎机、抓娃娃、开盲盒、翻卡片、抽签筒，随便挑一个。', place: 'top' },
+      { sel: '.ctabs button[data-r="pick"]', title: '抽签有多种玩法', body: '跑马灯、老虎机、抓娃娃、开盲盒、翻卡片、抽签筒，点上面的图标就换；一轮抽完停在结束态，按「开始新一轮」再来。', place: 'top' },
+      { sel: '.ctabs button[data-r="group"]', title: '分组能拖着改', body: '点「重新分组」看小脸飞散；不满意就把孩子从一个组拖到另一个组，松手就换过去。', place: 'top' },
+      { sel: '.ctabs button[data-r="gift"]', title: '礼物屋当场兑换', body: '点自己的头像看攒了多少花，攒够的那件礼物会亮起来，点它就让老师确认、当场扣花。', place: 'top' },
+      { sel: '.ctabs button[data-r="cd"]', title: '倒计时', body: '可以预设常用时长、给这次计时起个名字，还能配一段背景音乐。', place: 'top' },
+      { sel: '#sgStatus', title: '右上角这一条', body: '班级、时间和「后台」按钮都在这儿；进后台不需要退出大屏。', place: 'bottom' },
       { sel: '#sgFloat', title: '返回与主页', body: '右下角这一小条是返回、主页、前进，平时不挡内容。', place: 'left' }
     ]
   };

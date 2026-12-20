@@ -4,7 +4,7 @@
 (function () {
   var S = Store, U = UI, esc = UI.esc, $ = UI.$, $$ = UI.$$;
   /* 全端唯一版本号：侧栏、关于页、更新检测都读这一处，别再散落写死 */
-  var APP_VERSION = 'v2.0.6';
+  var APP_VERSION = 'v2.0.7';
   window.APP_VERSION = APP_VERSION;
   var App = {
     VERSION: APP_VERSION,
@@ -253,6 +253,10 @@
     var sameRoute = App.route === r;
     var keepTop = sameRoute ? (($('#main') || {}).scrollTop || 0) : 0;
     if (!replay) pushHist(r);
+    /* 礼物屋每次从货架开始：上一次停在哪位小朋友，不能变成下一次的默认画面 */
+    if (r === 'kidGift') {
+      if (App.route !== 'kidGift') App.state.giftView = { step: 'shelf' };
+    } else App.state.giftView = null;
     App.route = r; App.sel = {};
     document.body.dataset.route = r;
     document.body.classList.remove('page-tree');
@@ -274,6 +278,7 @@
       if (m) m.scrollTop = 0;   // 现在 .main 才是滚动容器
     }
     if (window.SG && window.SG.syncResizer) window.SG.syncResizer();
+    if (window.SGStatus && window.SGStatus.sync) window.SGStatus.sync();
     if (r !== 'about' && App.log) App.log('页面', r);
   }
   App.go = go;
@@ -300,27 +305,47 @@
   App.avatar = avatar; App.pageHead = pageHead; App.gradeSeg = gradeSeg; App.bindGradeSeg = bindGradeSeg;
   App.gradeList = gradeList;
 
-  /* ---------------- 长按辅助 ---------------- */
-  function press(el, onTap, onLong) {
-    var t = null, long = false, x0 = 0, y0 = 0;
+  /* ---------------- 长按辅助 ----------------
+     短按 = onTap，长按 520ms = onLong，二选一，不重复触发。
+     按住期间元素带 .is-pressing，CSS 用一条 520ms 的进度环把「还要按多久」画出来；
+     松手、滑出、取消、右键都会把进度环收回，不留半个动画在页面上。 */
+  function press(el, onTap, onLong, ms) {
+    var hold = ms || 520;
+    var t = null, long = false, x0 = 0, y0 = 0, active = false;
+    function endHold() {
+      if (t) { clearTimeout(t); t = null; }
+      if (active) { el.classList.remove('is-pressing'); active = false; }
+    }
     function down(e) {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
       long = false; x0 = e.clientX || 0; y0 = e.clientY || 0;
-      t = setTimeout(function () { long = true; onLong && onLong(e); }, 520);
+      active = true; el.classList.add('is-pressing');
+      t = setTimeout(function () {
+        t = null; long = true;
+        el.classList.remove('is-pressing'); active = false;
+        onLong && onLong(e);
+      }, hold);
     }
     function up(e) {
-      clearTimeout(t);
-      if (!long) onTap && onTap(e);
+      var wasLong = long;
+      endHold();
+      if (!wasLong) onTap && onTap(e);
     }
     function move(e) {
-      if (t && e.clientX != null && (Math.abs(e.clientX - x0) > 8 || Math.abs(e.clientY - y0) > 8)) {
-        clearTimeout(t); t = null;
-      }
+      if (!t || e.clientX == null) return;
+      if (Math.abs(e.clientX - x0) > 8 || Math.abs(e.clientY - y0) > 8) { endHold(); }
     }
-    el.addEventListener('mousedown', down); el.addEventListener('mouseup', up);
-    el.addEventListener('touchstart', down, { passive: true });
-    el.addEventListener('touchend', function (e) { clearTimeout(t); if (!long) onTap && onTap(e); });
-    el.addEventListener('touchmove', move, { passive: true });
-    el.addEventListener('contextmenu', function (e) { e.preventDefault(); onLong && onLong(e); });
+    el.addEventListener('pointerdown', down);
+    el.addEventListener('pointerup', up);
+    el.addEventListener('pointercancel', endHold);
+    el.addEventListener('pointerleave', function () { if (t) endHold(); });
+    el.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    el.addEventListener('keydown', function (e) {
+      if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) { e.preventDefault(); down({}); }
+    });
+    el.addEventListener('keyup', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') up({});
+    });
   }
   App.press = press;
 
@@ -1249,14 +1274,40 @@
       '<div class="kp-winner" id="kpWinner" hidden></div>' +
       '<div class="kp-live" aria-live="polite"></div></div>';
     paintBg();
+    /* 换玩法要当场看得见：网格退成舞台底、舞台给出这一种玩法的占位与说明，
+       副标题同步成「玩法名 · 还剩几位」。以前只改了高亮，页面一动不动。 */
+    function applyStyleUI() {
+      var meta = PST.filter(function (s) { return s.k === cur; })[0] || PST[0];
+      var gridEl = $('#kpGrid', root);
+      var stageEl = $('#kpStage', root);
+      var subEl = $('#kpSub', root);
+      var winEl = $('#kpWinner', root);
+      if (winEl) { winEl.hidden = true; winEl.innerHTML = ''; }
+      if (gridEl) gridEl.classList.toggle('is-stage', cur !== 'lamp');
+      if (stageEl) {
+        if (cur === 'lamp') {
+          stageEl.hidden = true; stageEl.innerHTML = '';
+        } else {
+          stageEl.hidden = false;
+          stageEl.innerHTML = '<div class="kp-preview"><span class="kp-preview-ic"><svg class="ic"><use href="#ic-' +
+            esc(meta.ic) + '"/></svg></span><b>' + esc(meta.n) + '</b><span>' + esc(meta.d || '') +
+            '</span><span class="kp-preview-tip">按下面的「开始抽签」开始</span></div>';
+        }
+      }
+      if (subEl) subEl.textContent = meta.n + ' · 还有 ' + avail().length + ' 位小朋友';
+    }
     $$('.kp-style', root).forEach(function (b) {
       b.onclick = function () {
         if (b.classList.contains('is-lock')) return;
+        if (cur === b.dataset.ps) return;
         cur = b.dataset.ps;
         try { localStorage.setItem(pkey, cur); } catch (e) { }
         $$('.kp-style', root).forEach(function (x) { x.classList.toggle('on', x === b); });
+        var g = $('#kpGo', root); if (g) g.disabled = !avail().length;
+        applyStyleUI();
       };
     });
+    applyStyleUI();
     if (!kids.length) {
       var subEl = $('#kpSub', root);
       if (subEl) subEl.textContent = '还没有小朋友';
@@ -1337,16 +1388,22 @@
       if (!c) return;
       var cell = $('.kp-cell[data-pid="' + id + '"]', root);
       if (cell) { cell.classList.add('is-used'); cell.classList.remove('is-picked'); }
+      var left = avail().length;
       var subEl = $('#kpSub', root);
-      if (subEl) subEl.textContent = '还有谁 · ' + avail().length + ' 位小朋友';
+      if (subEl) {
+        var meta = PST.filter(function (s) { return s.k === cur; })[0] || PST[0];
+        subEl.textContent = left ? meta.n + ' · 还有 ' + left + ' 位小朋友' : '这一轮都抽完啦';
+      }
       var win = $('#kpWinner', root);
       win.innerHTML = '<div class="kp-win-card">' + kwAvatar(c, idxOf(id)) +
         '<div class="kp-win-name">' + esc(c.name) + '</div>' +
-        '<div class="kp-win-tip">抽到啦！</div></div>' +
-        '<button type="button" class="kp-again" id="kpAgain">再来一次</button>';
+        '<div class="kp-win-tip">' + (left ? '抽到啦！' : '这一轮都抽完啦') + '</div></div>' +
+        '<button type="button" class="kp-again" id="kpAgain">' + (left ? '再来一次' : '开始新一轮') + '</button>';
       win.hidden = false;
       paintBg();
       if (window.Theme && Theme.celebrate) Theme.celebrate({ type: 'pick' });
+      /* 一轮抽完不再自动清空重来：孩子还没看清最后一位，名单就跳回全员了。
+         现在停在结束态，等老师点「开始新一轮」。 */
       $('#kpAgain', win).onclick = function () {
         if (resetTimer) { clearTimeout(resetTimer); resetTimer = null; }
         if (!avail().length) App.state.used = [];
@@ -1355,12 +1412,6 @@
       go.disabled = false;
       /* 只播一句「抽到某某啦」，其余不赘述 */
       say('抽到' + c.name + '啦');
-      if (!avail().length) {
-        resetTimer = setTimeout(function () {
-          resetTimer = null;
-          if (App.route === 'kidPick') { App.state.used = []; App.go('kidPick'); }
-        }, 2400);
-      }
     }
   };
 
@@ -1447,7 +1498,8 @@
           '<b class="kg-nm">' + names[i % names.length] + '</b><span class="kg-n">' + list.length + ' 人</span></div>' +
           '<div class="kg-kids">' + list.map(function (id, j) {
             var c = S.child(id); if (!c) return '';
-            return '<span class="kg-kid" data-k="' + j + '">' + kwAvatar(c, idmap[id] != null ? idmap[id] : 0) + '<span class="kg-kn">' + esc(c.name) + '</span></span>';
+            return '<span class="kg-kid' + (justMoved === id ? ' just-moved' : '') + '" data-k="' + j + '" data-cid="' + esc(id) + '" data-g="' + i + '">' +
+              kwAvatar(c, idmap[id] != null ? idmap[id] : 0) + '<span class="kg-kn">' + esc(c.name) + '</span></span>';
           }).join('') + '</div></div>';
       }).join('');
       root.innerHTML = '<div class="kg-shell kp-shell">' +
@@ -1461,6 +1513,7 @@
         }).join('') + '</select>' +
         '<button type="button" class="kp-go" id="kgGo"><svg class="ic"><use href="#ic-refresh"/></svg>重新分组</button></div></div>';
       kidHydrate(root);
+      justMoved = null;
       /* 重排时逐组入场、组内成员依次弹出来：孩子看得见"人是在动的"，
          CSP 会剥掉 HTML 上的 style，所以延迟只能用 CSSOM 赋 */
       if (animate) {
@@ -1481,6 +1534,71 @@
         App.state.nGroup = nGroup;
         drawThenPaint(go);
       };
+      bindDrag();
+    }
+
+    /* 把孩子从一组拖到另一组：拖动时跟手一颗小头像，目标组整卡高亮；
+       松手就换组并重绘，被移动的孩子在新组里跳一下，看得见「他换过去了」。 */
+    var justMoved = null;
+    function moveKid(cid, toG) {
+      var fromG = null;
+      Object.keys(model).forEach(function (k) {
+        var i = model[k].indexOf(cid);
+        if (i >= 0) { fromG = +k; model[k].splice(i, 1); }
+      });
+      if (fromG === toG) return;
+      if (fromG == null) return;
+      var key = Object.keys(model)[toG];
+      if (key == null) return;
+      model[key].push(cid);
+      justMoved = cid;
+      paint(true);
+      kidSpeak('换到新的一组啦');
+    }
+    function bindDrag() {
+      $$('.kg-kid', root).forEach(function (el) {
+        el.style.touchAction = 'none';
+        var cid = el.dataset.cid;
+        var dragging = false, ghost = null, sx = 0, sy = 0;
+        el.addEventListener('pointerdown', function (e) {
+          if (e.pointerType === 'mouse' && e.button !== 0) return;
+          sx = e.clientX; sy = e.clientY; dragging = false;
+          try { el.setPointerCapture(e.pointerId); } catch (err) { }
+          function mv(ev) {
+            if (!dragging && (Math.abs(ev.clientX - sx) > 6 || Math.abs(ev.clientY - sy) > 6)) {
+              dragging = true;
+              el.classList.add('is-drag');
+              ghost = el.cloneNode(true);
+              ghost.className = 'kg-ghost';
+              document.body.appendChild(ghost);
+            }
+            if (!dragging || !ghost) return;
+            ghost.style.left = ev.clientX + 'px';
+            ghost.style.top = ev.clientY + 'px';
+            $$('.kg-card', root).forEach(function (c) {
+              var r = c.getBoundingClientRect();
+              var over = ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top && ev.clientY <= r.bottom;
+              c.classList.toggle('is-drop', over);
+            });
+          }
+          function up(ev) {
+            el.removeEventListener('pointermove', mv);
+            el.removeEventListener('pointerup', up);
+            el.removeEventListener('pointercancel', up);
+            if (ghost && ghost.parentNode) ghost.parentNode.removeChild(ghost);
+            ghost = null;
+            el.classList.remove('is-drag');
+            $$('.kg-card', root).forEach(function (c) { c.classList.remove('is-drop'); });
+            if (!dragging) return;
+            var hit = document.elementFromPoint(ev.clientX, ev.clientY);
+            var card = hit && hit.closest ? hit.closest('.kg-card') : null;
+            if (card) moveKid(cid, +card.dataset.g);
+          }
+          el.addEventListener('pointermove', mv);
+          el.addEventListener('pointerup', up);
+          el.addEventListener('pointercancel', up);
+        });
+      });
     }
     /* 洗牌动画：先把全班小脸撒到台面上乱飞，飞完再落到新组里 */
     function drawThenPaint(go) {

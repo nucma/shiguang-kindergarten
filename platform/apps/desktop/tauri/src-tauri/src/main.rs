@@ -22,6 +22,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use reqwest::Url;
 use serde::Serialize;
+use tauri::Manager;
 
 // ---------------------------------------------------------------------------
 // 下载状态（全局单例，前端轮询 download_status）
@@ -350,14 +351,99 @@ fn open_update_dir() -> Result<bool, String> {
     Ok(true)
 }
 
+// ---------------------------------------------------------------------------
+// 命令：开机自启（HKCU Run 键，免管理员、可随时关掉）
+// ---------------------------------------------------------------------------
+
+const AUTOSTART_KEY: &str = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run";
+const AUTOSTART_NAME: &str = "ShiguangClassroom";
+
+fn exe_path() -> PathBuf {
+    std::env::current_exe().unwrap_or_else(|_| PathBuf::from(""))
+}
+
+/// 开机自启开关：写 HKCU\...\Run，值带 `--classroom`，开机直接进教室大屏并全屏。
+#[tauri::command]
+fn set_autostart(enable: bool) -> Result<bool, String> {
+    let exe = exe_path();
+    if enable && !exe.exists() {
+        return Err("找不到当前程序路径".into());
+    }
+    let value = format!("\"{}\" --classroom", exe.display());
+    let out = if enable {
+        Command::new("reg")
+            .args([
+                "add", AUTOSTART_KEY,
+                "/v", AUTOSTART_NAME,
+                "/t", "REG_SZ",
+                "/d", value.as_str(),
+                "/f",
+            ])
+            .output()
+    } else {
+        Command::new("reg")
+            .args(["delete", AUTOSTART_KEY, "/v", AUTOSTART_NAME, "/f"])
+            .output()
+    }
+    .map_err(|e| format!("调用注册表失败: {e}"))?;
+    // 关闭时「值不存在」返回非 0，同样视为已关闭
+    Ok(out.status.success() || !enable)
+}
+
+#[tauri::command]
+fn get_autostart() -> bool {
+    let out = Command::new("reg")
+        .args(["query", AUTOSTART_KEY, "/v", AUTOSTART_NAME])
+        .output();
+    match out {
+        Ok(o) => o.status.success(),
+        Err(_) => false,
+    }
+}
+
+/// 全屏开关：教室大屏习惯铺满整块屏幕，后台编辑时再退出。
+#[tauri::command]
+fn set_fullscreen(window: tauri::WebviewWindow, on: bool) -> Result<bool, String> {
+    window
+        .set_fullscreen(on)
+        .map_err(|e| format!("切换全屏失败: {e}"))?;
+    Ok(on)
+}
+
+#[tauri::command]
+fn is_fullscreen(window: tauri::WebviewWindow) -> bool {
+    window.is_fullscreen().unwrap_or(false)
+}
+
+/// 本次进程是否以「教室大屏」模式启动（开机自启 / 快捷方式带 --classroom）
+#[tauri::command]
+fn boot_classroom() -> bool {
+    std::env::args().any(|a| a == "--classroom")
+}
+
 fn main() {
+    // 开机自启（或安装器快捷方式）带 --classroom：直接进教室大屏并全屏
+    let want_classroom = std::env::args().any(|a| a == "--classroom" || a == "--fullscreen");
     tauri::Builder::default()
+        .setup(move |app| {
+            if want_classroom {
+                if let Some(w) = app.get_webview_window("main") {
+                    let _ = w.set_fullscreen(true);
+                }
+            }
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             update_dir,
             download_update,
             download_status,
             install_update,
             open_update_dir,
+            set_autostart,
+            get_autostart,
+            set_fullscreen,
+            is_fullscreen,
+            boot_classroom,
         ])
         .run(tauri::generate_context!("../tauri.conf.json"))
         .expect("启动 Tauri 应用失败：请确认 WebView2 运行时与 tauri.conf.json 均可用");

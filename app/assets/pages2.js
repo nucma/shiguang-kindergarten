@@ -287,20 +287,19 @@
           '<span class="bar"><i style="width:' + Math.round(t.n / maxTag * 100) + '%;background:' + col + '"></i></span>' +
           '<span style="width:36px;text-align:right">' + t.n + '</span></div>';
       }).join('') : '<div class="small muted">还没有记录</div>') + '</div>' +
-      '<div class="small muted mt12">期末写成长档案时，这一栏直接就是素材。</div></div></div>' +
+      '</div></div>' +
       '</div>' +
 
       '<div class="grid2 mt16">' +
       '<div class="panel"><div class="p-h"><span class="ic"><svg><use href="#ic-warn"/></svg></span><h3>连续 3 天没被点名</h3>' +
       '<div class="right"><span class="small muted">' + zero.length + ' 人</span></div></div><div class="p-b">' +
-      (zero.length ? '<div class="tl">' + zero.map(function (z) {
-        return '<div class="it"><span class="tm">' + (z.days == null ? '从未' : z.days + ' 天') + '</span>' + av(z.child, 'sm') +
-          '<span class="bd"><div class="rs">' + esc(z.child.name) + '</div>' +
-          '<div class="mt"><span class="chip">' + S.curGrade().label + '</span>' +
-          '<span class="muted">共 ' + S.balance(z.child.id) + ' 朵</span></div></span>' +
+      (zero.length ? '<div class="tl kw-one">' + zero.map(function (z) {
+        return '<div class="it one"><span class="tm">' + (z.days == null ? '从未' : z.days + ' 天') + '</span>' + av(z.child, 'sm') +
+          '<span class="nm">' + esc(z.child.name) + '</span>' +
+          '<span class="chip">' + S.curGrade().label + '</span>' +
+          '<span class="cnt">' + S.balance(z.child.id) + ' 朵</span>' +
           '<button class="btn sm" data-g="' + z.child.id + '">给一朵</button></div>';
       }).join('') + '</div>' : '<div class="small muted">没有，很好。</div>') +
-      '<div class="small muted mt12">安静的孩子最容易一年下来一次都没被叫到名字。这份名单是红花系统最值钱的输出。</div>' +
       '</div></div>' +
 
       '<div class="panel"><div class="p-h"><span class="ic"><svg><use href="#ic-users"/></svg></span><h3>明细</h3>' +
@@ -588,9 +587,9 @@
   A.pages.setting = function (root) {
     var tab = A.state.stab || 'class';
     var groups = [
-      ['班级与外观', [['class', '班级信息'], ['theme', '主题与外观'], ['voice', '语音播报']]],
+      ['班级与外观', [['class', '班级信息'], ['theme', '主题与外观'], ['font', '字体']]],
       ['内容与规则', [['grade', '分年龄规则'], ['tag', '理由标签'], ['duty', '值日项目'], ['rule', '签到与值日']]],
-      ['系统与数据', [['guide', '公告与引导'], ['safe', '安全与找回'], ['store', '存储'], ['data', '导出与恢复'], ['icon', '自定义图标']]]
+      ['系统与数据', [['guide', '公告与引导'], ['launch', '启动与窗口'], ['safe', '安全与找回'], ['store', '存储'], ['data', '导出与恢复'], ['icon', '自定义图标']]]
     ];
     /* 礼品管理统一收口到「礼物屋」页（唯一入口），设置里不再重复一份礼品库 */
     if (tab === 'gift' || tab === 'parent') { tab = 'class'; A.state.stab = 'class'; }
@@ -613,16 +612,72 @@
       b.onclick = function () { A.state.stab = b.dataset.tab; A.go('setting'); };
     });
     render(box);
+    styleTabs(root);
+
+    /* 设置页 tab 收口：去掉三层框（分组框 + 按钮框），选中态用淡底而不是整块红。
+       样式表里这些选择器被主题层的 !important 反复压回去，这里直接落到内联，
+       改一次就稳一次，避免每次换主题又被盖回红底。 */
+    function important(el, prop, val) { el.style.setProperty(prop, val, 'important'); }
+    function styleTabs(scope) {
+      var dark = document.body.getAttribute('data-theme-mode') === 'dark';
+      $$('.set-nav .set-group', scope).forEach(function (g) {
+        important(g, 'background', 'transparent');
+        important(g, 'background-image', 'none');
+        important(g, 'border', '0');
+        important(g, 'border-radius', '0');
+        important(g, 'box-shadow', 'none');
+        important(g, 'padding', '0');
+        important(g, 'margin', '0');
+        important(g, 'min-height', '0');
+        important(g, 'display', 'flex');
+        important(g, 'align-items', 'center');
+        important(g, 'gap', '8px');
+        important(g, 'flex-wrap', 'wrap');
+      });
+      $$('.set-nav .set-group-name', scope).forEach(function (n) {
+        important(n, 'flex', '0 0 100%');
+        important(n, 'margin', '0 0 4px');
+        important(n, 'font-size', '11px');
+        important(n, 'line-height', '16px');
+        important(n, 'letter-spacing', '.06em');
+        important(n, 'color', dark ? 'rgba(255,255,255,.52)' : 'rgba(90,106,136,.86)');
+      });
+      $$('.set-nav .set-tab', scope).forEach(function (b) {
+        var on = b.classList.contains('on');
+        important(b, 'height', '32px');
+        important(b, 'min-height', '32px');
+        important(b, 'padding', '0 12px');
+        important(b, 'margin', '0');
+        important(b, 'border-radius', '999px');
+        important(b, 'font-size', '13px');
+        important(b, 'line-height', '30px');
+        important(b, 'box-shadow', 'none');
+        important(b, 'background-image', 'none');
+        important(b, 'width', 'auto');
+        if (on) {
+          important(b, 'background', dark ? 'rgba(232,101,90,.24)' : '#FFF2F0');
+          important(b, 'border', '1px solid ' + (dark ? 'rgba(241,181,174,.56)' : '#F1B5AE'));
+          important(b, 'color', dark ? '#FFC9C2' : '#B8483F');
+          important(b, 'font-weight', '600');
+        } else {
+          important(b, 'background', dark ? 'rgba(255,255,255,.07)' : '#FFFDFB');
+          important(b, 'border', '1px solid ' + (dark ? 'rgba(255,255,255,.14)' : 'rgba(120,140,175,.22)'));
+          important(b, 'color', dark ? 'rgba(255,255,255,.82)' : 'rgba(58,74,102,.92)');
+          important(b, 'font-weight', '500');
+        }
+      });
+    }
 
     function render(el) {
       if (tab === 'class') el.innerHTML = tabClass();
       else if (tab === 'theme') el.innerHTML = tabTheme();
-      else if (tab === 'voice') el.innerHTML = tabVoice();
+      else if (tab === 'font') el.innerHTML = tabFont();
       else if (tab === 'grade') el.innerHTML = tabGrade();
       else if (tab === 'tag') el.innerHTML = tabTag();
       else if (tab === 'duty') el.innerHTML = tabDuty();
       else if (tab === 'rule') el.innerHTML = tabRule();
       else if (tab === 'guide') el.innerHTML = tabGuide();
+      else if (tab === 'launch') el.innerHTML = tabLaunch();
       else if (tab === 'safe') el.innerHTML = tabSafe();
       else if (tab === 'icon') el.innerHTML = tabIcon();
       else if (tab === 'store') el.innerHTML = tabStore();
@@ -776,34 +831,49 @@
         '</div></aside></div>';
     }
 
-    function tabVoice() {
-      var v = (S.db.config.voice || { pack: 'auto', style: 'full' });
-      var packs = (window.ClassroomMode && ClassroomMode.packs) || { auto: { name: '智能挑选', desc: '' } };
-      var styles = (window.ClassroomMode && ClassroomMode.styles) || { full: { name: '详细陪伴', desc: '' } };
-      var zh = (window.ClassroomMode && ClassroomMode.zhVoices) ? ClassroomMode.zhVoices() : [];
-      var packHtml = Object.keys(packs).map(function (k) {
-        return '<button type="button" class="vc-pack' + (v.pack === k ? ' on' : '') + '" data-vpack="' + k + '">' +
-          '<span class="vc-pack-ico"><svg class="ic"><use href="#ic-' + (k === 'auto' ? 'star' : k === 'lively' ? 'sun' : k === 'story' ? 'book' : k === 'gentle' ? 'heart' : k === 'classic' ? 'flag' : 'star') + '"/></svg></span>' +
-          '<b>' + esc(packs[k].name) + '</b><span>' + esc(packs[k].desc) + '</span></button>';
-      }).join('');
-      var styleHtml = Object.keys(styles).map(function (k) {
-        return '<button type="button" class="vc-style' + (v.style === k ? ' on' : '') + '" data-vstyle="' + k + '">' +
-          '<b>' + esc(styles[k].name) + '</b><span>' + esc(styles[k].desc) + '</span></button>';
-      }).join('');
-      var zhLine = zh.length
-        ? '本机检测到 <b>' + zh.length + '</b> 个中文语音：' + esc(zh.map(function (x) { return x.name; }).join('、'))
-        : '本机暂未检测到中文语音引擎。语音会自动静音，屏幕文字提示照常显示；可在系统设置里安装中文语音包后重试。';
-      return '<div class="voice-layout">' +
-        '<div class="panel"><div class="p-h"><span class="ic"><svg><use href="#ic-flag"/></svg></span><h3>语音包</h3></div><div class="p-b">' +
-        '<div class="vc-packs">' + packHtml + '</div>' +
-        '</div></div>' +
-        '<div class="panel"><div class="p-h"><span class="ic"><svg><use href="#ic-cog"/></svg></span><h3>播报风格</h3></div><div class="p-b">' +
-        '<div class="vc-styles">' + styleHtml + '</div>' +
-        '<div class="vc-test"><div class="vc-test-txt">试听：<b>“小朋友们好！欢迎来到拾光乐园｜今天也要开开心心哦！”</b></div>' +
-        '<button type="button" class="btn primary" id="vTest"><svg class="ic"><use href="#ic-flag"/></svg>试听当前语音</button></div></div></div>' +
-        '<div class="panel"><div class="p-h"><span class="ic"><svg><use href="#ic-info"/></svg></span><h3>本机语音引擎</h3></div><div class="p-b">' +
-        '<div class="vc-zhinfo">' + zhLine + '</div></div></div>' +
-        '</div>';
+    /* 字体：界面统一使用一套正规字族，允许教师整体切换，不再每页各写一套 */
+    function tabFont() {
+      var f = S.db.config.font || {};
+      var cur = f.family || 'auto';
+      var list = [
+        ['auto', '系统默认', '跟随 Windows 的思源 / 微软雅黑，最稳'],
+        ['yahei', '微软雅黑', '笔画清楚，投影和远看都稳'],
+        ['source', '思源黑体', '开源正文体，字形匀称'],
+        ['kai', '楷体', '带一点手写温度，适合低龄'],
+        ['song', '宋体', '端正的衬线体，正式通知用']
+      ];
+      var scale = Number(f.scale || 1);
+      return '<div class="panel"><div class="p-h"><span class="ic"><svg><use href="#ic-font"/></svg></span><h3>界面字体</h3></div><div class="p-b">' +
+        '<div class="font-list">' + list.map(function (it) {
+          return '<button type="button" class="font-item' + (cur === it[0] ? ' on' : '') + '" data-font="' + it[0] + '">' +
+            '<b style="font-family:' + fontStack(it[0]) + '">' + it[1] + '</b><span>' + it[2] + '</span></button>';
+        }).join('') + '</div>' +
+        '<div class="row mt16 font-scale"><span class="small muted">字号缩放</span>' +
+        '<input type="range" id="fontScale" min="0.9" max="1.2" step="0.05" value="' + scale + '">' +
+        '<b id="fontScaleV">' + Math.round(scale * 100) + '%</b></div>' +
+        '</div></div>';
+    }
+
+    function fontStack(k) {
+      if (k === 'yahei') return '"Microsoft YaHei UI","Microsoft YaHei",sans-serif';
+      if (k === 'source') return '"Source Han Sans SC","Noto Sans SC","Microsoft YaHei",sans-serif';
+      if (k === 'kai') return '"KaiTi","STKaiti","Microsoft YaHei",serif';
+      if (k === 'song') return '"SimSun","Songti SC","Microsoft YaHei",serif';
+      return 'var(--font-ui)';
+    }
+
+    /* 启动与窗口：开机自启 + 启动即全屏（教室大屏习惯） */
+    function tabLaunch() {
+      var desktop = !!(window.__TAURI_INTERNALS__ || window.__TAURI__);
+      var bootFs = localStorage.getItem('sg_boot_fs') === '1';
+      return '<div class="panel"><div class="p-h"><span class="ic"><svg><use href="#ic-screen"/></svg></span><h3>开机与全屏</h3></div><div class="p-b">' +
+        '<div class="set-row"><div><b>开机自动启动</b><div class="small muted">开机后直接进入教室大屏，老师不用再找图标</div></div>' +
+        '<label class="sw"><input type="checkbox" id="autoStart"' + (desktop ? '' : ' disabled') + '><i></i></label></div>' +
+        '<div class="set-row"><div><b>启动后全屏显示</b><div class="small muted">教室大屏铺满整块屏幕，退出全屏按 F11 或点顶部按钮</div></div>' +
+        '<label class="sw"><input type="checkbox" id="bootFs"' + (bootFs ? ' checked' : '') + (desktop ? '' : ' disabled') + '><i></i></label></div>' +
+        (desktop ? '' : '<div class="small muted mt12">浏览器版没有开机自启与全屏权限，仅桌面安装版可用。</div>') +
+        (desktop ? '<div class="row mt16"><button type="button" class="btn" id="fsNow"><svg class="ic"><use href="#ic-screen"/></svg>立即切换全屏</button></div>' : '') +
+        '</div></div>';
     }
 
     function tabGrade() {
@@ -1258,30 +1328,59 @@
         };
       }
 
-      /* ---- 语音播报 ---- */
-      if (tab === 'voice') {
-        function voiceSave(pack, style) {
-          S.db.config.voice = { pack: pack, style: style }; S.save();
-          stay();
-        }
-        $$('[data-vpack]', el).forEach(function (b) {
-          b.onclick = function () {
-            var cur = S.db.config.voice || {};
-            voiceSave(b.dataset.vpack, cur.style || 'full');
-          };
-        });
-        $$('[data-vstyle]', el).forEach(function (b) {
-          b.onclick = function () {
-            var cur = S.db.config.voice || {};
-            voiceSave(cur.pack || 'auto', b.dataset.vstyle);
-          };
-        });
-        if (q('#vTest')) q('#vTest').onclick = function () {
-          var v = S.db.config.voice || { pack: 'auto', style: 'full' };
-          if (v.style === 'off') { U.toast('当前播报风格为「关闭」，改成其他风格后可以试听', 'warn'); return; }
-          if (window.ClassroomMode && ClassroomMode.previewVoice) ClassroomMode.previewVoice('小朋友们好！欢迎来到拾光乐园｜今天也要开开心心哦！', v.pack, v.style);
-          else U.toast('当前环境不支持语音试听', 'warn');
+      /* ---- 启动与窗口 ---- */
+      if (tab === 'launch') {
+        var inv = function (cmd, args) {
+          try { return window.__TAURI_INTERNALS__.invoke(cmd, args || {}); }
+          catch (e) { return Promise.reject(e); }
         };
+        var asw = q('#autoStart');
+        if (asw) {
+          inv('get_autostart').then(function (on) { asw.checked = !!on; }, function () { });
+          asw.onchange = function () {
+            var want = asw.checked;
+            inv('set_autostart', { enable: want }).then(function (ok) {
+              if (ok === false) { asw.checked = !want; U.toast('写入开机启动失败，请检查系统权限', 'bad'); return; }
+              U.toast(want ? '已设为开机自动启动' : '已取消开机自动启动', 'ok');
+            }, function (e) {
+              asw.checked = !want;
+              U.toast('设置失败：' + (e && e.message ? e.message : e), 'bad');
+            });
+          };
+        }
+        var bf = q('#bootFs');
+        if (bf) bf.onchange = function () {
+          try { localStorage.setItem('sg_boot_fs', bf.checked ? '1' : '0'); } catch (e) { }
+          U.toast(bf.checked ? '启动后将自动全屏' : '启动后保持窗口模式', 'ok');
+        };
+        var fn2 = q('#fsNow');
+        if (fn2) fn2.onclick = function () {
+          inv('is_fullscreen').then(function (on) {
+            return inv('set_fullscreen', { on: !on });
+          }).then(function (on) { U.toast(on ? '已全屏，按 F11 可退出' : '已退出全屏', 'ok'); }, function () {
+            U.toast('当前窗口不支持全屏切换', 'warn');
+          });
+        };
+      }
+      /* ---- 字体 ---- */
+      if (tab === 'font') {
+        $$('[data-font]', el).forEach(function (b) {
+          b.onclick = function () {
+            S.db.config.font = Object.assign({}, S.db.config.font, { family: b.dataset.font });
+            S.save();
+            if (window.Theme && Theme.applyFont) Theme.applyFont();
+            stay();
+          };
+        });
+        var fs = q('#fontScale');
+        if (fs) {
+          fs.oninput = function () {
+            var v = q('#fontScaleV'); if (v) v.textContent = Math.round(fs.value * 100) + '%';
+            S.db.config.font = Object.assign({}, S.db.config.font, { scale: Number(fs.value) });
+            if (window.Theme && Theme.applyFont) Theme.applyFont();
+          };
+          fs.onchange = function () { S.save(); stay(); };
+        }
       }
       if (q('#mRoll')) q('#mRoll').onclick = function () {
         var mode = q('#m_tc').value;
@@ -1676,10 +1775,11 @@
   /* 本地版本史：远端 Release 没建全时（或断网）也要让「更新日志」有东西可看。
      远端同版本存在时以远端为准（可带安装包资产），这里只补缺失的版本。 */
   var LOCAL_LOG = [
-    { tag: 'v2.0.6', date: '2026-12-20', notes: '大屏「总览 / 点名 / 表扬」合并成一页，顶部三个胶囊随手互转 · 底栏从 9 格收到 7 格，点名表扬不再各占一格 · 礼物屋在大屏上直接选小朋友兑换，扣花即记账 · 分组补上洗牌飞散动画，重排看得见 · 后台不再播报，也不再重复大屏的玩法，只留名册、补录、值日排班与系统设置 · 大屏切班收进后台，开机不再先填选班表 · 去掉卡片上的空心圈，没数据就不占位 · 顶栏点阵钟缩到与日期同档' },
-    { tag: 'v2.0.5', date: '2026-12-20', notes: '关于页去掉首块多余的彩虹条 · 公告改为云端托管，改一次所有教室同步 · 检测更新按源分别计时，源不通不再整体干等 · 语音默认关闭，抽签只念「抽到某某啦」 · 补齐胶囊圆角变量，间距统一为 4 的倍数 · 安装脚本补 UTF-8 BOM，中文不再乱码' },
-    { tag: 'v2.0.4', date: '2026-12-20', notes: '顶栏与底栏收成单行浮动工具条 · 磨砂玻璃四档可调可关 · 关于页更新日志（每版带安装包下载） · 侧栏选中态改为浅底加左红条 · 窄窗折叠把手回到文档流' },
-    { tag: 'v2.0.3', date: '2026-12-19', notes: '导航移入标题栏 · 天气驱动动态背景 · 关于页瘦身，移除「关于拾光」重复块 · 日志按钮不再跳回顶部' },
+    { tag: 'v2.0.7', date: '2026-12-20', notes: '界面收敛成一套设计语言：间距一律 4 的倍数，边框统一 1 像素发丝线，圆角按层级同心（外 16 / 内 12 / 控件 8 / 胶囊），去掉框中框与跑马灯色带 · 全站滚动条换成同一种细圆条（明暗自适应） · 各处标题栏加页面搜索，名册、明细、值日表、记录页都能就地过滤 · 值日周表直接显示头像，不再只是名字 · 「连续 3 天没被点名」改成一行装下：天数、头像、名字、班级、花朵数，挤不下才换行 · 全班被肯定的进度条统一轨道宽度 · 表格小标题居中 · 侧栏图标与文字严格对齐，收起后只留居中图标 · 字体可换（系统 / 微软雅黑 / 思源黑体 / 楷体 / 宋体）并支持字号缩放 · 移除全部语音播报 · 删除喝水打卡 · 天气按真实定位取实时数据 · 检测更新改为拉版本列表取最高版本（修好 2.0.2 检测不到更新） · 倒计时可预设常用时长、可命名、可配背景音乐 · 支持开机自启并直接进教室大屏 · 安装程序与软件同一套视觉，运行程序的勾选只留在最后一屏', asset: { name: 'shiguang-setup-v2.0.7.exe', url: 'https://github.com/nucma/shiguang-kindergarten/releases/download/v2.0.7/shiguang-setup-v2.0.7.exe' }, page: 'https://github.com/nucma/shiguang-kindergarten/releases/tag/v2.0.7' },
+    { tag: 'v2.0.6', date: '2026-12-20', notes: '大屏「总览 / 点名 / 表扬」合并成一页，顶部三个胶囊随手互转 · 底栏从 9 格收到 7 格，点名表扬不再各占一格 · 礼物屋在大屏上直接选小朋友兑换，扣花即记账 · 分组补上洗牌飞散动画，重排看得见 · 后台不再播报，也不再重复大屏的玩法，只留名册、补录、值日排班与系统设置 · 大屏切班收进后台，开机不再先填选班表 · 去掉卡片上的空心圈，没数据就不占位 · 顶栏点阵钟缩到与日期同档', asset: { name: 'shiguang-setup-v2.0.6.exe', url: 'https://github.com/nucma/shiguang-kindergarten/releases/download/v2.0.6/shiguang-setup-v2.0.6.exe' }, page: 'https://github.com/nucma/shiguang-kindergarten/releases/tag/v2.0.6' },
+    { tag: 'v2.0.5', date: '2026-12-20', notes: '关于页去掉首块多余的彩虹条 · 公告改为云端托管，改一次所有教室同步 · 检测更新按源分别计时，源不通不再整体干等 · 语音默认关闭，抽签只念「抽到某某啦」 · 补齐胶囊圆角变量，间距统一为 4 的倍数 · 安装脚本补 UTF-8 BOM，中文不再乱码', page: 'https://github.com/nucma/shiguang-kindergarten/releases/tag/v2.0.5' },
+    { tag: 'v2.0.4', date: '2026-12-20', notes: '顶栏与底栏收成单行浮动工具条 · 磨砂玻璃四档可调可关 · 关于页更新日志（每版带安装包下载） · 侧栏选中态改为浅底加左红条 · 窄窗折叠把手回到文档流', page: 'https://github.com/nucma/shiguang-kindergarten/releases/tag/v2.0.4' },
+    { tag: 'v2.0.3', date: '2026-12-19', notes: '导航移入标题栏 · 天气驱动动态背景 · 关于页瘦身，移除「关于拾光」重复块 · 日志按钮不再跳回顶部（开发版本，未单独出安装包）' },
     { tag: 'v2.0.2', date: '2026-12-19', notes: '底栏常驻与折叠 · 点名与表扬合并 · 独立倒计时页 · 幼儿卡通动效与 5×7 点阵时钟' },
     { tag: 'v2.0.1', date: '2026-12-19', notes: '布局遮挡修复 · 幼儿插画清单与流程 · 多合作目标 · 侧栏多彩图标' }
   ];
@@ -1761,17 +1861,37 @@
   }
 
   // 双源冗余：先 Gitee（国内可直连），失败 / 无可下载资产再 GitHub；返回最高版本 + 一个可用安装包
+  /* v2.0.7：不再只信 /releases/latest。旧做法在「跳号发版」（2.0.3 没发、latest 停在旧版）时
+     会误判成「已是最新」，2.0.2 就是这样检测不到更新的。改成拉 releases 列表自己取最高版本。 */
+  function pickTopRelease(data, srcName) {
+    var arr = Array.isArray(data) ? data : (data && data.tag_name ? [data] : []);
+    var best = null;
+    arr.forEach(function (d) {
+      if (!d || !d.tag_name) return;
+      if (d.draft) return;
+      if (!best || verCmp(d.tag_name, best.tag_name) > 0) best = d;
+    });
+    if (!best) return null;
+    return {
+      tag: String(best.tag_name),
+      href: best.html_url || '',
+      src: srcName,
+      data: best
+    };
+  }
   function tryUpdate(i, acc) {
     acc = acc || { release: null, asset: null };
     if (i >= UPDATE_SRC.length) {
       return acc.release ? Promise.resolve(acc) : Promise.reject(new Error('all sources failed'));
     }
     var src = UPDATE_SRC[i];
-    return fetchRelease(src.api, src.timeout).then(function (data) {
-      if (!data || !data.tag_name) throw new Error('no tag');
-      var rel = { tag: String(data.tag_name), href: data.html_url || src.repo, src: src.name };
-      if (!acc.release || verCmp(rel.tag, acc.release.tag) > 0) acc.release = rel;
-      var asset = pickInstaller(data.assets);
+    return fetchRelease(src.list || src.api, src.timeout).then(function (data) {
+      var top = pickTopRelease(data, src.name);
+      if (!top) throw new Error('no release');
+      if (!acc.release || verCmp(top.tag, acc.release.tag) > 0) {
+        acc.release = { tag: top.tag, href: top.href || src.repo, src: src.name };
+      }
+      var asset = pickInstaller(top.data.assets);
       if (asset && !acc.asset) { asset.src = src.name; acc.asset = asset; }
       if (acc.asset) return acc;
       return tryUpdate(i + 1, acc);

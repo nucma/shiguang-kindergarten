@@ -129,6 +129,21 @@
     guardRoute();
     syncActive();
     syncMaxIcon();
+
+    /* 开机自启 / 快捷方式带 --classroom 启动：直接进教室大屏；
+       设置里勾了「启动后全屏」也在这里补一次（Rust 侧已按参数全屏，双保险）。 */
+    rawInvoke('boot_classroom').then(function (on) {
+      if (on && window.Roles && window.Roles.start) {
+        try { window.Roles.start('classroom'); } catch (e) { }
+      }
+    }).catch(function () { });
+    if (localStorage.getItem('sg_boot_fs') === '1') rawInvoke('set_fullscreen', { on: true }).catch(function () { });
+  }
+
+  /* 自定义 Rust 命令不带 plugin: 前缀，单独一个出口 */
+  function rawInvoke(cmd, args) {
+    try { return window.__TAURI_INTERNALS__.invoke(cmd, args || {}); }
+    catch (e) { return Promise.reject(e); }
   }
 
   /* 桌面端无家长端：拦回教师端（防残留链接 / 手动改 hash 误入） */
@@ -181,5 +196,4 @@
 
   window.DesktopShell = { build: build, sync: syncActive, syncNav: syncNav };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', build);
-  else build();
-})();
+  else build();})();

@@ -14,7 +14,7 @@
   var mode = 'kids';
 
   var LABELS = {
-    kidwall: '总览', show: '今日展示', attend: '点名', duty: '值日', water: '喝水',
+    kidwall: '总览', show: '今日展示', attend: '点名', duty: '值日',
     pick: '抽签', group: '分组', gift: '礼物屋', praise: '表扬', cd: '倒计时'
   };
 
@@ -143,6 +143,10 @@
   }
 
   function speak(text, opts) {
+    /* v2.0.7：语音播报功能整体下线，软件不再发出任何声音朗读。
+       保留函数签名与所有调用点，避免大面积删改引发空引用。 */
+    return;
+    /* eslint-disable no-unreachable */
     if (!text) return;
     opts = opts || {};
     /* 只有教室大屏开口。后台（教师端）点按钮、兑换、分组一路都在播报，办公室里很吵，
@@ -395,69 +399,14 @@
     layer.classList.add('open');
   }
 
-  /** 喝水：点自己的头像 +1 杯；喝满 8 杯自动给 1 朵小红花（与教师端 water 页同一规则 / 同一份数据） */
-  function kidWater() {
-    var S = window.Store;
-    var layer = ensureKidLayer();
-    var kids = S.activeChildren();
-    var date = S.today();
-    var MAX = 8, REASON = '今天喝够了 8 杯水';
-    function todayFlower(id) {
-      return S.ledgerOf(id).filter(function (l) {
-        return !l.void && !l.voided && l.reason === REASON && (l.at || '').slice(0, 10) === date;
-      })[0] || null;
-    }
-    function paint(justId) {
-      var water = (S.db.ui && S.db.ui.water && S.db.ui.water[date]) || {};
-      layer.dataset.kstep = 'water';
-      layer.innerHTML = kidHead('喝水打卡', '点一下你的小头像，记一杯水 · 喝满 ' + MAX + ' 杯送一朵小红花') +
-        '<div class="kgrid">' + kids.map(function (c) {
-          var n = water[c.id] || 0, full = n >= MAX, got = !!todayFlower(c.id);
-          var just = justId && String(c.id) === String(justId);
-          var dots = '';
-          for (var k = 0; k < MAX; k++) dots += '<i' + (k < n ? ' class="on"' : '') + '></i>';
-          return '<button type="button" class="kcell' + (full ? ' done' : '') + (just ? ' just' : '') + '" data-cid="' + c.id + '">' +
-            kidAvatar(c) + '<span class="knm">' + esc(c.name) + '</span>' +
-            '<span class="kwater-dots" aria-hidden="true">' + dots + '</span>' +
-            '<span class="ktag">' + (n > 0 ? '已喝 ' + n + ' / ' + MAX + ' 杯' : '还没喝') + (got ? ' · 有小花' : '') + '</span>' +
-            '</button>';
-        }).join('') + '</div>';
-      applyBg(layer);
-      bindBack(function () { closeKidLayer(); });
-      $$('.kcell', layer).forEach(function (cell) {
-        cell.onclick = function () {
-          var c = S.child(cell.dataset.cid);
-          if (!c) return;
-          var ui = S.db.ui || (S.db.ui = {});
-          ui.water = ui.water || {}; ui.water[date] = ui.water[date] || {};
-          var n = ui.water[date][c.id] || 0;
-          if (n >= MAX) { speak(c.name + '，你今天已经喝够' + MAX + '杯水啦！｜真是喝水小达人！', { mood: 'cheer' }); return; }
-          n += 1;
-          ui.water[date][c.id] = n;
-          if (n === MAX && !todayFlower(c.id)) {
-            S.save();
-            paint(c.id);
-            speak('哇！' + c.name + '喝满' + MAX + '杯水啦！｜送你一朵小红花，身体棒棒！', { mood: 'cheer' });
-            window.App.give(c.id, 1, REASON, [], function () { S.save(); if (window.App.route === 'kidwall') paint(); else closeKidLayer(); });
-          } else {
-            S.save();
-            paint(c.id);
-            speak(n === 1
-              ? '咕咚咕咚！' + c.name + '喝了一杯水｜第1杯啦，多喝水身体棒！'
-              : c.name + '，又喝了一杯水｜这是第' + n + '杯，真棒！', { mood: 'cheer' });
-          }
-        };
-      });
-    }
-    paint();
-    layer.classList.add('open');
-  }
+  /* 喝水打卡已整体下线（v2.0.7）：不再有大屏入口、不再写入新数据。
+     历史 db.ui.water 保留只读，不做迁移删除。 */
 
   /** 教室端底部图标：签到 / 值日走儿童面板（展示与互动模式一致），其余交给页面路由 */
   function handleKidTab(b) {
     var r = b.dataset.r;
-    if (r === 'attend') { kidAttend(); speak('小朋友们，我们来点名啦！｜听到名字，就轻轻点一下自己的小头像。', { mood: 'invite' }); }
-    else if (r === 'duty') { kidDuty(); speak('今天的值日小帮手是谁呀？｜点一点你的小头像来报名吧！', { mood: 'invite' }); }
+    if (r === 'attend') { kidAttend(); }
+    else if (r === 'duty') { kidDuty(); }
     else return false;
     $$('.ctabs button').forEach(function (x) { x.classList.toggle('on', x === b); });
     return true;
@@ -598,19 +547,10 @@
         speak('名字呀，要请老师来帮忙改哦。', { mood: 'calm' });
       };
     }
-    if (mode === 'kids') {
-      var layer = ensureKidLayer();
-      layer.innerHTML = kidHead('请老师确认', '孩子长按了 ' + c.name + ' 的头像') +
-        '<div class="ke-body">' +
-        '<button type="button" class="ke-btn ke-main" id="keYes">老师已到位</button>' +
-        '<button type="button" class="ke-btn" id="keNo">取消</button>' +
-        '</div>';
-      layer.classList.add('open');
-      applyBg(layer);
-      bindBack(function () { closeKidLayer(); });
-      $('#keYes', layer).onclick = function () { speak('老师来啦！小朋友们坐坐好。', { mood: 'calm' }); showEdit(); };
-      $('#keNo', layer).onclick = function () { closeKidLayer(); };
-    } else showEdit();
+    /* 长按进来就该能动手：以前互动模式先弹「请老师确认」一屏，
+       点进去还是同一套按钮，孩子和老师都以为「长按没功能」。确认页去掉。 */
+    delete ensureKidLayer().dataset.kstep;
+    showEdit();
   }
 
   /* 底部导航实际高度会随窗口宽度/字体/主题换行变化：直接量出来写进 --ctabs-reserve，
