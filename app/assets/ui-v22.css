@@ -762,3 +762,51 @@ html body[data-preset].role-teacher .tbl tbody tr:hover {
   border-color: rgba(120, 150, 180, .18) !important;
   box-shadow: 0 1px 2px rgba(60, 90, 120, .05) !important;
 }
+/* 大屏总览：内容不满屏时也要把「今日表扬」横带压到可用区底部，避免下方大片空白 */
+body.role-classroom .main { display: flex; flex-direction: column; }
+body.role-classroom .main > * { flex: 0 0 auto; }
+body.role-classroom #view {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0 !important;
+  padding-bottom: 96px !important;
+}
+body.role-classroom #view > * { flex: 0 0 auto; }
+body.role-classroom .kw-shell {
+  flex: 1 1 auto !important;
+  height: auto !important;
+  min-height: 0 !important;
+  justify-content: flex-start;
+}
+body.tabs-collapsed.role-classroom #view,
+body.tabs-collapsed.role-classroom.kids-mode #view { padding-bottom: 56px !important; }
+/* 卡片区保持自身高度，不被拉高 */
+body.role-classroom .kw-grid { flex: 0 0 auto !important; }
+body.role-classroom .kw-tools { flex: 0 0 auto !important; }
+
+/* 大屏卡片行高锁定，避免被 1fr 拉成巨卡 */
+body.role-classroom .kw-grid {
+  grid-auto-rows: clamp(148px, 15.5vh, 184px) !important;
+  align-content: center !important;
+  grid-auto-flow: row !important;
+}
+body.role-classroom .kw-card { height: auto !important; }
+
+/* 大屏卡片：8 列自适应、行高适中、整块垂直居中 */
+body.role-classroom .kw-grid {
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)) !important;
+  grid-auto-rows: clamp(150px, 16vh, 190px) !important;
+  align-content: center !important;
+  gap: 14px !important;
+}
+
+/* 大屏名册不受阅读宽度（.wide 860px）限制，整宽排卡 */
+body.role-classroom .main > .wide,
+body.role-classroom .wide,
+body.role-classroom .kw-shell { max-width: none !important; width: 100% !important; }
+
+/* 大屏总览：把内容壳撑到可用高度，让表扬横带真正贴底 */
+body.role-classroom .kw-shell { min-height: calc(100dvh - 266px) !important; }
+body.tabs-collapsed.role-classroom .kw-shell { min-height: calc(100dvh - 152px) !important; }
+body.tabs-collapsed.role-classroom.kids-mode .kw-shell { min-height: calc(100dvh - 152px) !important; }
