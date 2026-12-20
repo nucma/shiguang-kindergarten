@@ -227,6 +227,18 @@
 
   /* ---------------- 公告按钮 ---------------- */
   function mountAnnButton() {
+    /* 后台侧栏已有「公告」条目（与使用帮助/关于同级），不再往页脚塞第二个入口；
+       教室大屏没有侧栏、那条被隐藏时才回落到设备胶囊。 */
+    var _na = document.querySelector('#navAnn');
+    if (_na) {
+      var _nr = _na.getBoundingClientRect();
+      if (_nr.width > 2 && _nr.height > 2) {
+        var _dup = document.querySelector('#annBtn');
+        if (_dup && _dup.parentNode) _dup.parentNode.removeChild(_dup);
+        refreshAnnDot();
+        return;
+      }
+    }
     /* 教室大屏没有侧栏，.nav-foot 是 0×0 的空壳；先看现有按钮挂的容器还露出没有，
        露着就不动，藏起来了就摘下来挂到真正可见的那一条顶栏上。 */
     var cur = $('#annBtn');
@@ -260,6 +272,8 @@
     var has = unread(d).length > 0;
     var b = $('#annBtn');
     if (b) b.classList.toggle('has-new', has);
+    var _nb = document.querySelector('#navAnn');
+    if (_nb) { _nb.classList.toggle('has-new', has); _nb.setAttribute('data-new', has ? '1' : '0'); }
     if (window.SGStatus && SGStatus.dot) SGStatus.dot(has);
   }
 

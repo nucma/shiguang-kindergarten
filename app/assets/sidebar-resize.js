@@ -35,7 +35,12 @@
   }
 
   function syncCompact() {
-    var compact = !isHidden() && window.innerWidth > 720 && currentWidth() < RAIL_BREAK;
+    /* 用户拖过的宽度写在 --nav-w 上，但其它层可能把 nav 压得更窄；
+       两个都取，以真实渲染宽度为准，免得组名被挤到溢出还没切图标栏。 */
+    var w = currentWidth();
+    nav = nav || document.getElementById('nav');
+    if (nav) { var aw = nav.getBoundingClientRect().width; if (aw > 0) w = aw; }
+    var compact = !isHidden() && window.innerWidth > 720 && w < RAIL_BREAK;
     html.classList.toggle('nav-compact', compact);
   }
 

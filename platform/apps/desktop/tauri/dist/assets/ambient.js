@@ -205,9 +205,13 @@
   }
   function writeGeo(g) { try { localStorage.setItem(GEO_KEY, JSON.stringify(g)); } catch (e) { } }
 
-  function geoFromBrowser() {
+  function geoFromBrowser(force) {
     return new Promise(function (resolve) {
       if (!navigator.geolocation) return resolve(null);
+      /* 首次打开不主动要权限：WebView2 会顶出「想了解你的位置」的系统框，老师会以为是广告弹窗。
+         默认用 IP 粗定位（城市级足够配天气），只有用户主动点过「定位」按钮才走设备定位。 */
+      var allowed = force === true || (function () { try { return localStorage.getItem('sg_geo_allow') === '1'; } catch (e) { return false; } })();
+      if (!allowed) return resolve(null);
       var done = false;
       var t = setTimeout(function () { if (!done) { done = true; resolve(null); } }, 6000);
       navigator.geolocation.getCurrentPosition(function (p) {
@@ -303,5 +307,25 @@
   }
   function refresh() { lastCity = ''; paint(); }
 
-  window.Ambient = { mount: mount, refresh: refresh, paint: paint };
+  /* 设置页「定位」按钮：用户明确要用设备位置时再申请一次权限 */
+  function enableDeviceGeo() {
+    try { localStorage.setItem('sg_geo_allow', '1'); localStorage.removeItem('sg_geo_v1'); } catch (e) { }
+    return geoFromBrowser(true).then(function (g) {
+      if (!g) return null;
+      writeGeo({ lat: g.lat, lon: g.lon, at: Date.now() });
+      refresh();
+      return g;
+    });
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target && e.target.closest ? e.target.closest('#m_geoBtn') : null;
+    if (!b) return;
+    b.disabled = true;
+    enableDeviceGeo().then(function (g) {
+      b.disabled = false;
+      if (window.UI && UI.toast) UI.toast(g ? '位置已校准，天气跟着这里走' : '没拿到定位，仍按城市名显示天气', g ? 'ok' : 'warn');
+    }).catch(function () { b.disabled = false; });
+  });
+
+  window.Ambient = { mount: mount, refresh: refresh, paint: paint, enableDeviceGeo: enableDeviceGeo };
 })();

@@ -708,7 +708,10 @@
         '<div class="fgrid mt16">' +
         '<div class="field"><label>园所名称</label><input class="inp" id="m_sc" value="' + esc(m.school || '') + '" placeholder="例：第三实验幼儿园"></div>' +
         '<div class="field"><label>班级名</label><input class="inp" id="m_cn" value="' + esc(m.className || '') + '" placeholder="例：太阳花班"></div>' +
-        '<div class="field"><label>所在城市（用于天气）</label><input class="inp" id="m_city" value="' + esc(m.city || '潍坊') + '" placeholder="例：潍坊"></div>' +
+        '<div class="field"><label>所在城市（用于天气）</label><div class="row" style="gap:8px">' +
+          '<input class="inp" id="m_city" value="' + esc(m.city || '潍坊') + '" placeholder="例：潍坊">' +
+          '<button type="button" class="btn sm ghost" id="m_geoBtn" title="用这台设备的位置校准天气（会申请一次定位权限）">定位</button>' +
+          '</div></div>' +
         '<div class="field"><label>办园宗旨</label><input class="inp" id="m_motto" value="' + esc(m.motto || '') + '" placeholder="例：让每一朵小花都向阳开放"></div>' +
         '<div class="field"><label>教育理念</label><input class="inp" id="m_philo" value="' + esc(m.philosophy || '') + '" placeholder="例：在游戏中学习，在爱里成长"></div>' +
         '<div class="field"><label>班级特色 / 口号</label><input class="inp" id="m_feat" value="' + esc(m.feature || '') + '" placeholder="例：爱阅读 · 会分享 · 敢尝试"></div>' +

@@ -1799,3 +1799,90 @@ body.role-teacher .page-chrome .phead .right {
   flex: 0 0 auto !important;
   margin-left: auto;
 }
+
+/* =========================================================
+   35 · 窄侧栏不溢出 / 悬浮层不吃点击 / 固定层去模糊
+   ① 侧栏组名（.nav-sec span）是 nowrap 胶囊，侧栏被压窄时整块顶出边界；
+      改成可截断 + 图标栏时直接收起，条目名同样截断。
+   ② 悬浮页面导航容器 pointer-events:none，只有按钮吃点击，
+      不再挡住后台表格、卡片右下角的按钮。
+   ③ WebView2 里 position:fixed 的层再叠 backdrop-filter，系统截图/录屏时整层不渲染，
+      表现为「截图时部分内容消失」；这三层底色本来就是 88% 不透明，去掉模糊观感几乎不变。
+   ========================================================= */
+#nav { min-width: 0; }
+#nav .nav-sec {
+  min-width: 0;
+  overflow: hidden;
+  gap: 4px !important;
+}
+#nav .nav-sec > span,
+#nav .nav-sec span {
+  min-width: 0;
+  max-width: 100%;
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 2px 6px !important;
+}
+#nav .nav-item { min-width: 0; }
+#nav .nav-item > .ic { flex: 0 0 auto; }
+#nav .nav-item .nav-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+html.nav-compact #nav .nav-sec { justify-content: center; padding: 0 !important; }
+html.nav-compact #nav .nav-sec > span,
+html.nav-compact #nav .nav-sec span { display: none !important; }
+html.nav-compact #nav .nav-sec::after { width: 60%; flex: none; }
+
+/* 侧栏「公告」未读小红点（与使用帮助/关于同级的那一条） */
+#nav .nav-item.has-new { position: relative; }
+#nav .nav-item.has-new::after {
+  content: '';
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--red, #E8543F);
+  box-shadow: 0 0 0 2px var(--paper, #fff);
+}
+html.nav-compact #nav .nav-item.has-new::after { top: 8px; right: 8px; }
+
+/* 悬浮导航：外层透明不吃点击，按钮各自吃 */
+#sgFloat { pointer-events: none; }
+#sgFloat .sg-fb { pointer-events: auto; }
+
+/* 固定层去模糊：抓图稳定、滚动手感也更轻 */
+#sg-shell,
+.sg-status,
+.cdevtag,
+#sgFloat {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+#sg-shell { background: color-mix(in srgb, var(--paper, #fff) 94%, transparent) !important; }
+.sg-status { background: color-mix(in srgb, var(--paper, #fff) 92%, transparent) !important; }
+#sgFloat { background: color-mix(in srgb, var(--paper, #fff) 88%, transparent) !important; }
+
+/* =========================================================
+   36 · 侧栏分组标题被挤成 0 高（组名整组消失的真因）
+   实测：navW=212、.nav-sec display:flex 但高度只有 0，span 自身 22 高，
+   因为 #nav 是纵向 flex 容器，条目多的时候没有 flex-shrink:0 的分组标题
+   会被压成 0 再被 overflow:hidden 裁干净。侧栏改成可滚动 + 各项不收缩。
+   ========================================================= */
+#nav {
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+}
+#nav > .nav-sec,
+#nav > .nav-item,
+#nav > .brand,
+#nav > .nav-foot { flex: 0 0 auto; }
+#nav > .nav-foot { margin-top: auto; }
+#nav > .nav-sec { min-height: 22px; }

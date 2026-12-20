@@ -4,7 +4,7 @@
 (function () {
   var S = Store, U = UI, esc = UI.esc, $ = UI.$, $$ = UI.$$;
   /* 全端唯一版本号：侧栏、关于页、更新检测都读这一处，别再散落写死 */
-  var APP_VERSION = 'v2.0.7';
+  var APP_VERSION = 'v2.0.8';
   window.APP_VERSION = APP_VERSION;
   var App = {
     VERSION: APP_VERSION,
@@ -35,6 +35,8 @@
       { r: 'score', n: '小红花明细', i: 'flower' },
       { sec: '其他' },
       { r: 'help', n: '使用帮助', i: 'book' },
+      /* 公告不是页面，是「其他」组里与使用帮助/关于同级的一个入口，点开就是那条弹窗 */
+      { act: 'ann', n: '公告', i: 'info' },
       { r: 'about', n: '关于拾光', i: 'info' }
     ]
   };
@@ -72,8 +74,10 @@
       '</div>';
     App.nav.forEach(function (it) {
       if (it.sec) { html += '<div class="nav-sec"><span>' + it.sec + '</span></div>'; return; }
-      html += '<button class="nav-item' + (App.route === it.r ? ' on' : '') + '" data-r="' + it.r + '"' +
-        ' aria-current="' + (App.route === it.r ? 'page' : 'false') + '" aria-label="' + it.n + '" title="' + it.n + '">' +
+      var _on = !!it.r && App.route === it.r;
+      html += '<button class="nav-item' + (_on ? ' on' : '') + '" data-r="' + (it.r || '') + '"' +
+        ' data-act="' + (it.act || '') + '"' + (it.act === 'ann' ? ' id="navAnn"' : '') +
+        ' aria-current="' + (_on ? 'page' : 'false') + '" aria-label="' + it.n + '" title="' + it.n + '">' +
         (window.NavIllus && NavIllus[it.r]
           ? '<span class="ic nav-ico nav-ico-ill" aria-hidden="true">' + NavIllus[it.r] + '</span>'
           : '<span class="ic nav-ico"><svg><use href="#ic-' + it.i + '"/></svg></span>') +
@@ -90,6 +94,10 @@
     var n = $('#nav'); n.innerHTML = html;
     $$('.nav-item', n).forEach(function (b) {
       b.onclick = function () {
+        if (b.dataset.act === 'ann') {
+          if (window.Guide) Guide.loadAnnounce(true).then(function (d) { Guide.openAnnounce(d); });
+          return;
+        }
         if (App.route === b.dataset.r) {
           var m = $('#main');
           if (m && m.scrollTo) m.scrollTo({ top: 0, behavior: 'smooth' }); else if (m) m.scrollTop = 0;
@@ -178,7 +186,7 @@
     clearChrome();
     /* 关于页自带整块 hero，标题又已经在应用标题栏，不再挂一条重复的页面顶栏；
        侧栏自带的收起按钮（.nav-fold）已经能完成同一件事，这条高度让给内容。 */
-    if (App.route === 'about') return;
+    if (App.route === 'about' || App.route === 'help') return;
     var chrome = document.createElement('div');
     chrome.id = 'pageChrome'; chrome.className = 'page-chrome';
     var hid = document.documentElement.classList.contains('nav-hidden');

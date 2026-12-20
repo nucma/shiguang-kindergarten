@@ -81,6 +81,26 @@
       document.body.appendChild(fn);
     }
 
+    /* 窗框区域拖动：data-tauri-drag-region 的命中要求 e.target 恰好带属性，
+       状态栏、设备胶囊是后挂的独立浮层，会把整条标题栏的空白吃掉。
+       改成文档级兜底：落在窗框区域、又不是可点元素，就显式发起窗口拖动。 */
+    var FRAME = '#sg-shell, .sg-status, .cdevtag';
+    var NO_DRAG = 'button, a, input, select, textarea, label, [role="button"], [contenteditable="true"], [data-no-drag]';
+    document.addEventListener('mousedown', function (e) {
+      if (e.button !== 0 || !e.target || !e.target.closest) return;
+      if (e.target.closest(NO_DRAG)) return;
+      if (!e.target.closest(FRAME)) return;
+      try { e.preventDefault(); } catch (err) { }
+      invoke('start_dragging').catch(function () { });
+    });
+    /* 双击标题栏空白 = 最大化 / 还原 */
+    document.addEventListener('dblclick', function (e) {
+      if (!e.target || !e.target.closest) return;
+      if (e.target.closest(NO_DRAG)) return;
+      if (!e.target.closest('#sg-shell')) return;
+      invoke('internal_toggle_maximize').then(function () { setTimeout(syncMaxIcon, 60); }).catch(function () { });
+    });
+
     // 窗口按钮
     Array.prototype.forEach.call(shell.querySelectorAll('.sg-wb'), function (b) {
       b.addEventListener('click', function (e) {
