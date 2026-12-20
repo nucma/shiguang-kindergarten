@@ -49,7 +49,9 @@
        红花树已两端全删，历史 #/tree 在 boot 里被清掉，家长端由 parentHome 独立管理。 */
     if (role === 'teacher') {
       var tm = (location.hash || '').match(/^#\/?teacher\/([a-z0-9_]+)/i);
-      A.route = (tm && A.pages && A.pages[tm[1]]) ? tm[1] : 'overview';
+      /* 后台只剩维护/配置类页面，老的书签（表扬、点名、抽签…）一律进「班级数据」 */
+      var tOK = tm && A.pages && A.pages[tm[1]] && ['overview', 'attend', 'pick', 'group', 'gift', 'countdown', 'tools'].indexOf(tm[1]) < 0;
+      A.route = tOK ? tm[1] : 'data';
     }
     else if (role === 'classroom') {
       var cm = (location.hash || '').match(/^#\/?classroom\/(kidShow)/i);
@@ -123,7 +125,7 @@
       return;
     }
     hideNav(false);
-    A.go(A.route || 'overview');
+    A.go(A.route || 'data');
     footLinks();
   }
 
@@ -373,7 +375,11 @@
   function enterClassroom() {
     var c = classInfo() || { name: S.db.meta.className, level: S.db.config.classLevel };
     buildTabs(classLabel(c));
-    A.go(A.route || 'kidwall');
+    /* 点名、表扬已并进「总览」，老版本留下来的 route 可能还停在 attend/praise，
+       它们是教师端页面，在大屏里渲染会串版式，这里统一回落到总览。 */
+    var kroute = A.route || 'kidwall';
+    if (!/^kid/.test(kroute)) kroute = 'kidwall';
+    A.go(kroute);
     // 教室端只读幼儿视图：点脸只庆祝播报，给花一律回教师端「积分明细」
     setTimeout(function () { markReadonly(); injectLevelSwitch(); }, 30);
   }
@@ -404,22 +410,20 @@
 
   /* 大屏顶部注入「切换班级」按钮：手动换班入口 */
   function injectLevelSwitch() {
-    var top = $('.kw-top'); if (!top || $('.bs-switch', top)) return;
-    var label = S.curLevel ? (LEVELS.filter(function (l) { return l[0] === S.curLevel(); })[0] || ['', '班级'])[1] : '班级';
-    var btn = document.createElement('button');
-    btn.type = 'button'; btn.className = 'bs-switch';
-    btn.innerHTML = '<svg class="ic"><use href="#ic-users"/></svg>' + esc(label);
-    btn.onclick = function () {
-      var lv = null; try { lv = localStorage.getItem(BS_LEVEL_KEY); } catch (e) {}
-      // 复用首次选择页，但标注为「切换班级」
-      bigscreenLevelGate();
-      var h = $('#view h1'); if (h) h.textContent = '切换班级';
-    };
-    top.appendChild(btn);
+    /* 「切换班级」已收进后台（设置 → 园所与班级名片），大屏顶栏只留在现场真要用的按钮 */
+    var old = $('.bs-switch'); if (old) old.remove();
   }
   function classroom() {
     hideNav(true);
-    if (!classInfo()) { classPick(enterClassroom); return; }
+    /* 名册里已经有班级名就直接进大屏，别让老师每次开机先填一遍表；
+       真要换班去后台改，大屏不再弹选择框、也不再挂切换按钮。 */
+    if (!classInfo()) {
+      var meta = S.db.meta || {};
+      if (!meta.className) { classPick(enterClassroom); return; }
+      try {
+        S.LS.set(CLASS_KEY, JSON.stringify({ name: meta.className, level: (S.db.config || {}).classLevel, chosenAt: S.iso() }));
+      } catch (e) { /* 存不下也不拦人，下面照常进 */ }
+    }
     enterClassroom();
   }
 
@@ -464,10 +468,11 @@
   function buildTabs(label) {
     if ($('.ctabs')) return;
     var dev = S.deviceBound();   // 设备授权记录仍保留给设置页，但教室端不再拿它当门禁
-    var tabs = [['kidwall', '总览', 'users'], ['show', '今日展示', 'sun'], ['attend', '点名', 'checklist'],
+    /* 底栏只有 7 项：点名与表扬已并进「总览」（一页三模式），不再单独占位 */
+    var tabs = [['kidwall', '总览', 'users'], ['show', '今日展示', 'sun'],
     ['duty', '值日', 'broom'],
     ['pick', '抽签', 'wheel'], ['group', '分组', 'group'], ['gift', '礼物屋', 'gift'],
-    ['praise', '表扬', 'flower'], ['cd', '倒计时', 'timer']];
+    ['cd', '倒计时', 'timer']];
     var bar = document.createElement('div');
     bar.className = 'ctabs';
     bar.innerHTML = tabs.map(function (t) {
@@ -508,9 +513,8 @@
     var miniLogo = (S.db.meta && S.db.meta.logo) ? '<img class="cdev-mini-logo" src="' + esc(S.db.meta.logo) + '" alt="">' : '';
     tag.innerHTML = '<svg class="ic"><use href="#ic-device"/></svg> ' +
       '<span class="cdev-label">' + miniLogo + '<span class="cdev-label-txt">' + esc(label) + '</span></span>' +
-      /* 换班是低频设置，已经挪到后台「班级信息」里；大屏顶栏只留现场要用的按钮 */
-      '<button type="button" class="cdev-act" id="aboutOpen" aria-label="关于拾光">' +
-      '<svg class="ic"><use href="#ic-info"/></svg><span class="cdev-btn-label">关于</span></button>' +
+      /* 换班是低频设置，已经挪到后台「班级信息」里；大屏顶栏只留现场要用的按钮
+         「关于拾光」已按需求移除，版本信息在后台「关于」页看 */
       '<button type="button" class="cdev-act cdev-full" id="fullToggle" aria-label="切换全屏">' +
       '<svg class="ic"><use href="#ic-screen"/></svg><span id="fullLabel">全屏</span></button>' +
       (dev && dev.id ? ' <a href="#" id="unbind">解除设备</a>' : '');

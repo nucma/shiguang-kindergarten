@@ -145,6 +145,9 @@
   function speak(text, opts) {
     if (!text) return;
     opts = opts || {};
+    /* 只有教室大屏开口。后台（教师端）点按钮、兑换、分组一路都在播报，办公室里很吵，
+       而且老师自己操作不需要念给自己听；设置页的「试听」用 opts.force 单独放行。 */
+    if (!opts.force && !document.body.classList.contains('role-classroom')) return;
     var cfg = readVoiceCfg();
     if (opts.pack) cfg = { pack: opts.pack, style: opts.style || cfg.style };
     if (cfg.style === 'off') return;
@@ -200,7 +203,7 @@
 
   function previewVoice(text, pack, style) {
     try { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); } catch (e) { }
-    speak(text || '小朋友们好！欢迎来到拾光乐园｜今天也要开开心心哦！', { pack: pack || 'auto', style: style || 'full', delay: 60, important: true });
+    speak(text || '小朋友们好！欢迎来到拾光乐园｜今天也要开开心心哦！', { pack: pack || 'auto', style: style || 'full', delay: 60, important: true, force: true });
   }
 
   function apply(next, announce) {

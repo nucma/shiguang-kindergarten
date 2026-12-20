@@ -1928,7 +1928,8 @@ body.role-classroom.kids-mode #view { padding-bottom: 96px; }
 body.role-classroom .kw-shell {
   flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; justify-content: center;
 }
-body.role-classroom .kw-top { display: none; }
+/* v2.0.6：总览改成一页三模式，顶部这条工具条必须露出来（旧版在这里 display:none 把它藏了） */
+body.role-classroom .kw-top { display: flex; }
 body.role-classroom .kw-grid {
   grid-template-columns: repeat(6, clamp(180px, 12vw, 260px));
   justify-content: center; align-content: center;

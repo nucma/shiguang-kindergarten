@@ -534,3 +534,140 @@ body[data-theme-mode="dark"] .upd-rel { background: rgba(255, 255, 255, .04); }
 
 /* 关于页里那排按钮在窄屏要能换行，别把「更新日志」挤出去 */
 .about-src { flex-wrap: wrap; }
+
+/* =========================================================
+   大屏总览：一页三模式（送花 / 点名 / 表扬）
+   底栏不再单独给点名、表扬留位，全部在这里互转
+   ========================================================= */
+.role-classroom .kw-top { height: auto; min-height: 44px; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.kw-tools { display: flex; gap: 4px; padding: 4px; border-radius: 999px; background: var(--paper, #fff); box-shadow: 0 2px 8px rgba(80, 100, 130, .10); }
+.kw-tool {
+  display: inline-flex; align-items: center; gap: 4px; height: 36px; padding: 0 16px;
+  border: 0; border-radius: 999px; background: transparent; color: var(--ink2, #4A445E);
+  font: inherit; font-size: 14px; cursor: pointer;
+  transition: background .18s ease, color .18s ease, transform .18s ease, box-shadow .18s ease;
+}
+.kw-tool .ic { font-size: 18px; }
+.kw-tool:hover { background: rgba(238, 90, 99, .10); color: var(--red, #E2565F); }
+.kw-tool.on { background: var(--red, #E2565F); color: #fff; box-shadow: 0 4px 12px rgba(226, 86, 95, .28); }
+.kw-tool:active { transform: scale(.97); }
+.kw-stat { font-size: 13px; color: var(--ink3, #8A8497); }
+.kw-stat b { font-size: 16px; color: var(--red, #E2565F); margin: 0 2px; font-variant-numeric: tabular-nums; }
+.kw-count {
+  position: absolute; right: -4px; top: -4px; min-width: 20px; height: 20px; padding: 0 4px;
+  border-radius: 999px; background: var(--red, #E2565F); color: #fff;
+  font-size: 12px; line-height: 20px; text-align: center; font-variant-numeric: tabular-nums;
+  box-shadow: 0 2px 6px rgba(226, 86, 95, .35);
+}
+.kw-card.just-came { animation: kwCame .5s cubic-bezier(.2, .9, .25, 1) both; }
+@keyframes kwCame { 0% { transform: scale(1); } 40% { transform: scale(1.06); } 100% { transform: scale(1); } }
+.kw-card.is-came .kw-face-wrap::after {
+  content: ''; position: absolute; inset: -4px; border-radius: 50%;
+  box-shadow: 0 0 0 4px rgba(98, 201, 143, .55); pointer-events: none;
+}
+
+/* 今天的表扬：底部一条横向小脸带 */
+.kw-strip {
+  display: flex; align-items: center; gap: 8px; padding: 8px 12px; margin-top: 12px;
+  border-radius: 16px; background: rgba(255, 255, 255, .68);
+  overflow-x: auto; scrollbar-width: none;
+}
+.kw-strip::-webkit-scrollbar { display: none; }
+.kw-strip-t { flex: none; font-size: 12px; color: var(--ink3, #8A8497); letter-spacing: .02em; }
+.kw-strip-kid {
+  position: relative; flex: none; width: 44px; height: 44px; padding: 0;
+  border: 0; border-radius: 50%; background: transparent; cursor: pointer;
+  transition: transform .18s ease;
+}
+.kw-strip-kid:hover { transform: translateY(-2px); }
+.kw-strip-kid:focus-visible { outline: 3px solid var(--gold, #FFD15C); outline-offset: 2px; }
+.kw-strip-n {
+  position: absolute; right: -2px; bottom: -2px; min-width: 18px; height: 18px; padding: 0 4px;
+  border-radius: 999px; background: var(--red, #E2565F); color: #fff;
+  font-size: 11px; line-height: 18px; text-align: center; font-variant-numeric: tabular-nums;
+}
+.kw-strip-empty { font-size: 12.5px; color: var(--ink3, #8A8497); }
+.kw-strip-more { flex: none; font-size: 12px; color: var(--ink3, #8A8497); }
+
+/* 单个孩子的表扬浮层：不铺满屏幕（WebView2 全屏层会丢绘制） */
+.kw-psheet {
+  position: fixed; left: 50%; bottom: calc(var(--ctabs-reserve, 96px) + 16px); transform: translateX(-50%);
+  z-index: 760; width: min(520px, calc(100vw - 32px));
+  animation: kwPIn .22s ease both;
+}
+.kw-psheet[hidden] { display: none; }
+.kw-psheet-card { position: relative; padding: 16px; border-radius: 20px; background: var(--paper, #fff); box-shadow: 0 24px 64px rgba(20, 28, 44, .28); }
+.kw-psheet-x { position: absolute; right: 8px; top: 8px; width: 32px; height: 32px; border: 0; border-radius: 999px; background: transparent; color: var(--ink3, #8A8497); cursor: pointer; }
+.kw-psheet-x:hover { background: rgba(74, 68, 94, .07); }
+.kw-psheet-hd { display: flex; align-items: center; gap: 12px; padding-right: 32px; }
+.kw-psheet-hd b { font-size: 16px; color: var(--ink, #2E2834); }
+.kw-psheet-sub { display: block; margin-top: 2px; font-size: 12.5px; color: var(--ink3, #8A8497); }
+.kw-psheet-tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.kw-psheet-tag { padding: 4px 12px; border-radius: 999px; background: rgba(238, 90, 99, .10); color: var(--red-text, #C2444C); font-size: 12.5px; }
+.kw-psheet-empty { margin-top: 12px; font-size: 13px; color: var(--ink3, #8A8497); }
+.kw-psheet-f { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+@keyframes kwPIn { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
+
+/* =========================================================
+   分组：洗牌飞散 → 逐组落位
+   ========================================================= */
+.kg-shell { position: relative; }
+.kg-shuffle { position: absolute; inset: 0; z-index: 5; pointer-events: none; }
+.kg-shuffle-i {
+  position: absolute; width: 56px; height: 56px; transform: translate(-50%, -50%);
+  animation: kgFly .76s cubic-bezier(.34, 1.32, .5, 1) both;
+  filter: drop-shadow(0 6px 12px rgba(60, 80, 110, .18));
+}
+@keyframes kgFly {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(.55) rotate(-14deg); }
+  35% { opacity: 1; transform: translate(-50%, -50%) scale(1.08) rotate(7deg); }
+  70% { opacity: 1; transform: translate(-50%, -50%) scale(.96) rotate(-4deg); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(.82) rotate(0deg); }
+}
+.kg-card { animation: kgCardIn .44s cubic-bezier(.2, .9, .25, 1) both; }
+@keyframes kgCardIn { from { opacity: 0; transform: translateY(12px) scale(.96); } to { opacity: 1; transform: none; } }
+.kg-kid { animation: kgKidIn .34s ease both; }
+@keyframes kgKidIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .kg-card, .kg-kid, .kg-shuffle-i, .kw-card.just-came { animation: none; }
+}
+/* =========================================================
+   去「描边 + 硬投影」的泡泡感
+   卡片改成柔和层：一层顶光 + 一层落地阴影，标题不再套边框
+   ========================================================= */
+body[data-preset] #view .gate,
+body[data-preset] #view .gate-auth {
+  border: 1px solid rgba(255, 255, 255, .92) !important;
+  box-shadow: 0 24px 56px rgba(40, 70, 100, .16), 0 2px 8px rgba(40, 70, 100, .06) !important;
+}
+body[data-preset] .gate h1,
+body[data-preset] .gate h2 {
+  border: 0 !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  padding: 0 !important;
+  letter-spacing: .01em;
+}
+body[data-preset] .gate .gate-logo {
+  border: 0 !important;
+  box-shadow: 0 10px 24px rgba(40, 70, 100, .14) !important;
+  transform: none;
+}
+/* =========================================================
+   v2.0.6 大屏总览版式校正
+   1) 顶部三模式工具条必须显示（旧 skin 里被 display:none 藏掉）
+   2) 今日表扬的小脸按 44 收缩，之前 96 的编号头像撑破了 60 高的条
+   3) 网格不再硬撑高度，表扬条贴到底栏上方，中间留白自然
+   ========================================================= */
+body.role-classroom .kw-top { display: flex !important; }
+body.role-classroom .kw-shell { height: 100%; display: flex; flex-direction: column; }
+body.role-classroom .kw-grid { flex: 0 1 auto; }
+body.role-classroom .kw-strip { margin-top: auto; height: 60px; align-items: center; }
+.kw-strip-kid { width: 44px; height: 44px; overflow: hidden; border-radius: 50%; }
+.kw-strip-kid .kw-face,
+.kw-strip-kid .kw-face svg { width: 44px !important; height: 44px !important; }
+.kw-strip-kid .kw-face { border-radius: 50%; }
+/* 顶栏时间与日期同一档字号：点阵钟原来 19px，比日期大太多，压住整条胶囊 */
+.sg-ambient-big .amb-clock { font-size: 13.5px; }
+.sg-ambient-big .amb-date { font-size: 11.5px; }
+.sg-ambient-big { padding: 6px 12px; gap: 8px; }
