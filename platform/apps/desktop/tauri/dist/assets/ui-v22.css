@@ -671,3 +671,94 @@ body.role-classroom .kw-strip { margin-top: auto; height: 60px; align-items: cen
 .sg-ambient-big .amb-clock { font-size: 13.5px; }
 .sg-ambient-big .amb-date { font-size: 11.5px; }
 .sg-ambient-big { padding: 6px 12px; gap: 8px; }
+/* =========================================================
+   v2.0.6 控件与面板统一：去掉 2px 蓝描边 + 贴地硬投影
+   层级靠「底色 + 一层柔和阴影」表达，不靠描边
+   ========================================================= */
+body[data-preset] .chip,
+body[data-preset] .badge,
+body[data-preset] .chrome-menu,
+body[data-preset] .btn,
+body[data-preset] .seg,
+body[data-preset] .tab,
+body[data-preset] .pill {
+  border-width: 1px !important;
+  border-color: rgba(120, 150, 180, .18) !important;
+  box-shadow: 0 1px 2px rgba(60, 90, 120, .06) !important;
+}
+body[data-preset] .chip,
+body[data-preset] .badge { border-color: rgba(120, 150, 180, .14) !important; }
+body[data-preset] .chrome-menu { border-radius: 12px; }
+
+/* 标题不再套边框 / 底色 / 描边 */
+body[data-preset] .phead h1,
+body[data-preset] .page-chrome h1,
+body[data-preset] .chrome-head h1,
+body[data-preset] .p-h h3 {
+  border: 0 !important;
+  outline: 0 !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  padding: 0 !important;
+}
+
+/* 面板：一层顶光 + 一层落地阴影，边只留发丝 */
+body[data-preset] .panel,
+body[data-preset] .card,
+body[data-preset] .p-card {
+  border-width: 1px !important;
+  border-color: rgba(120, 150, 180, .10) !important;
+  box-shadow: 0 12px 30px rgba(40, 70, 100, .07), 0 1px 2px rgba(40, 70, 100, .04) !important;
+}
+
+/* 表格与列表行：发丝分隔，选中用淡底不描边 */
+body[data-preset] .tbl th,
+body[data-preset] .tbl td {
+  border-width: 1px !important;
+  border-color: rgba(120, 150, 180, .12) !important;
+}
+body[data-preset] .tbl tbody tr.is-on,
+body[data-preset] .tbl tbody tr.active {
+  box-shadow: none !important;
+  border-color: rgba(120, 150, 180, .16) !important;
+}
+/* 后台（role-teacher）另有一套更具体的蓝描边规则，这里用同等偏上的特异性压掉 */
+html body[data-preset].role-teacher .chip,
+html body[data-preset].role-teacher .badge,
+html body[data-preset].role-teacher .chrome-menu,
+html body[data-preset].role-teacher .btn,
+html body[data-preset].role-teacher .seg,
+html body[data-preset].role-teacher .phead h1,
+html body[data-preset].role-teacher .p-h h3 {
+  border-width: 1px !important;
+  border-color: rgba(120, 150, 180, .18) !important;
+  box-shadow: 0 1px 2px rgba(60, 90, 120, .06) !important;
+}
+html body[data-preset].role-teacher .chip,
+html body[data-preset].role-teacher .badge {
+  border-color: rgba(120, 150, 180, .14) !important;
+  font-weight: 700 !important;
+}
+html body[data-preset].role-teacher .phead h1,
+html body[data-preset].role-teacher .p-h h3 {
+  border: 0 !important;
+  outline: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+/* 明细表：每一行不再是一个蓝框胶囊，只留发丝分隔与淡淡选中底 */
+html body[data-preset].role-teacher .tbl tbody tr,
+html body[data-preset].role-teacher .tbl tbody tr td,
+html body[data-preset].role-teacher .tbl tbody tr th,
+html body[data-preset].role-teacher .kv-row,
+html body[data-preset].role-teacher .list-row {
+  border-width: 1px !important;
+  border-color: rgba(120, 150, 180, .12) !important;
+  box-shadow: none !important;
+  outline: 0 !important;
+}
+html body[data-preset].role-teacher .tbl tbody tr.is-on,
+html body[data-preset].role-teacher .tbl tbody tr:hover {
+  border-color: rgba(120, 150, 180, .18) !important;
+  box-shadow: 0 1px 2px rgba(60, 90, 120, .05) !important;
+}
