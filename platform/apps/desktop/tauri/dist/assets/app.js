@@ -4,7 +4,7 @@
 (function () {
   var S = Store, U = UI, esc = UI.esc, $ = UI.$, $$ = UI.$$;
   /* 全端唯一版本号：侧栏、关于页、更新检测都读这一处，别再散落写死 */
-  var APP_VERSION = 'v2.0.8';
+  var APP_VERSION = 'v2.0.9';
   window.APP_VERSION = APP_VERSION;
   var App = {
     VERSION: APP_VERSION,

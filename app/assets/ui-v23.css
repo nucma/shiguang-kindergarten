@@ -31,9 +31,12 @@
 /* ---------------------------------------------------------
    1. 滚动条：全站一套（细、圆、无箭头、悬停加深）
    --------------------------------------------------------- */
+/* 关键：这里必须是 auto。只要给了具体的 scrollbar-width / scrollbar-color，
+   Chromium 就整块忽略下面的 ::-webkit-scrollbar 伪元素，退回 Windows 原生粗条。
+   交还控制权之后，全站都走下面这套伪元素样式（细、圆、无箭头）。 */
 * {
-  scrollbar-width: thin;
-  scrollbar-color: var(--sb-thumb) var(--sb-track);
+  scrollbar-width: auto;
+  scrollbar-color: auto;
 }
 
 *::-webkit-scrollbar {
@@ -67,10 +70,11 @@
 }
 
 /* 内部滚动容器不再各自画一条粗条 */
+/* 同上：一律 auto，交给伪元素，别让这几个容器偷偷退回原生条 */
 .duty-week-scroll,
 .side-scroll,
 .kw-scroll {
-  scrollbar-width: thin;
+  scrollbar-width: auto;
 }
 
 /* ---------------------------------------------------------
@@ -1886,3 +1890,60 @@ html.nav-compact #nav .nav-item.has-new::after { top: 8px; right: 8px; }
 #nav > .nav-foot { flex: 0 0 auto; }
 #nav > .nav-foot { margin-top: auto; }
 #nav > .nav-sec { min-height: 22px; }
+
+/* =========================================================
+   37 · 侧栏滚动条换成细条
+   真因：第 1 段给 * 设了标准属性 scrollbar-width/scrollbar-color，
+   而 Chromium 一旦拿到标准属性，就会忽略 ::-webkit-scrollbar 伪元素，
+   于是侧栏退回 Windows 原生滚动条（约 14px、深灰、带方角），又粗又脏。
+   侧栏单独把标准属性还原，交给伪元素接管：8px 槽、4px 圆角拇指、悬停才加深。
+   ========================================================= */
+#nav {
+  scrollbar-width: auto;
+  scrollbar-color: auto;
+}
+#nav::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+#nav::-webkit-scrollbar-track {
+  background: transparent;
+  margin: 6px 0;
+}
+#nav::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--ink3, #98A6BF) 26%, transparent);
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background-clip: padding-box;
+}
+#nav:hover::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--ink3, #98A6BF) 46%, transparent);
+  background-clip: padding-box;
+}
+#nav::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--ink2, #5A6A88) 58%, transparent);
+  background-clip: padding-box;
+}
+#nav::-webkit-scrollbar-thumb:active {
+  background: color-mix(in srgb, var(--ink2, #5A6A88) 72%, transparent);
+  background-clip: padding-box;
+}
+#nav::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+#nav::-webkit-scrollbar-corner {
+  background: transparent;
+}
+/* 暗色下别用浅灰，换暖白低透明 */
+body[data-theme-mode="dark"] #nav::-webkit-scrollbar-thumb,
+html[data-theme-mode="dark"] #nav::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, .16);
+  background-clip: padding-box;
+}
+body[data-theme-mode="dark"] #nav:hover::-webkit-scrollbar-thumb,
+html[data-theme-mode="dark"] #nav:hover::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, .3);
+  background-clip: padding-box;
+}

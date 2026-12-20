@@ -16,6 +16,21 @@
   var S = window.Store, U = window.UI, A = window.App;
   var esc = U.esc, $ = U.$, $$ = U.$$;
   var ANN_KEY = 'sg_ann_cache', ANN_READ = 'sg_ann_read', TOUR_KEY = 'sg_tour_done';
+  /* 公告每天只在首次打开时自动弹一次；「本周不再提示」写到 SKIP 里 */
+  var ANN_DAY = 'sg_ann_day', ANN_SKIP = 'sg_ann_skip';
+  function todayKey() {
+    var d = new Date();
+    return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+  }
+  function annSkipped() {
+    var until = parseInt(ls(ANN_SKIP) || 0, 10) || 0;
+    return until > Date.now();
+  }
+  function annFirstToday() {
+    return ls(ANN_DAY) !== todayKey();
+  }
+  function markAnnDay() { ls(ANN_DAY, todayKey()); }
+  function skipThisWeek() { ls(ANN_SKIP, String(Date.now() + 7 * 86400000)); }
   /* 公告地址必须是「允许跨域」的静态地址：
      - raw.githubusercontent.com 实测 200 且自带 CORS:*，内容即时，做首选；
      - Gitee 的 raw 国内最快，但通常不回 Access-Control-Allow-Origin，浏览器里会被拦，只做并行陪跑；
@@ -156,8 +171,16 @@
       '<h2 id="annTitle">公告</h2><button type="button" class="sg-x" data-close="1" aria-label="关闭"><svg class="ic"><use href="#ic-close"/></svg></button></div>' +
       '<div class="sg-sheet-b" id="annBody"></div>' +
       '<div class="sg-sheet-f"><span class="small muted" id="annMeta"></span>' +
+      '<button type="button" class="btn sm ghost" id="annWeek">本周不再提示</button>' +
       '<button type="button" class="btn primary" data-close="1" id="annOk">知道了</button></div></div>';
     document.body.appendChild(annEl);
+    var wkBtn = annEl.querySelector('#annWeek');
+    if (wkBtn) wkBtn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      skipThisWeek();
+      closeAnnounce();
+      if (window.UI && UI.toast) UI.toast('本周不再自动弹公告', 'ok');
+    });
     annEl.addEventListener('click', function (e) {
       if (e.target.closest('[data-close]')) closeAnnounce();
     });
@@ -208,6 +231,7 @@
     if (data) renderAnnounce(data);
     annEl.hidden = false;
     document.body.classList.add('sg-modal-open');
+    markAnnDay();                 /* 打开即算今天看过，一天只自动弹这一次 */
     if (data) markRead(data);
     refreshAnnDot();                 /* 打开即已读：小红点必须当场灭掉 */
     annEl._done = done || null;
@@ -549,7 +573,7 @@
       if (fired) return; fired = true;
       var fresh = g.autoAnnounce ? unread(data) : [];
       var tourPending = g.autoTour && ls(TOUR_KEY) !== '1';
-      if (fresh.length) {
+      if (fresh.length && annFirstToday() && !annSkipped()) {
         autoShownThisRun = true;
         enqueue(function (next) { openAnnounce(data, next); });
       }
@@ -598,7 +622,7 @@
       loadAnnounce(true).then(function (d) {
         mountAnnButton();
         refreshAnnDot();
-        if (cfg().autoAnnounce && !autoShownThisRun && unread(d).length && !isBusy() && !document.body.classList.contains('sg-modal-open')) {
+        if (cfg().autoAnnounce && !autoShownThisRun && unread(d).length && annFirstToday() && !annSkipped() && !isBusy() && !document.body.classList.contains('sg-modal-open')) {
           autoShownThisRun = true;
           enqueue(function (next) { openAnnounce(d, next); });
         }
