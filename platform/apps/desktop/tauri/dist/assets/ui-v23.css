@@ -1755,3 +1755,47 @@ html.sg-desktop body.role-teacher .page-chrome { max-width: calc(100% - 380px) !
 @media (max-width: 1180px) {
   html.sg-desktop body.role-teacher .page-chrome { max-width: calc(100% - 24px) !important; }
 }
+
+/* =========================================================
+   34 · 后台标题栏两行排版（标题+副标题 / 右侧动作）
+   实测桌面端 .page-chrome 高度只有 45px，装着「标题 + 一句说明 + 三个动作」
+   三样东西，说明文字和动作按钮被压到同一行叠在一起。改成高度自适应 + 可换行，
+   上下留 4 的倍数间距，标题与说明各占一行。
+   ========================================================= */
+body.role-teacher .page-chrome {
+  height: auto !important;
+  min-height: 64px !important;
+  padding: 10px 14px !important;
+  align-items: center !important;
+}
+body.role-teacher .page-chrome .chrome-head { min-width: 0; flex: 1 1 auto; }
+body.role-teacher .page-chrome .phead {
+  flex-wrap: wrap !important;
+  row-gap: 4px !important;
+  column-gap: 12px !important;
+  align-items: center !important;
+  width: 100%;
+}
+body.role-teacher .page-chrome .phead > div:first-child { min-width: 0; flex: 1 1 auto; }
+body.role-teacher .page-chrome .phead h1 {
+  font-size: 17px !important;
+  line-height: 24px !important;
+  margin: 0 !important;
+}
+body.role-teacher .page-chrome .phead .sub,
+body.role-teacher .page-chrome .phead p {
+  font-size: 12px !important;
+  line-height: 18px !important;
+  margin: 0 !important;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+body.role-teacher .page-chrome .phead .right {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  flex: 0 0 auto !important;
+  margin-left: auto;
+}
