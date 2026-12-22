@@ -201,6 +201,71 @@
     return '<span class="ks-bav" style="background:' + esc(color) + '">' + esc(ch) + '</span>';
   }
 
+  /* 周计划：导入 Word 周计划 → 今日展示按当天那一列自动排出一日活动流程（原在「班级信息」，按功能归到大屏展示） */
+  function wpUploadRow(primary) {
+    return '<div class="row' + (primary ? ' mt12' : '') + '" style="gap:8px;flex-wrap:wrap">' +
+      '<label class="btn ' + (primary ? 'primary' : '') + '" for="wpFile"><svg class="ic"><use href="#ic-import"/></svg>' +
+      (primary ? '导入 Word 周计划' : '重新导入') + '</label>' +
+      '<input type="file" id="wpFile" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" class="sr-file">' +
+      '</div>';
+  }
+  function wpBoxHtml() {
+    var P = window.WeekPlan;
+    var p = P && P.load ? P.load() : null;
+    if (!p) {
+      return '<div class="small muted">把班级的周计划 Word 表传上来，「今日展示」就会按当天那一列自动排出一日活动流程，不用再一条条手填。</div>' +
+        wpUploadRow(true) +
+        '<div class="small muted mt8">· 只读取本机文件，不上传网络；表格按「星期一到星期五」列识别，合并单元格也不会串列。</div>';
+    }
+    var today = P.dayOf(new Date());
+    var items = P.toRoutine(p, new Date()) || [];
+    var cover = Object.keys(p.days || {}).filter(function (d) { return (p.days[d] || []).length; });
+    var todayHtml = items.length
+      ? '<ul class="wp-list">' + items.map(function (it) {
+        return '<li><span class="wp-t">' + esc(it.t) + '</span><b>' + esc(it.sec || it.n) + '</b>' +
+          (it.desc ? '<span class="wp-d">' + esc(it.desc) + '</span>' : '') + '</li>';
+      }).join('') + '</ul>'
+      : '<div class="small muted">今天（' + esc(today) + '）这份计划里没有安排，可能放假或还没填。</div>';
+    return '<div class="wp-head"><div class="wp-theme">' + esc(p.theme || '未命名主题') + '</div>' +
+      '<div class="small muted">' + esc(p.src || '') + ' · 覆盖 ' + cover.length + ' 天（' + esc(cover.join('、')) + '）</div></div>' +
+      '<div class="wp-today"><div class="wp-today-h">今天 · ' + esc(today) + '</div>' + todayHtml + '</div>' +
+      '<div class="row mt12" style="gap:8px;flex-wrap:wrap">' + wpUploadRow(false) +
+      '<button type="button" class="btn ghost" id="wpClear"><svg class="ic"><use href="#ic-trash"/></svg>清除周计划</button></div>';
+  }
+  function wpBind(el) {
+    var q = function (s) { return $(s, el); };
+    var file = q('#wpFile');
+    if (file) file.onchange = async function () {
+      var f = file.files && file.files[0];
+      if (!f) return;
+      if (!window.WeekPlan) { U.toast('周计划模块没加载，请重启拾光', 'bad'); return; }
+      var label = el.querySelector('label[for="wpFile"]');
+      var old = label ? label.innerHTML : '';
+      if (label) label.innerHTML = '<svg class="ic"><use href="#ic-timer"/></svg>正在解析…';
+      try {
+        var plan = await window.WeekPlan.parseFile(f);
+        window.WeekPlan.save(plan);
+        var box = document.getElementById('wpBox');
+        if (box) { box.innerHTML = wpBoxHtml(); wpBind(box); }
+        U.toast('已导入：' + (plan.theme || f.name), 'good');
+        if (App.route === 'kidShow') App.go('kidShow');
+      } catch (e) {
+        if (label) label.innerHTML = old;
+        U.toast('解析失败：' + (e && e.message ? e.message : '未知错误'), 'bad');
+      } finally {
+        try { file.value = ''; } catch (e2) { }
+      }
+    };
+    var clr = q('#wpClear');
+    if (clr) clr.onclick = function () {
+      if (!confirm('清除后「今日展示」会回到手工设置的一日流程，确定吗？')) return;
+      window.WeekPlan.save(null);
+      var box = document.getElementById('wpBox');
+      if (box) { box.innerHTML = wpBoxHtml(); wpBind(box); }
+      U.toast('已清除周计划', 'good');
+    };
+  }
+
   /* =========================================================
      教师后台：大屏展示配置
      ========================================================= */
@@ -259,6 +324,12 @@
       '<div class="right"><button type="button" class="btn primary" id="scPreview"><svg class="ic"><use href="#ic-screen"/></svg>去大屏看效果</button></div></div>' +
       '<div class="sc-page">' +
         '<div class="sc-grid2">' +
+          /* 周计划导入：今日展示一日流程的数据来源 */
+          '<section class="panel sc-panel sc-plan-panel">' +
+            '<div class="p-h"><span class="ic"><svg><use href="#ic-book"/></svg></span><h3>周计划导入</h3>' +
+            '<div class="right"><span class="chip">.docx</span></div></div>' +
+            '<div class="p-b" id="wpBox">' + wpBoxHtml() + '</div></section>' +
+
           /* 一日流程 */
           '<section class="panel sc-panel sc-routine-panel">' +
             '<div class="p-h"><span class="ic"><svg><use href="#ic-timer"/></svg></span><h3>一日生活流程</h3>' +
@@ -458,6 +529,7 @@
       U.toast(bad ? '已保存，有 ' + bad + ' 个格式不对的日期被忽略' : '生日登记已保存', bad ? 'bad' : 'ok');
       App.go('showcase');
     };
+    wpBind(root);
     $('#scPreview', root).onclick = function () {
       try { location.hash = '#/classroom/kidShow'; } catch (e) { }
     };
@@ -498,7 +570,8 @@
         (i === st.curIdx ? '<div class="ks-stop-tag">现在</div>' : (i === st.nextIdx ? '<div class="ks-stop-tag nexttag">下一个</div>' : '')) +
         '</div>';
     }).join('');
-    return badge + '<div class="ks-tl-track" id="ksTlTrack">' + stops + '</div>' +
+    return badge + '<div class="ks-tl-track" id="ksTlTrack">' +
+      '<svg class="ks-tl-guide" id="ksGuide" aria-hidden="true" focusable="false"></svg>' + stops + '</div>' +
       '<div class="ks-now-line"><span class="ks-now-pill"><svg class="ic"><use href="#ic-clock"/></svg>' +
       (st.cur ? '现在进行：<b>' + esc(st.cur.n) + '</b>' : '还没到第一个活动') + '</span>' +
       '<span class="ks-next-pill">' + (st.next ? '下一个 <b>' + esc(st.next.n) + '</b> · ' + esc(st.countdown) : esc(st.countdown)) + '</span></div>';
@@ -603,6 +676,89 @@
       (pills ? '<div class="ks-fest-next">接下来：' + pills + '</div>' : '');
   }
 
+  /* 一日流程引导线：按当前换行结果动态生成 SVG 路径。
+     同一行：相邻圆点之间直连；一行放不下换行：从行末圆点右转 → 下弯 → 沿行间空隙折回 → 下弯接到下一行第一个圆点。
+     路径画在 .ks-stop 下层（z-index 0），不压住时间、图标和活动名称。 */
+  var guideRO = null, guideRaf = 0;
+  function drawRoutineGuide() {
+    var track = document.getElementById('ksTlTrack');
+    if (!track || !document.body.contains(track)) return;
+    var svg = track.querySelector('.ks-tl-guide');
+    if (!svg) return;
+    var tr = track.getBoundingClientRect();
+    var W = Math.max(1, Math.round(track.clientWidth)), H = Math.max(1, Math.round(track.clientHeight));
+    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+    svg.setAttribute('width', W); svg.setAttribute('height', H);
+    var dots = $$('.ks-stop-dot', track);
+    var pts = dots.map(function (d) {
+      var r = d.getBoundingClientRect();
+      return { x: r.left - tr.left + r.width / 2, y: r.top - tr.top + r.height / 2, r: Math.min(r.width, r.height) / 2 };
+    });
+    if (pts.length < 2) { svg.innerHTML = ''; return; }
+    var rows = [];
+    pts.forEach(function (p) {
+      var last = rows[rows.length - 1];
+      if (!last || Math.abs(p.y - last.items[0].y) > 12) rows.push({ y: p.y, items: [p] });
+      else last.items.push(p);
+    });
+    var d = [];
+    rows.forEach(function (row, ri) {
+      var items = row.items;
+      for (var j = 0; j < items.length - 1; j++) {
+        var a = items[j], b = items[j + 1];
+        var x1 = a.x + a.r + 4, x2 = b.x - b.r - 4;
+        if (x2 > x1 + 2) d.push('M' + x1.toFixed(1) + ' ' + a.y.toFixed(1) + ' L' + x2.toFixed(1) + ' ' + b.y.toFixed(1));
+      }
+      if (ri < rows.length - 1) {
+        var a2 = items[items.length - 1], nextRow = rows[ri + 1], b2 = nextRow.items[0];
+        var r1 = a2.r + 4, r2 = b2.r + 4;
+        if (items.length === 1) {
+          var sy = a2.y + r1, ey = b2.y - r2;
+          d.push('M' + a2.x.toFixed(1) + ' ' + sy.toFixed(1) +
+            ' C' + a2.x.toFixed(1) + ' ' + (sy + 18).toFixed(1) + ',' +
+            b2.x.toFixed(1) + ' ' + (ey - 18).toFixed(1) + ',' +
+            b2.x.toFixed(1) + ' ' + ey.toFixed(1));
+        } else {
+          var sx = a2.x + r1;
+          var xTurn = Math.min(W - 6, Math.max(sx + 18, W - 10));
+          var xb = Math.max(10, b2.x - r2 - 18);
+          var ex = b2.x - r2;
+          var y1 = a2.y, y2 = b2.y, ym = (y1 + y2) / 2;
+          d.push('M' + sx.toFixed(1) + ' ' + y1.toFixed(1) +
+            ' L' + (xTurn - 10).toFixed(1) + ' ' + y1.toFixed(1) +
+            ' Q' + xTurn.toFixed(1) + ' ' + y1.toFixed(1) + ' ' + xTurn.toFixed(1) + ' ' + (y1 + 10).toFixed(1) +
+            ' L' + xTurn.toFixed(1) + ' ' + (ym - 8).toFixed(1) +
+            ' Q' + xTurn.toFixed(1) + ' ' + ym.toFixed(1) + ' ' + (xTurn - 10).toFixed(1) + ' ' + ym.toFixed(1) +
+            ' L' + (xb + 10).toFixed(1) + ' ' + ym.toFixed(1) +
+            ' Q' + xb.toFixed(1) + ' ' + ym.toFixed(1) + ' ' + xb.toFixed(1) + ' ' + (ym + 8).toFixed(1) +
+            ' L' + xb.toFixed(1) + ' ' + (y2 - 10).toFixed(1) +
+            ' Q' + xb.toFixed(1) + ' ' + y2.toFixed(1) + ' ' + (xb + 10).toFixed(1) + ' ' + y2.toFixed(1) +
+            ' L' + ex.toFixed(1) + ' ' + y2.toFixed(1));
+        }
+      }
+    });
+    svg.innerHTML = d.length ? '<path d="' + d.join(' ') + '"/>' : '';
+  }
+  function armRoutineGuide() {
+    if (guideRO) { try { guideRO.disconnect(); } catch (e) { } guideRO = null; }
+    var track = document.getElementById('ksTlTrack');
+    if (track && window.ResizeObserver) {
+      guideRO = new ResizeObserver(function () {
+        if (guideRaf) cancelAnimationFrame(guideRaf);
+        guideRaf = requestAnimationFrame(drawRoutineGuide);
+      });
+      guideRO.observe(track);
+    }
+    requestAnimationFrame(drawRoutineGuide);
+    setTimeout(drawRoutineGuide, 260);
+  }
+  window.addEventListener('resize', function () {
+    if (window.App && App.route === 'kidShow') {
+      if (guideRaf) cancelAnimationFrame(guideRaf);
+      guideRaf = requestAnimationFrame(drawRoutineGuide);
+    }
+  });
+
   function paintRoutineStatus() {
     if (!App.route || App.route !== 'kidShow') { if (timer) { clearInterval(timer); timer = null; } return; }
     var sc = cfg();
@@ -625,6 +781,7 @@
       if (nowLine) nowLine.innerHTML = '<span class="ks-now-pill"><svg class="ic"><use href="#ic-clock"/></svg>' +
         (st.cur ? '现在进行：<b>' + esc(st.cur.n) + '</b>' : '还没到第一个活动') + '</span>' +
         '<span class="ks-next-pill">' + (st.next ? '下一个 <b>' + esc(st.next.n) + '</b> · ' + esc(st.countdown) : esc(st.countdown)) + '</span>';
+      drawRoutineGuide();
     }
   }
 
@@ -668,6 +825,7 @@
       '</div>' +
     '</div>';
     timer = setInterval(paintRoutineStatus, 20000);
+    armRoutineGuide();
     setTimeout(function () { if (window.ClassroomMode && ClassroomMode.say && App.route === 'kidShow') { /* 不自动打扰课堂，留白 */ } }, 0);
   };
 

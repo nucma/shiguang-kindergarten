@@ -11,11 +11,11 @@
   'use strict';
 
   var LAST_KEY = 'sg_upd_boot_last';
-  var BOOT_DELAY = 6000;        /* 与公告/引导错开，避免三张卡同屏 */
+  var BOOT_DELAY = 3500;        /* 与公告/引导错开，避免三张卡同屏（公告提速后同步提前） */
   var POLL_MS = 900, POLL_MAX = 5 * 60 * 1000;
   var SRC = [
-    { name: 'GitHub', list: 'https://api.github.com/repos/nucma/shiguang-kindergarten/releases?per_page=12&page=1' },
-    { name: 'Gitee', list: 'https://gitee.com/api/v5/repos/nucma/shiguang-kindergarten/releases?per_page=12&page=1' }
+    { name: 'Gitee', list: 'https://gitee.com/api/v5/repos/nucma/shiguang-kindergarten/releases?per_page=12&page=1' },
+    { name: 'GitHub', list: 'https://api.github.com/repos/nucma/shiguang-kindergarten/releases?per_page=12&page=1' }
   ];
 
   function isTauri() {
@@ -45,46 +45,81 @@
     }
     return false;
   }
-  function pickAsset(assets) {
-    var list = assets || [];
-    for (var i = 0; i < list.length; i++) {
-      var a = list[i];
+  /* 安装包候选：安装器（setup/install）优先，其次 .exe，.msi 最后；同类体积大的优先。
+       返回整份候选列表（按优先级排好），下载时主源失败自动换下一个源重试。 */
+  function pickAssets(assets) {
+    var list = (assets || []).filter(function (a) {
       var n = String((a && (a.name || a.filename)) || '');
-      if (!/\.exe$/i.test(n)) continue;
-      var url = a.browser_download_url || a.download_url || a.html_url || '';
-      if (url) return { name: n, url: url };
+      return /\.(exe|msi)$/i.test(n);
+    });
+    function score(a) {
+      var n = String(a.name || a.filename || '').toLowerCase();
+      if (/(setup|install|安装)/.test(n) && /\.exe$/.test(n)) return 0;
+      if (/\.exe$/.test(n)) return 1;
+      return 2;
     }
-    return null;
+    list.sort(function (a, b) {
+      var d = score(a) - score(b);
+      if (d) return d;
+      return (Number(b.size) || 0) - (Number(a.size) || 0);
+    });
+    var seen = {}, out = [];
+    list.forEach(function (a) {
+      var n = String(a.name || a.filename || '');
+      var url = a.browser_download_url || a.download_url || a.html_url || '';
+      if (!n || !url) return;
+      if (seen[n]) return;
+      seen[n] = 1;
+      out.push({ name: n, url: url, size: Number(a.size) || 0 });
+    });
+    return out;
   }
   function fetchJson(url, ms) {
     var ctrl = typeof AbortController === 'function' ? new AbortController() : null;
-    var t = setTimeout(function () { if (ctrl) ctrl.abort(); }, ms || 6000);
+    var t = setTimeout(function () { if (ctrl) ctrl.abort(); }, ms || 4500);
     return fetch(url, { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined })
       .then(function (r) { clearTimeout(t); if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
       .catch(function (e) { clearTimeout(t); throw e; });
   }
 
-  /* 两个源各拉一次，谁先给出更高的版本用谁；都失败就静默收工 */
-  function bestRelease(i, acc) {
-    i = i || 0; acc = acc || null;
-    if (i >= SRC.length) return Promise.resolve(acc);
-    return fetchJson(SRC[i].list).then(function (data) {
-      var arr = Array.isArray(data) ? data : [];
-      var best = null;
-      arr.forEach(function (d) {
-        if (!d || !d.tag_name || d.draft) return;
-        if (!best || isNewer(d.tag_name, best.tag_name)) best = d;
+  /* 两个源并行拉（各 4.5 秒超时），谁给到更高版本用谁；同版本把两边的安装包合并成候选队列 */
+  function bestRelease() {
+    var jobs = SRC.map(function (src) {
+      return fetchJson(src.list, 4500).then(function (data) {
+        var arr = Array.isArray(data) ? data : [];
+        var best = null;
+        arr.forEach(function (d) {
+          if (!d || !d.tag_name || d.draft) return;
+          if (!best || isNewer(d.tag_name, best.tag_name)) best = d;
+        });
+        return best ? { src: src.name, best: best } : null;
+      }, function () { return null; });
+    });
+    return Promise.all(jobs).then(function (list) {
+      list = list.filter(Boolean);
+      if (!list.length) return null;
+      var top = list[0];
+      list.forEach(function (x) { if (isNewer(x.best.tag_name, top.best.tag_name)) top = x; });
+      var tag = top.best.tag_name;
+      var assets = [];
+      list.forEach(function (x) {
+        if (String(x.best.tag_name).replace(/^v/i, '') !== String(tag).replace(/^v/i, '')) return;
+        pickAssets(x.best.assets).forEach(function (a) {
+          a.src = x.src;
+          assets.push(a);
+        });
       });
-      if (!best) return bestRelease(i + 1, acc);
-      var cur = { tag: best.tag_name, asset: pickAsset(best.assets), src: SRC[i].name, body: String(best.body || '') };
-      if (!acc || isNewer(cur.tag, acc.tag)) return bestRelease(i + 1, cur);
-      if (String(cur.tag).replace(/^v/i, '') === String(acc.tag).replace(/^v/i, '')
-        && cur.body.length > acc.body.length) return bestRelease(i + 1, cur);
-      return bestRelease(i + 1, acc);
-    }).catch(function () { return bestRelease(i + 1, acc); });
+      /* 发布说明取最长的一条（两个源里通常有一个是精简的） */
+      var body = '';
+      list.forEach(function (x) {
+        if (String(x.best.tag_name).replace(/^v/i, '') === String(tag).replace(/^v/i, '')) {
+          var b = String(x.best.body || '');
+          if (b.length > body.length) body = b;
+        }
+      });
+      return { tag: tag, body: body, src: top.src, assets: assets, asset: assets[0] || null };
+    });
   }
-
-  /* 发布说明通常是 markdown，这里只留人看得懂的那几行 */
   function logLines(body) {
     var raw = String(body || '').replace(/\r/g, '').trim();
     if (!raw) return [];
@@ -107,28 +142,44 @@
   }
 
   var polling = false;
+  /* 下载：按候选列表依次尝试（主源失败自动换另一个仓库的同一安装包），每次尝试结束前不清状态不弹窗 */
   function startDownload(rel) {
     if (polling) return;
     polling = true;
-    inv('download_update', { url: rel.asset.url, filename: rel.asset.name }).then(function (ok) {
-      if (ok === false) { polling = false; return; }
-      var until = Date.now() + POLL_MAX;
-      var timer = setInterval(function () {
-        inv('download_status').then(function (s) {
-          s = s || {};
-          if (s.state === 'done') {
-            clearInterval(timer); polling = false;
-            showReady(rel, String(s.path || ''));
-          } else if (s.state === 'error') {
-            clearInterval(timer); polling = false;   /* 失败不打扰，关于页可手动重试 */
-          } else if (Date.now() > until) {
-            clearInterval(timer); polling = false;
-          }
-        }, function () { /* 单次轮询失败不判死 */ });
-      }, POLL_MS);
-    }, function () { polling = false; });
+    var cand = (rel.assets && rel.assets.length) ? rel.assets.slice() : (rel.asset ? [rel.asset] : []);
+    var i = 0;
+    function finish(ok, path) {
+      polling = false;
+      if (ok) showReady(rel, String(path || ''));
+    }
+    function attempt() {
+      if (i >= cand.length) { finish(false); return; }
+      var a = cand[i++];
+      inv('download_update', { url: a.url, filename: a.name }).then(function (ok) {
+        if (ok === false) { attempt(); return; }
+        var until = Date.now() + POLL_MAX;
+        var started = Date.now();
+        var timer = setInterval(function () {
+          inv('download_status').then(function (s) {
+            s = s || {};
+            if (s.state === 'done') {
+              clearInterval(timer);
+              finish(true, s.path);
+            } else if (s.state === 'error') {
+              /* 刚发起的下载可能读到上一次留下的 error，给 1.2 秒宽限 */
+              if (Date.now() - started < 1200) return;
+              clearInterval(timer);
+              attempt();                       /* 换下一个源重试；全失败则静默收工 */
+            } else if (Date.now() > until) {
+              clearInterval(timer);
+              finish(false);
+            }
+          }, function () { /* 单次轮询失败不判死 */ });
+        }, POLL_MS);
+      }, function () { attempt(); });
+    }
+    attempt();
   }
-
   function closeModal(el) {
     if (!el || !el.parentNode) return;
     el.parentNode.removeChild(el);
@@ -190,7 +241,7 @@
     if (!isTauri()) return;
     var cur = window.APP_VERSION || '';
     if (!cur) return;
-    bestRelease(0, null).then(function (rel) {
+    bestRelease().then(function (rel) {
       if (!rel || !rel.asset) return;
       if (!isNewer(rel.tag, cur)) return;
       if (ls(LAST_KEY) === rel.tag) return;

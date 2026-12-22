@@ -941,7 +941,7 @@ body.role-classroom .sg-status {
 }
 
 /* 大屏顶栏右端原本的独立后台按钮已被状态栏接管 */
-body.role-classroom #toTeacher { display: none !important; }
+
 
 @media (max-width: 720px) {
   .sg-status .sgs-class { max-width: 92px; }
@@ -989,14 +989,9 @@ body.role-classroom #toTeacher { display: none !important; }
   background: color-mix(in srgb, var(--sg-accent, #FF8B84) 10%, var(--paper));
 }
 
-.kg-kid.just-moved {
-  animation: kgJustMoved .6s cubic-bezier(.34, 1.56, .64, 1) both;
-}
-
-@keyframes kgJustMoved {
-  0% { transform: scale(.6); opacity: 0; }
-  60% { transform: scale(1.12); opacity: 1; }
-  100% { transform: scale(1); opacity: 1; }
+/* 换到新组后只留一圈高亮；位移路径由 JS 用 WAAPI 从旧卡片位置滑过来，不再原地缩放 */
+.kg-kid.just-moved .kw-face {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--sg-accent, #FF8B84) 70%, #fff), 0 3px 0 rgba(90, 110, 130, .13);
 }
 
 /* =========================================================
@@ -1061,29 +1056,29 @@ body[data-theme-mode="dark"] .kg-card.is-drop { background: rgba(255, 255, 255, 
    改成 flex 里吃满剩余高度、每行 1fr，卡片随行高长大，空白消失。
    ========================================================= */
 body.role-classroom .kw-shell {
-  display: flex !important;
-  flex-direction: column !important;
-  height: 100% !important;
-  min-height: 0 !important;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
 }
 
 body.role-classroom .kw-top,
 body.role-classroom .kw-strip {
-  flex: 0 0 auto !important;
+  flex: 0 0 auto;
 }
 
 body.role-classroom .kw-grid {
-  flex: 1 1 auto !important;
-  min-height: 0 !important;
-  align-content: stretch !important;
-  grid-auto-rows: minmax(0, 1fr) !important;
-  overflow: auto !important;
+  flex: 1 1 auto;
+  min-height: 0;
+  align-content: stretch;
+  grid-auto-rows: minmax(0, 1fr);
+  overflow: auto;
 }
 
 body.role-classroom .kw-card {
-  min-height: 0 !important;
-  height: auto !important;
-  justify-content: center !important;
+  min-height: 0;
+  height: auto;
+  justify-content: center;
 }
 
 body.role-classroom .kw-card .kw-face-wrap {
@@ -1106,11 +1101,7 @@ body.role-classroom .sg-status {
 }
 
 /* 让出状态栏宽度，顶栏胶囊不再被压住 */
-body.role-classroom .cdevtag,
-html.sg-desktop body.role-classroom .cdevtag {
-  right: 132px !important;
-  max-width: calc(100vw - 150px) !important;
-}
+
 
 
 /* =========================================================
@@ -1120,41 +1111,28 @@ html.sg-desktop body.role-classroom .cdevtag {
       宽度 shrink-to-fit 算错就叠字，改成 flex 后有序排布。
    ② 右上「443朵 · 后台」压住 .cdevtag 的「公告」，让位宽度不够。
    ========================================================= */
-.sg-ambient-big {
-  display: inline-flex !important;
-  align-items: center !important;
-  gap: var(--g2) !important;
-  flex-wrap: nowrap !important;
-  width: max-content !important;
-  max-width: calc(100vw - 32px) !important;
-}
 
-.sg-ambient-big .amb-clock { flex: 0 0 auto; }
-.sg-ambient-big .amb-date,
-.sg-ambient-big .amb-place { white-space: nowrap; flex: 0 0 auto; }
-.sg-ambient-big .amb-sep { flex: 0 0 auto; }
 
-body.role-classroom .cdevtag,
-html.sg-desktop body.role-classroom .cdevtag {
-  right: 184px !important;
-  max-width: calc(100vw - 200px) !important;
-}
+
+
+
+
+
 
 /* 卡片长大了，头像跟着长，卡片里不再空一大片 */
 body.role-classroom .kw-card .kw-face {
-  width: clamp(44px, 4.4vw, 82px) !important;
-  height: clamp(44px, 4.4vw, 82px) !important;
+  width: clamp(44px, 4.4vw, 82px);
+  height: clamp(44px, 4.4vw, 82px);
 }
 
 body.role-classroom .kw-card .kw-name {
-  font-size: clamp(13px, 1.05vw, 17px) !important;
-  margin-top: var(--g2) !important;
+  font-size: clamp(13px, 1.05vw, 17px);
 }
 
-/* 卡内红花数压住头像圈，不再甩到卡片外面 */
+/* 卡内红花数压住头像圈，不再甩到卡片外面（位置由 kid-rail.css 的卡片网格接管） */
 body.role-classroom .kw-card .kw-c-br {
-  right: 6px !important;
-  bottom: 6px !important;
+  right: 6px;
+  bottom: 6px;
 }
 
 body.role-classroom .kw-card .kw-count {
@@ -1181,23 +1159,23 @@ body.role-classroom .kw-card .kw-count {
 body.role-classroom .kg-shell,
 body.role-classroom .kgift-shell,
 body.role-classroom .kp-shell {
-  padding-bottom: 84px !important;
+  padding-bottom: 0 !important;
 }
 
 body.role-classroom .kg-grid {
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)) !important;
+  grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)) !important;
   gap: 12px !important;
-  align-content: start !important;
+  align-content: center !important;
 }
 
 body.role-classroom .kg-card {
-  padding: 12px !important;
-  gap: 8px !important;
-  overflow: auto !important;
+  padding: 10px !important;
+  gap: 6px !important;
+  overflow: hidden !important;
 }
 
 body.role-classroom .kg-card .kg-kids {
-  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)) !important;
+  grid-template-columns: repeat(auto-fill, minmax(60px, 1fr)) !important;
   gap: 6px 4px !important;
 }
 
@@ -1207,10 +1185,10 @@ body.role-classroom .kg-kids .kg-face {
   height: clamp(38px, 3.2vw, 62px) !important;
 }
 
-/* 礼物屋：标题 + 礼物 + 按钮整体居中，宽屏不再挤在上面一小条 */
+/* 礼物屋：与其它大屏页一致，页头贴顶、内容区居中、按钮贴底 */
 body.role-classroom .kgift-shell {
-  justify-content: center !important;
-  overflow: auto !important;
+  justify-content: flex-start !important;
+  overflow: hidden !important;
 }
 
 body.role-classroom .kgift-grid {
@@ -1219,17 +1197,17 @@ body.role-classroom .kgift-grid {
 }
 
 body.role-classroom .kgift-card {
-  padding: 14px 10px 10px !important;
+  padding: 8px 8px 6px !important;
 }
 
 
-/* 24. 礼物屋容器本身要 flex，才谈得上「整体居中」；按钮宽度收回到内容 */
+/* 24. 礼物屋容器 flex 纵向铺满：页头—内容区—动作栏与抽签 / 分组同构 */
 body.role-classroom .kgift-shell {
   display: flex !important;
   flex-direction: column !important;
-  justify-content: center !important;
-  align-items: center !important;
-  gap: var(--g4) !important;
+  justify-content: flex-start !important;
+  align-items: stretch !important;
+  gap: 12px !important;
 }
 
 body.role-classroom .kgift-shell > .kgift-grid,
@@ -1652,18 +1630,8 @@ body.role-teacher .page-chrome { max-width: calc(100% - 372px); }
   body.role-teacher .page-chrome { max-width: calc(100% - 168px); }
 }
 
-/* 29d 内页纵向居中（加强版）：kp-shell 明确 flex 列 + 最小高度，
-      再把底栏让出的 24px 用 padding 补齐，避免内容贴顶或贴着底栏。 */
-body.role-classroom .kp-shell {
-  display: flex !important;
-  flex-direction: column !important;
-  justify-content: center !important;
-  align-content: center !important;
-  min-height: calc(100vh - 168px) !important;
-  box-sizing: border-box !important;
-  padding-bottom: 8px !important;
-}
-body.role-classroom.kp-shell-wrap .kp-shell { min-height: calc(100vh - 200px) !important; }
+/* 29d 已废弃：旧「底栏 / 顶栏」时代的 100vh 减 168 + !important 会让大屏内页永远多出一屏滚动条。
+   现在由 kid-rail.css 统一接管各内页壳的高度与滚动。 */
 
 /* =========================================================
    30 · 后台数据页收口：标题栏按钮不换行 / 柱状图居中 / 表格横向不挤
@@ -1701,21 +1669,14 @@ body.role-teacher .tbl { min-width: 100%; }
    变量改小或字符容器宽度塌陷时，后面的日期会直接压到钟面上。这里给钟一个
    保底宽度 + 给日期一段固定间距，任何主题下都不会叠。
    ========================================================= */
-.sg-ambient-big { align-items: center !important; }
-.sg-ambient-big .amb-clock.dot-clock {
-  display: inline-flex !important;
-  min-width: 208px;
-  flex: 0 0 auto !important;
-}
-.sg-ambient-big .dot-clock .dc {
-  width: calc(var(--dot, 3.2px) * 5 + var(--dotgap, 1.2px) * 4);
-  min-width: 17px;
-}
-.sg-ambient-big .amb-date { margin-left: 10px !important; }
-.sg-ambient-big .amb-sep { margin: 0 6px !important; }
+
+
+
+
+
 @media (max-width: 900px) {
-  .sg-ambient-big .amb-clock.dot-clock { min-width: 0; }
-  .sg-ambient-big .amb-date { margin-left: 6px !important; }
+  
+  
 }
 
 /* =========================================================
@@ -1731,10 +1692,7 @@ html.sg-desktop body.role-teacher .sg-status {
   top: calc(env(safe-area-inset-top, 0px) + 44px) !important;
   right: 12px !important;
 }
-html.sg-desktop body.role-classroom .cdevtag {
-  right: 132px !important;
-  max-width: calc(100vw - 150px) !important;
-}
+
 /* 状态栏下移后，后台标题栏不必再让出整整 372px，只留一点余量 */
 html.sg-desktop body.role-teacher .page-chrome { max-width: calc(100% - 40px) !important; }
 @media (max-width: 1180px) {
@@ -1747,11 +1705,7 @@ html.sg-desktop body.role-teacher .page-chrome { max-width: calc(100% - 40px) !i
    纵向叠在一起。改成：胶囊 44 起、状态栏 84 起，各自独占一行，卡片区 130 起不受影响。
    后台只有一行标题栏，状态栏留在 44，标题栏宽度收回到它左侧。
    ========================================================= */
-html.sg-desktop body.role-classroom .cdevtag {
-  top: 44px !important;
-  right: 12px !important;
-  max-width: calc(100vw - 130px) !important;
-}
+
 html.sg-desktop .sg-status,
 html.sg-desktop body.role-classroom .sg-status { top: 84px !important; right: 12px !important; }
 html.sg-desktop body.role-teacher .sg-status { top: 44px !important; right: 12px !important; }
@@ -1864,7 +1818,6 @@ html.nav-compact #nav .nav-item.has-new::after { top: 8px; right: 8px; }
 /* 固定层去模糊：抓图稳定、滚动手感也更轻 */
 #sg-shell,
 .sg-status,
-.cdevtag,
 #sgFloat {
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
@@ -1946,4 +1899,23 @@ body[data-theme-mode="dark"] #nav:hover::-webkit-scrollbar-thumb,
 html[data-theme-mode="dark"] #nav:hover::-webkit-scrollbar-thumb {
   background: rgba(255, 255, 255, .3);
   background-clip: padding-box;
+}
+
+/* ---------------------------------------------------------
+   38 · 班级数据「最近一次」列：单行显示，放不下才省略并给 title
+   --------------------------------------------------------- */
+.tbl td.nowrap-cell {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 190px;
+}
+
+/* ---------------------------------------------------------
+   39 · 表格里长说明允许换行：默认单元格是单行，长文本会被裁掉
+   --------------------------------------------------------- */
+.tbl td.wrap-cell {
+  white-space: normal;
+  word-break: break-word;
+  line-height: 1.6;
 }

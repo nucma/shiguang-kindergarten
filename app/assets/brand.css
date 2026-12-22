@@ -371,13 +371,7 @@ body[data-preset] .nav.mini .nav-item > .ic.nav-ico {
    ========================================================= */
 
 /* 插画图标自带纸底，底栏不再叠一层圆色底，避免双重圆 */
-body[data-preset] .ctabs button .ic.ct-illus {
-  background: transparent !important;
-  box-shadow: 0 3px 7px -3px rgba(90, 60, 40, .34) !important;
-  padding: 0 !important;
-  width: 44px !important;
-  height: 44px !important;
-}
+
 
 /* 孩子头像里的插画身份牌：白纸圆放大到 54px，只留一圈细彩环，
    让插画自己占满头像，而不是被粗框套住 */
@@ -387,16 +381,7 @@ body[data-preset].role-classroom .kw-face .kw-ico-illus {
 }
 
 /* 底栏：圆形色底 → 水彩球 */
-body[data-preset].role-classroom .ctabs button .ic {
-  background-image:
-    radial-gradient(circle at 32% 26%, rgba(255, 255, 255, .62) 0%, rgba(255, 255, 255, 0) 58%),
-    linear-gradient(168deg, rgba(255, 255, 255, .18) 0%, rgba(255, 255, 255, 0) 46%);
-  box-shadow:
-    inset 0 0 0 1.5px rgba(255, 255, 255, .62),
-    inset 0 -3px 0 rgba(0, 0, 0, .1),
-    0 3px 0 rgba(0, 0, 0, .07),
-    0 4px 8px -3px rgba(90, 60, 40, .28);
-}
+
 
 /* 孩子卡片：纸质照片卡，四角略不等，像手工裁的 */
 body[data-preset].role-classroom .kw-card {
@@ -434,10 +419,7 @@ body[data-preset].role-classroom .kw-face {
 }
 
 /* 教室顶栏的按钮（切换班级 / 关于 / 全屏 / 后台）：统一成贴纸手感 */
-body[data-preset].role-classroom .cdev-act {
-  background-image:
-    radial-gradient(circle at 28% 22%, rgba(255, 255, 255, .92) 0%, rgba(255, 255, 255, 0) 60%);
-}
+
 
 /* =========================================================
    13. 教师端：卡片水彩与按钮厚度（不改尺寸，只叠质感）

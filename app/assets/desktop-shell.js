@@ -21,12 +21,11 @@
     });
   }
 
-  /* 桌面端是教师/教室场景，不提供家长端入口（浏览器单机版仍完整保留三端）
-     教室端右上角已有独立「后台」按钮，顶部不再重复放大屏后台入口；
-     教师端顶部只保留「教室大屏」入口，便于一键进入教室大屏。 */
-  var ROLES = [
-    { key: 'classroom', label: '教室大屏', icon: 'ic-screen' }
-  ];
+  /* 桌面端是教师/教室场景，不提供家长端入口（浏览器单机版仍完整保留三端）。
+     顶部不再放「教室大屏」页签：后台右上角状态栏（#sgStatus 的 sgs-switch）已经是
+     唯一的换台入口，同一个动作在标题栏 / 侧栏底部 / 状态栏各放一枚就是重复入口。
+     #sg-tabs 保留为空容器，只负责 flex:1 占位，让窗口按钮始终贴在标题栏最右端。 */
+  var ROLES = [];
 
   var shell, tabBar;
 
@@ -45,6 +44,26 @@
         '<span class="sg-logo"><img class="bk-logo" src="assets/brand/img/logo-128.png" alt="拾光"></span>' +
         '<span class="sg-bname">拾光</span>' +
       '</div>' +
+      '<nav class="sg-menu" aria-label="应用菜单">' +
+        '<div class="sg-mi-wrap">' +
+          '<button type="button" class="sg-mi" data-mi="help" aria-haspopup="menu" aria-expanded="false" title="帮助">帮助' +
+            '<svg class="sg-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.4L6 8l3.5-3.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>' +
+          '<div class="sg-sub" role="menu" data-menu="help" hidden>' +
+            '<button type="button" class="sg-sub-item" role="menuitem" data-act="help"><svg class="ic"><use href="#ic-book"/></svg><span>使用帮助</span></button>' +
+            '<button type="button" class="sg-sub-item" role="menuitem" data-act="tour"><svg class="ic"><use href="#ic-play"/></svg><span>新手引导</span></button>' +
+            '<button type="button" class="sg-sub-item" role="menuitem" data-act="ann"><svg class="ic"><use href="#ic-flag"/></svg><span>查看公告</span></button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="sg-mi-wrap">' +
+          '<button type="button" class="sg-mi" data-mi="about" aria-haspopup="menu" aria-expanded="false" title="关于">关于' +
+            '<svg class="sg-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.4L6 8l3.5-3.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>' +
+          '<div class="sg-sub" role="menu" data-menu="about" hidden>' +
+            '<button type="button" class="sg-sub-item" role="menuitem" data-act="about"><svg class="ic"><use href="#ic-info"/></svg><span>关于拾光</span></button>' +
+            '<button type="button" class="sg-sub-item" role="menuitem" data-act="update"><svg class="ic"><use href="#ic-refresh"/></svg><span>检查更新</span></button>' +
+            '<button type="button" class="sg-sub-item" role="menuitem" data-act="log"><svg class="ic"><use href="#ic-clock"/></svg><span>更新日志</span></button>' +
+          '</div>' +
+        '</div>' +
+      '</nav>' +
       '<nav class="sg-tabs" id="sg-tabs" aria-label="切换端">' +
         ROLES.map(function (r) {
           return '<button type="button" class="sg-tab" data-role="' + r.key + '">' +
@@ -62,24 +81,10 @@
     document.body.insertBefore(shell, document.body.firstChild);
     tabBar = $('#sg-tabs', shell);
 
-    /* 页面导航（返回 / 前进 / 主页）不再占标题栏：改成左下角悬浮胶囊，
-       平时半透明贴着底边，鼠标移上去才实心。标题栏因此只留品牌与窗口按钮，
-       中间整条让给「教室大屏」，窄窗也不会被六颗按钮挤满。 */
-    if (!$('#sgFloat')) {
-      var fn = document.createElement('div');
-      fn.id = 'sgFloat';
-      fn.className = 'sg-fn';
-      fn.setAttribute('role', 'navigation');
-      fn.setAttribute('aria-label', '页面导航');
-      fn.innerHTML =
-        '<button type="button" class="sg-fb" data-nav="back" title="返回（Alt+←）" aria-label="返回">' +
-          '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5L8 12l6.5 6.5"/></svg></button>' +
-        '<button type="button" class="sg-fb" data-nav="home" title="回到主页（Alt+Home）" aria-label="回到主页">' +
-          '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 11.2L12 4.8l7.5 6.4"/><path d="M6.8 10.4v8.2h10.4v-8.2"/></svg></button>' +
-        '<button type="button" class="sg-fb" data-nav="forward" title="前进（Alt+→）" aria-label="前进">' +
-          '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 5.5L16 12l-6.5 6.5"/></svg></button>';
-      document.body.appendChild(fn);
-    }
+    /* 页面导航（返回 / 前进 / 主页）的悬浮胶囊已按需求删除：
+       不再在右下角挂「‹ 主页 ›」浮窗，页面导航只用快捷键 Alt+← / Alt+→ / Alt+Home。 */
+    var oldFloat = document.getElementById('sgFloat');
+    if (oldFloat && oldFloat.parentNode) oldFloat.parentNode.removeChild(oldFloat);
 
     /* 窗框区域拖动：data-tauri-drag-region 的命中要求 e.target 恰好带属性，
        状态栏、设备胶囊是后挂的独立浮层，会把整条标题栏的空白吃掉。
@@ -108,9 +113,103 @@
         var w = b.getAttribute('data-win');
         if (w === 'min') invoke('minimize');
         else if (w === 'max') {
-          invoke('internal_toggle_maximize').then(function () { setTimeout(syncMaxIcon, 60); });
+          invoke('internal_toggle_maximize').then(function () { setTimeout(syncMaxIcon, 60); }).catch(function () { });
         } else if (w === 'close') invoke('close');
       });
+    });
+
+    // 左上角应用菜单：帮助 / 关于（标题栏不再放编辑、窗口两项）
+    function menuAct(k) {
+      if (k === 'help') {
+        try { if (window.UI && UI.close) UI.close(); } catch (e) { }
+        if (window.App && App.role === 'teacher' && App.pages && App.pages.help) { App.go('help'); return; }
+        var hh = '#/teacher/help';
+        if (location.hash === hh && window.Roles) { try { window.Roles.start('teacher'); } catch (e) { } }
+        else { try { location.hash = hh; } catch (e) { } }
+        return;
+      }
+      if (k === 'about') {
+        var kb = document.getElementById('krAbout');
+        if (kb) { kb.click(); return; }
+        if (window.App && App.go) { try { App.go('about'); } catch (e) { } }
+      }
+    }
+    function closeMenus() {
+      Array.prototype.forEach.call(shell.querySelectorAll('.sg-mi-wrap'), function (w) {
+        var sub = w.querySelector('.sg-sub'), b = w.querySelector('.sg-mi');
+        if (sub) sub.hidden = true;
+        if (b) b.setAttribute('aria-expanded', 'false');
+        w.classList.remove('is-open');
+      });
+    }
+    function openAboutThen(sel) {
+      menuAct('about');
+      var tries = 0;
+      (function pick() {
+        var el = document.querySelector(sel);
+        if (el) { try { el.click(); } catch (err) { } return; }
+        if (tries++ < 15) setTimeout(pick, 90);
+      })();
+    }
+    function subAct(act) {
+      closeMenus();
+      if (act === 'help') { menuAct('help'); return; }
+      if (act === 'about') { menuAct('about'); return; }
+      if (act === 'tour') {
+        try {
+          if (window.Guide && Guide.startTour) {
+            if (window.App && App.role && App.role !== 'teacher') {
+              menuAct('help');
+              setTimeout(function () { try { Guide.startTour(null, true); } catch (err) { } }, 260);
+            } else {
+              Guide.startTour(null, true);
+            }
+            return;
+          }
+        } catch (err) { }
+        menuAct('help');
+        return;
+      }
+      if (act === 'ann') {
+        try {
+          if (window.Guide && Guide.openAnnounceFast) { Guide.openAnnounceFast(); return; }
+        } catch (err) { }
+        menuAct('help');
+        return;
+      }
+      if (act === 'update') { openAboutThen('#updCheck'); return; }
+      if (act === 'log') { openAboutThen('#updLogBtn'); return; }
+    }
+    Array.prototype.forEach.call(shell.querySelectorAll('.sg-mi'), function (b) {
+      b.addEventListener('click', function (e) {
+        e.stopPropagation();
+        var wrap = b.parentNode, sub = wrap.querySelector('.sg-sub');
+        var wasOpen = sub && !sub.hidden;
+        closeMenus();
+        if (!wasOpen) {
+          sub.hidden = false;
+          b.setAttribute('aria-expanded', 'true');
+          wrap.classList.add('is-open');
+        }
+      });
+    });
+    Array.prototype.forEach.call(shell.querySelectorAll('.sg-sub-item'), function (b) {
+      b.addEventListener('click', function (e) {
+        e.stopPropagation();
+        subAct(b.getAttribute('data-act'));
+      });
+    });
+    document.addEventListener('pointerdown', function (e) {
+      if (!e.target || !e.target.closest || !e.target.closest('.sg-mi-wrap')) closeMenus();
+    }, true);
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') closeMenus();
+    });
+    document.addEventListener('keydown', function (e) {
+      if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      var k = (e.key || '').toLowerCase();
+      if (k === 'h') { e.preventDefault(); menuAct('help'); }
+      else if (k === 'a') { e.preventDefault(); menuAct('about'); }
     });
 
     // 页面导航：走 App 的页面历史，不再各自 iframe 式地跳转
@@ -158,6 +257,16 @@
       }
     }).catch(function () { });
     if (localStorage.getItem('sg_boot_fs') === '1') rawInvoke('set_fullscreen', { on: true }).catch(function () { });
+  }
+
+  /* 全屏切换：优先借现有 fullToggle（会同步 html.sg-fs / 侧栏悬浮样式），没有就直接调 Rust 命令 */
+  function toggleFullscreen() {
+    var ft = document.getElementById('fullToggle');
+    if (ft) { ft.click(); return; }
+    var on = !document.documentElement.classList.contains('sg-fs');
+    rawInvoke('set_fullscreen', { on: on }).then(function () {
+      document.documentElement.classList.toggle('sg-fs', on);
+    }).catch(function () { });
   }
 
   /* 自定义 Rust 命令不带 plugin: 前缀，单独一个出口 */

@@ -169,11 +169,16 @@
       }
     });
 
-    // 窗口尺寸变化：自动档由 CSS 媒体查询处理；这里同步紧凑态与花朵尺寸
+    // 窗口尺寸变化：自动档由 CSS 媒体查询处理；紧凑态与拖拽柄每帧跟上，不再等 100ms
+    var resizeRaf = 0;
     window.addEventListener('resize', function () {
-      clearTimeout(resizeTimer);
-      resizeTimer = setTimeout(function () { syncResizer(); fitTree(); }, 100);
-    });
+      if (resizeRaf) return;
+      resizeRaf = requestAnimationFrame(function () {
+        resizeRaf = 0;
+        syncResizer();
+        fitTree();
+      });
+    }, { passive: true });
 
     // Ctrl/Cmd + B 收起/展开侧栏
     document.addEventListener('keydown', function (e) {

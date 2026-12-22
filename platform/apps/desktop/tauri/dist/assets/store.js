@@ -150,15 +150,42 @@
   ];
 
   var DEFAULT_GIFTS = [
-    { id: 'g_sticker', name: '恐龙贴纸一张', icon: 'sticker', type: 'item', costBig: 1,  stock: 60, weeklyLimit: 0, fulfill: 'now',   grades: ['tuo', 'small', 'mid', 'big'] },
-    { id: 'g_badge',   name: '园徽小徽章',   icon: 'badge',   type: 'item', costBig: 3,  stock: 12, weeklyLimit: 0, fulfill: 'now',   grades: ['tuo', 'small', 'mid', 'big'] },
-    { id: 'g_book',    name: '绘本借回家一晚', icon: 'book',  type: 'item', costBig: 5,  stock: 0,  weeklyLimit: 0, fulfill: 'later', grades: ['tuo', 'small', 'mid', 'big'] },
-    { id: 'g_nap',     name: '当睡前监督员一次', icon: 'moon', type: 'honor', costBig: 2, stock: 0, weeklyLimit: 2, fulfill: 'later', grades: ['small', 'mid', 'big'] },
-    { id: 'g_lead',    name: '当小班长一天',   icon: 'crown', type: 'honor', costBig: 6, stock: 0, weeklyLimit: 1, fulfill: 'later', grades: ['mid', 'big'] },
-    { id: 'g_flag',    name: '当升旗手一次',   icon: 'flag',  type: 'honor', costBig: 10, stock: 0, weeklyLimit: 1, fulfill: 'later', grades: ['big'] },
-    { id: 'g_lunch',   name: '和老师吃一次午饭', icon: 'bowl', type: 'activity', costBig: 12, stock: 0, weeklyLimit: 2, fulfill: 'later', grades: ['small', 'mid', 'big'] },
-    { id: 'g_read',    name: '选一次晨读故事', icon: 'sun',   type: 'activity', costBig: 4, stock: 0, weeklyLimit: 3, fulfill: 'later', grades: ['small', 'mid', 'big'] }
+    { id: 'g_sticker', name: '恐龙贴纸一张', icon: 'sticker', pic: 'sticker', type: 'item', costBig: 1,  stock: 60, weeklyLimit: 0, fulfill: 'now',   grades: ['tuo', 'small', 'mid', 'big'] },
+    { id: 'g_badge',   name: '园徽小徽章',   icon: 'badge',   pic: 'badge',   type: 'item', costBig: 3,  stock: 12, weeklyLimit: 0, fulfill: 'now',   grades: ['tuo', 'small', 'mid', 'big'] },
+    { id: 'g_book',    name: '绘本借回家一晚', icon: 'book',  pic: 'book',    type: 'item', costBig: 5,  stock: 0,  weeklyLimit: 0, fulfill: 'later', grades: ['tuo', 'small', 'mid', 'big'] },
+    { id: 'g_nap',     name: '当睡前监督员一次', icon: 'moon', pic: 'nap',     type: 'honor', costBig: 2, stock: 0, weeklyLimit: 2, fulfill: 'later', grades: ['small', 'mid', 'big'] },
+    { id: 'g_lead',    name: '当小班长一天',   icon: 'crown', pic: 'lead',    type: 'honor', costBig: 6, stock: 0, weeklyLimit: 1, fulfill: 'later', grades: ['mid', 'big'] },
+    { id: 'g_flag',    name: '当升旗手一次',   icon: 'flag',  pic: 'flag',    type: 'honor', costBig: 10, stock: 0, weeklyLimit: 1, fulfill: 'later', grades: ['big'] },
+    { id: 'g_lunch',   name: '和老师吃一次午饭', icon: 'bowl', pic: 'lunch',   type: 'activity', costBig: 12, stock: 0, weeklyLimit: 2, fulfill: 'later', grades: ['small', 'mid', 'big'] },
+    { id: 'g_read',    name: '选一次晨读故事', icon: 'sun',   pic: 'read',    type: 'activity', costBig: 4, stock: 0, weeklyLimit: 3, fulfill: 'later', grades: ['small', 'mid', 'big'] }
   ];
+
+  /* 礼物屋插画：每件礼物都有一张图；旧数据没有 pic 字段时按 id / icon 自动匹配 */
+  var GIFT_PICS = [
+    { k: 'sticker', n: '恐龙贴纸', src: 'assets/gifts/sticker.png' },
+    { k: 'badge',   n: '园徽徽章', src: 'assets/gifts/badge.png' },
+    { k: 'book',    n: '绘本图书', src: 'assets/gifts/book.png' },
+    { k: 'nap',     n: '月亮晚安', src: 'assets/gifts/nap.png' },
+    { k: 'lead',    n: '小班长皇冠', src: 'assets/gifts/lead.png' },
+    { k: 'flag',    n: '升旗红旗', src: 'assets/gifts/flag.png' },
+    { k: 'lunch',   n: '老师午餐', src: 'assets/gifts/lunch.png' },
+    { k: 'read',    n: '晨读故事', src: 'assets/gifts/read.png' },
+    { k: 'gift',    n: '通用礼盒', src: 'assets/gifts/gift.png' }
+  ];
+  var GIFT_PIC_BY_ID = {
+    g_sticker: 'sticker', g_badge: 'badge', g_book: 'book', g_nap: 'nap',
+    g_lead: 'lead', g_flag: 'flag', g_lunch: 'lunch', g_read: 'read'
+  };
+  var GIFT_PIC_BY_ICON = {
+    sticker: 'sticker', badge: 'badge', book: 'book', moon: 'nap',
+    crown: 'lead', flag: 'flag', bowl: 'lunch', sun: 'read'
+  };
+  function giftPic(g) {
+    g = g || {};
+    var key = (g.pic && g.pic !== 'auto') ? g.pic : (GIFT_PIC_BY_ID[g.id] || GIFT_PIC_BY_ICON[g.icon] || '');
+    for (var i = 0; i < GIFT_PICS.length; i++) if (GIFT_PICS[i].k === key) return GIFT_PICS[i];
+    return GIFT_PICS[GIFT_PICS.length - 1];
+  }
 
   /* ---------------- 种子数据 ---------------- */
   var NAMES = [
@@ -196,6 +223,7 @@
       tags: clone(DEFAULT_TAGS), duties: clone(DEFAULT_DUTIES), gifts: clone(DEFAULT_GIFTS),
       config: {
         classLevel: 'big',           // 本班是：托班 / 小班 / 中班 / 大班（不混龄）
+        kidRailLogo: 'app',          // 侧栏顶部 Logo：app=软件 Logo，class=班级 Logo
         grades: clone(GRADE_RULES),
         attendance: {
           earlyBefore: '08:00', earlyPoints: 1, weekBonus: 3, lateNoPunish: true,
@@ -236,6 +264,7 @@
       auth: {
         teacherPin: '1234',          // 教师端登录口令
         pinSet: false,               // 首次打开提醒自定义后台密码
+        pinEnabled: false,           // 进入后台是否启用密码验证（默认不启用）
         security: { question: '', answerHash: '' },
         deviceSeed: uid('dv'),       // 教室端授权码种子
         devices: []                  // 已授权的教室设备
@@ -333,6 +362,7 @@
     });
     var c = DB.config;
     if (!GRADE_RULES[c.classLevel]) c.classLevel = 'big';
+    if (!c.kidRailLogo) c.kidRailLogo = 'app';
     if (!c.attendance) c.attendance = { earlyBefore: '08:00', earlyPoints: 1, weekBonus: 3, lateNoPunish: true, streak: {}, autoSettle: true };
     if (!c.attendance.streak) c.attendance.streak = {};
     if (!c.duty) c.duty = { perTask: 1, allDoneBonus: 1, autoRoll: true };
@@ -381,6 +411,7 @@
     if (!DB.auth.teacherPin) DB.auth.teacherPin = '1234';
     if (!DB.auth.security) DB.auth.security = { question: '', answerHash: '' };
     if (DB.auth.pinSet == null) DB.auth.pinSet = DB.auth.teacherPin !== '1234';
+    if (DB.auth.pinEnabled == null) DB.auth.pinEnabled = false;
     if (!DB.ui) DB.ui = { icons: {}, treeBg: '' };
     if (!DB.ui.icons) DB.ui.icons = {};
     if (!DB.ui.settled) DB.ui.settled = {};
@@ -925,6 +956,8 @@
     try { sessionStorage.removeItem('sg_role'); } catch (e) { }
   }
   function pinNeedInit() { return !DB.auth.pinSet; }
+  function pinEnabled() { return DB.auth.pinEnabled === true; }
+  function setPinEnabled(on) { DB.auth.pinEnabled = !!on; save(); return DB.auth.pinEnabled; }
   function validPin(p) { return /^\d{4,12}$/.test(String(p || '').trim()); }
   function initPin(newPin, question, answer) {
     newPin = String(newPin || '').trim();
@@ -1149,12 +1182,14 @@
     attOf: attOf, attOne: attOne, setAtt: setAtt, delAtt: delAtt, consecutiveOk: consecutiveOk,
     duty: duty, dutyLogOf: dutyLogOf, setDuty: setDuty, confirmDuty: confirmDuty, clearDuty: clearDuty,
     dutyDoneCount: dutyDoneCount,
-    gift: gift, costSmall: costSmall, redeem: redeem, voidRedeem: voidRedeem, fulfillRedeem: fulfillRedeem,
+    gift: gift, giftPic: giftPic, GIFT_PICS: GIFT_PICS,
+    costSmall: costSmall, redeem: redeem, voidRedeem: voidRedeem, fulfillRedeem: fulfillRedeem,
     redeemCount: redeemCount,
     zeroAlert: zeroAlert, weekTrend: weekTrend, classTagStat: classTagStat,
     settleAttendance: settleAttendance, settledDates: settledDates, cmpTime: cmpTime,
     loginTeacher: loginTeacher, teacherLoggedIn: teacherLoggedIn, logoutTeacher: logoutTeacher, setPin: setPin,
     verifyTeacherPin: verifyTeacherPin, pinNeedInit: pinNeedInit, initPin: initPin, validPin: validPin,
+    pinEnabled: pinEnabled, setPinEnabled: setPinEnabled,
     setSecurity: setSecurity, getSecurity: getSecurity, checkSecurityAnswer: checkSecurityAnswer,
     resetPinByRecovery: resetPinByRecovery, EMERGENCY_PIN: EMERGENCY_PIN,
     deviceCode: deviceCode, verifyDeviceCode: verifyDeviceCode, bindDevice: bindDevice,

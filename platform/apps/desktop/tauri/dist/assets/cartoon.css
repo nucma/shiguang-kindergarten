@@ -718,20 +718,9 @@ body[data-preset] .gate .cpick-item {
 }
 
 /* ---------------- 11. 大屏外壳：顶栏按钮 / 切换条 ---------------- */
-body[data-preset] .cdevtag,
-body[data-preset] .ctabs {
-  background: var(--ct-head) !important;
-  border: 2.5px solid var(--ct-line) !important;
-  border-radius: 999px !important;
-  box-shadow: 0 4px 0 var(--ct-hard) !important;
-  padding: 4px 6px !important;
-}
-body[data-preset] .cdevtag .cdev-act,
-body[data-preset] #toTeacher,
-body[data-preset] #fullToggle,
+
 body[data-preset] #aboutOpen,
 body[data-preset] #classSwitch,
-body[data-preset] #themeQuick,
 body[data-preset] .mode-switch button {
   border: 2px solid var(--ct-line) !important;
   background: var(--ct-panel) !important;
@@ -739,30 +728,20 @@ body[data-preset] .mode-switch button {
   box-shadow: 0 2px 0 var(--ct-hard) !important;
   font-weight: 800 !important;
 }
-body[data-preset] .cdevtag .cdev-act:hover,
-body[data-preset] #toTeacher:hover,
-body[data-preset] #fullToggle:hover,
 body[data-preset] #aboutOpen:hover,
 body[data-preset] #classSwitch:hover,
-body[data-preset] #themeQuick:hover,
 body[data-preset] .mode-switch button:hover {
   border-color: var(--sg-accent) !important;
   background: var(--ct-title-bg) !important;
   transform: translateY(-1px);
 }
-body[data-preset] .mode-switch button.on,
-body[data-preset] .ctabs button.on,
-body[data-preset] .ctabs .on {
+body[data-preset] .mode-switch button.on {
   background: linear-gradient(145deg, var(--sg-accent), var(--sg-accent-ink)) !important;
   border-color: #fff !important;
   color: #fff !important;
   box-shadow: 0 3px 0 var(--sg-accent-ink) !important;
 }
-body[data-preset] .ctabs button {
-  border: 2px solid transparent !important;
-  border-radius: 999px !important;
-  font-weight: 800 !important;
-}
+
 
 /* ---------------- 12. 大屏 kidShow ---------------- */
 body[data-preset] .kid-show {
@@ -770,13 +749,15 @@ body[data-preset] .kid-show {
   --ks-card2: color-mix(in srgb, var(--ct-head) 72%, transparent);
 }
 body[data-preset] .kid-show .ks-brand h1 {
-  background: var(--ct-title-bg) !important;
-  border: 2.5px solid var(--ct-title-edge) !important;
-  color: var(--ct-title-ink) !important;
-  border-radius: 15px 19px 14px 20px !important;
-  box-shadow: 0 3px 0 var(--ct-title-shadow) !important;
-  padding: 1px 16px 3px !important;
-  transform: rotate(-.6deg);
+  background: none !important;
+  border: 0 !important;
+  color: var(--ks-brand-ink, #453C66) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: 0 4px 2px !important;
+  transform: none;
+  font-family: var(--title) !important;
+  font-size: var(--t-display, 32px) !important;
 }
 body[data-preset] .kid-show .ks-logo {
   border: 3px solid #fff !important;
@@ -784,14 +765,15 @@ body[data-preset] .kid-show .ks-logo {
 }
 body[data-preset] .kid-show .ks-head-date {
   background: var(--ct-title-bg) !important;
-  border: 2.5px solid var(--ct-line) !important;
+  border: 2px solid var(--ct-line) !important;
+  border-radius: 18px !important;
   box-shadow: 0 4px 0 var(--ct-hard) !important;
 }
 body[data-preset] .kid-show .ks-card {
-  border: 3px solid var(--ct-line) !important;
-  border-radius: 26px !important;
+  border: 2px solid var(--ct-line) !important;
+  border-radius: 24px !important;
   background: var(--ct-panel) !important;
-  box-shadow: 0 7px 0 var(--ct-hard), 0 12px 22px rgba(30, 60, 90, .10) !important;
+  box-shadow: 0 5px 0 var(--ct-hard), 0 10px 20px rgba(30, 60, 90, .10) !important;
 }
 body[data-preset] .kid-show .ks-card-ico {
   border: 2px solid #fff !important;
@@ -810,7 +792,7 @@ body[data-preset] .kid-show .ks-goal,
 body[data-preset] .kid-show .ks-pack-item,
 body[data-preset] .kid-show .ks-fest,
 body[data-preset] .kid-show .ks-bday-item {
-  border-radius: 18px;
+  border-radius: 12px;
 }
 body[data-preset] .kid-show .ks-empty {
   border: 2.5px dashed var(--ct-line) !important;
@@ -901,14 +883,14 @@ html.sg-desktop body { padding-top: 48px; box-sizing: border-box; }
 html.sg-desktop .app { height: calc(100vh - 48px) !important; height: calc(100dvh - 48px) !important; }
 /* 教室大屏：给固定顶栏与底部栏留出安全区，任何窗口高度都能滚到底 */
 body.role-classroom:not(.show-mode):not(.kids-mode) .main {
-  overflow-y: auto !important; padding: 84px clamp(12px, 2vw, 28px) 128px !important; box-sizing: border-box;
+  overflow-y: auto; padding: 84px clamp(12px, 2vw, 28px) 128px; box-sizing: border-box;
 }
-body.role-classroom.show-mode .main { overflow-y: auto !important; padding-bottom: 96px !important; box-sizing: border-box; }
+body.role-classroom.show-mode .main { overflow-y: auto; padding-bottom: 96px; box-sizing: border-box; }
 body.role-classroom .phead, body.role-classroom .wb-head { padding-right: 8px; }
 body.role-classroom .wide { max-width: 100%; }
 @media (max-height: 760px) {
-  .cdevtag { top: 6px !important; padding-top: 5px !important; padding-bottom: 5px !important; min-height: 0 !important; }
-  html.sg-desktop .cdevtag { top: 54px !important; }
+  
+  
   .page-chrome { min-height: 54px !important; }
 }
 
@@ -1121,28 +1103,21 @@ body[data-theme-mode="dark"] .duty-week-tbl td { background: #2D2834; }
 body[data-theme-mode="dark"] .duty-week-tbl th.is-today { background: linear-gradient(180deg, #5A3B3B, #4A2F30) !important; color: #FFD4CB; }
 
 /* ---- 9. 大屏后台悬浮按钮（与顶栏按钮分离） ---- */
-#toTeacher.cdev-admin-fab {
-  position: fixed; top: 14px; right: 16px; z-index: 70;
-  display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 14px 0 10px;
-  border-radius: 14px; border: 2.5px solid #F2C3BC; background: linear-gradient(180deg, #FFF6F4, #FFE6E1);
-  color: #C75455; font-weight: 800; font-size: 13px; cursor: pointer;
-  box-shadow: 0 4px 0 #E9B7AE, 0 8px 18px rgba(140,70,60,.14);
-  transition: transform .16s ease, box-shadow .16s ease, background .16s ease;
-}
-#toTeacher.cdev-admin-fab:hover { transform: translateY(-2px) rotate(-1.5deg); background: linear-gradient(180deg, #FFF1EE, #FFDAD4); box-shadow: 0 6px 0 #E9B7AE, 0 12px 22px rgba(140,70,60,.18); }
-#toTeacher.cdev-admin-fab:active { transform: translateY(2px); box-shadow: 0 1px 0 #E9B7AE; }
-#toTeacher.cdev-admin-fab .ic { width: 22px; height: 22px; font-size: 18px; padding: 3px; border-radius: 8px; background: #FFD9D4; color: #C75455; }
-html.sg-desktop #toTeacher.cdev-admin-fab { top: 62px; right: 20px; }
-body[data-theme-mode="dark"] #toTeacher.cdev-admin-fab { background: linear-gradient(180deg, #4A3238, #3A272D); border-color: #7C5961; color: #FFD1CC; box-shadow: 0 4px 0 #1D1418; }
-body[data-theme-mode="dark"] #toTeacher.cdev-admin-fab .ic { background: #5E3F45; color: #FFC4BE; }
-.cdevtag { right: 112px !important; max-width: calc(100vw - 132px); }
-html.sg-desktop .cdevtag { right: 112px !important; }
+
+
+
+
+
+
+
+
+
 @media (max-width: 1100px) {
-  #toTeacher.cdev-admin-fab span { display: none; }
-  #toTeacher.cdev-admin-fab { padding: 0 9px; width: 42px; justify-content: center; }
-  .cdevtag { right: 62px !important; max-width: calc(100vw - 76px); }
+  
+  
+  
 }
-@media (max-width: 760px) { .cdevtag { top: 56px !important; } body.role-classroom:not(.show-mode):not(.kids-mode) .main { padding-top: 126px !important; } }
+@media (max-width: 760px) {  body.role-classroom:not(.show-mode):not(.kids-mode) .main { padding-top: 126px; } }
 
 /* ---- 10. 轻微动态卡通装饰（不是单张图片循环动） ---- */
 body[data-preset] .praise-strip-ico, body[data-preset] .cd-card-ico { animation: ctFloat 5.2s ease-in-out infinite; }
@@ -1176,33 +1151,27 @@ body[data-preset] #view.wide { position: relative; z-index: 1; }
    要点：主区顶部始终预留「外壳标题栏 + 设备胶囊/时钟」的完整高度；
    即使窗口很矮，也从预留区下方开始排版并可在主区内滚动，不再被标题栏压住。
    ========================================================= */
-html.sg-desktop .sg-ambient-big { top: 60px !important; left: 16px !important; }
+
 @media (max-height: 760px) {
-  html.sg-desktop .sg-ambient-big { top: 54px !important; }
-  .cdevtag { top: 54px !important; }
+  
+  
 }
 html.sg-desktop body.role-classroom .app,
 body.role-classroom .app {
-  height: calc(100vh - var(--shell-offset, 0px)) !important;
-  height: calc(100dvh - var(--shell-offset, 0px)) !important;
-  min-height: 0 !important;
-  overflow: hidden !important;
+  height: calc(100vh - var(--shell-offset, 0px));
+  height: calc(100dvh - var(--shell-offset, 0px));
+  min-height: 0;
+  overflow: hidden;
 }
+/* 教室端主区留白由 kid-rail.css 统一给（侧栏在左，不再需要 72px 顶栏安全区） */
 html.sg-desktop body.role-classroom .main,
 body.role-classroom .main {
-  height: 100% !important;
-  padding: 72px clamp(14px, 2vw, 30px) 30px !important;
-  overflow-y: auto !important;
-  overflow-x: hidden !important;
-  box-sizing: border-box !important;
-  scroll-padding-top: 78px;
-  scroll-padding-bottom: 130px;
+  height: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  box-sizing: border-box;
 }
-html.sg-desktop body.role-classroom.kids-mode .main,
-body.role-classroom.kids-mode .main { padding-bottom: 132px !important; }
-html.sg-desktop body.role-classroom.show-mode .main,
-body.role-classroom.show-mode .main { padding-bottom: 30px !important; }
-body.role-classroom.show-mode:has(.ctabs.open) .main { padding-bottom: 132px !important; }
+
 /* 顶栏底下的磨砂安全区：滚动内容经过顶栏后方时被柔化淡出，不会与胶囊/时钟叠字 */
 body.role-classroom::before {
   content: ''; position: fixed; left: 0; right: 0; top: var(--shell-offset, 0px); height: 70px;
@@ -1215,15 +1184,14 @@ body.role-classroom::before {
 body[data-theme-mode="dark"].role-classroom::before {
   background: linear-gradient(180deg, rgba(24, 30, 46, .96) 0%, rgba(24, 30, 46, .88) 62%, rgba(24, 30, 46, 0) 100%);
 }
-body.role-classroom .sg-ambient-big, body.role-classroom .cdevtag { z-index: 61; }
+
 /* 修掉「flex 垂直居中 + 内容超高」导致的顶部负溢出：内容超高时从顶部开始排，由主区滚动承接 */
 html.sg-desktop body.role-classroom #view,
 body.role-classroom #view {
-  height: auto !important; min-height: 100% !important; display: block !important;
-  padding-bottom: 12px; box-sizing: border-box;
+  height: 100%; min-height: 0; display: block;
+  padding-bottom: 0; box-sizing: border-box;
 }
-html.sg-desktop body.role-classroom .kw-shell,
-body.role-classroom .kw-shell,
+/* 脸墙 .kw-shell 的高度交给 kid-rail.css：它要在 #view 里吃满一屏、网格行等分，不能 height:auto */
 html.sg-desktop body.role-classroom .kp-shell,
 body.role-classroom .kp-shell,
 html.sg-desktop body.role-classroom .kg-shell,
@@ -1232,27 +1200,27 @@ html.sg-desktop body.role-classroom .kgift-shell,
 body.role-classroom .kgift-shell,
 html.sg-desktop body.role-classroom .kpr-shell,
 body.role-classroom .kpr-shell {
-  min-height: 0 !important; height: auto !important;
-  justify-content: flex-start !important; align-content: flex-start !important;
+  min-height: 0; height: 100%;
+  justify-content: flex-start; align-content: flex-start;
 }
 html.sg-desktop body.role-classroom .kid-show,
-body.role-classroom .kid-show { min-height: 0 !important; height: auto !important; }
+body.role-classroom .kid-show { min-height: 0; height: auto; }
 /* 窗口较矮时压缩脸墙卡片高度，尽量一屏放下；仍放不下就平滑滚动 */
 @media (max-height: 840px) {
-  body.role-classroom .kw-grid { gap: 10px 12px !important; }
-  body.role-classroom .kw-card { min-height: 132px !important; height: auto !important; padding: 10px 8px 8px !important; }
-  body.role-classroom .kw-card .kw-face-wrap, body.role-classroom .kw-card .kw-face { width: 68px !important; height: 68px !important; }
+  body.role-classroom .kw-grid { gap: 10px 12px; }
+  body.role-classroom .kw-card { min-height: 0; height: auto; padding: 10px 8px 8px; }
+  body.role-classroom .kw-card .kw-face-wrap, body.role-classroom .kw-card .kw-face { width: 68px; height: 68px; }
 }
 body.role-classroom #view { min-height: 0; }
 body.role-classroom .tree-stage { min-height: 0; }
 /* 窗口很矮时：压缩预留高度但始终保留完整顶栏空间 */
 @media (max-height: 680px) {
   html.sg-desktop body.role-classroom .main,
-  body.role-classroom .main { padding-top: 64px !important; padding-bottom: 24px !important; }
+  body.role-classroom .main { padding-top: 64px; padding-bottom: 24px; }
   html.sg-desktop body.role-classroom .kids-mode .main,
-  body.role-classroom.kids-mode .main { padding-bottom: 118px !important; }
-  html.sg-desktop .cdevtag, .cdevtag { top: 48px !important; }
-  html.sg-desktop .sg-ambient-big, .sg-ambient-big { top: 50px !important; padding-top: 5px !important; padding-bottom: 5px !important; }
+  body.role-classroom.kids-mode .main { padding-bottom: 118px; }
+  
+  
   body.role-classroom::before { height: 60px; }
 }
 
@@ -1260,16 +1228,12 @@ body.role-classroom .tree-stage { min-height: 0; }
    v2.0.3 · 互动模式默认常驻 / 顶栏稳定 / 全屏安全区归零
    ========================================================= */
 /* 顶栏右侧工具位（只放主题与明暗切换；旧的“展示/操作”按钮已移除） */
-.cdev-tools { display: inline-flex; align-items: center; gap: 6px; margin-left: 2px; }
-.cdev-tools:empty { display: none; }
+
+
 
 /* 顶栏毛玻璃在高频 hover 重绘时会触发 WebView2/Chromium 合成层闪烁：
    顶部胶囊与安全区改为纯半透明底色，不再使用 backdrop-filter */
-body.role-classroom .cdevtag,
-body.role-classroom .sg-ambient-big {
-  -webkit-backdrop-filter: none !important;
-  backdrop-filter: none !important;
-}
+
 body.role-classroom::before {
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
@@ -1277,23 +1241,8 @@ body.role-classroom::before {
 
 /* 顶栏按钮 hover 只变颜色/描边/投影，不做位移与缩放：
    避免按钮上移 1px 后鼠标落到按钮外造成 hover 反复抖动（全屏按钮处最明显） */
-body[data-preset] .cdevtag .cdev-act:hover,
-body[data-preset] .cdevtag #fullToggle:hover,
-body[data-preset] .cdevtag #themeQuick:hover,
-body[data-preset] .cdevtag #toTeacher:hover,
-body[data-preset] .cdevtag #aboutOpen:hover,
-body[data-preset] .cdevtag #classSwitch:hover,
-body .cdevtag .cdev-act:hover,
-body .cdevtag #fullToggle:hover,
-body #themeQuick:hover {
-  transform: none !important;
-}
-body[data-preset] .cdevtag .cdev-act:active,
-body[data-preset] .cdevtag #fullToggle:active,
-body .cdevtag .cdev-act:active,
-body .cdevtag #fullToggle:active {
-  transform: translateY(1px) !important;
-}
+
+
 
 /* 桌面壳全屏：外壳标题栏隐藏，48px 占位同步归零，顶栏与时钟回到屏幕顶部 */
 html.sg-desktop.sg-fs { --shell-offset: 0px !important; }
@@ -1302,10 +1251,9 @@ html.sg-desktop.sg-fs .app {
   height: 100vh !important;
   height: 100dvh !important;
 }
-html.sg-desktop.sg-fs .cdevtag,
-html.sg-desktop.sg-fs .sg-ambient-big { top: 12px !important; }
-html.sg-desktop.sg-fs #toTeacher.cdev-admin-fab { top: 14px !important; }
-html.sg-desktop.sg-fs body.role-classroom .main { padding-top: 62px !important; }
+
+
+html.sg-desktop.sg-fs body.role-classroom .main { padding-top: 62px; }
 html.sg-desktop.sg-fs body.role-classroom::before { top: 0 !important; }
 
 /* =========================================================
@@ -1317,27 +1265,28 @@ html.sg-desktop.sg-fs body.role-classroom::before { top: 0 !important; }
 body.role-classroom.kids-mode {
   --ctabs-reserve: 112px;
 }
+/* v2.0.10：底栏已改侧栏，这里不再为底栏预留一块空白；同时去掉 !important 叠层 */
 body.role-classroom.kids-mode .app {
-  padding-bottom: calc(14px + var(--ctabs-reserve)) !important;
+  padding-bottom: 14px;
 }
 html.sg-desktop body.role-classroom.kids-mode .main,
 body.role-classroom.kids-mode .main {
-  padding-bottom: 16px !important;
+  padding-bottom: 16px;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
   scroll-padding-bottom: 18px;
 }
-body.role-classroom.kids-mode.cpick-open .app { padding-bottom: 14px !important; }
+body.role-classroom.kids-mode.cpick-open .app { padding-bottom: 14px; }
 
 /* 大屏内部页面自身已有主区留白，去掉重复的上下 padding，避免首尾出现多余空白 */
 html.sg-desktop body.role-classroom .kid-show,
 body.role-classroom .kid-show {
-  padding: 0 0 8px !important;
-  overflow: visible !important;
+  padding: 0;
+  overflow: visible;
 }
 
 /* 教师后台：漏网的教室端“后台”悬浮按钮不应出现在后台页，避免压住页面顶栏 */
-body.role-teacher #toTeacher { display: none !important; }
+
 
 /* 页面顶栏去掉毛玻璃，避免滚动重绘闪烁（背景本身已是实色） */
 body[data-preset] .page-chrome {
@@ -1362,65 +1311,30 @@ body.role-teacher #main:has(.hlth) .page-chrome .phead #pToday {
 }
 
 /* 窄窗口：顶栏始终单行，与时钟同一行；按可用宽度收缩，不与时钟/后台按钮重叠 */
-.cdevtag::-webkit-scrollbar { display: none; }
+
 @media (max-width: 760px) {
-  body.role-classroom .cdevtag,
-  body.role-classroom .sg-ambient-big {
-    top: 8px !important;
-    height: 36px !important;
-    min-height: 0 !important;
-    box-sizing: border-box;
-  }
-  body.role-classroom .sg-ambient-big {
-    padding: 5px 11px !important;
-    left: 8px !important;
-  }
-  body.role-classroom .sg-ambient-big .amb-clock { font-size: 16px; }
-  html.sg-desktop body.role-classroom .cdevtag,
-  html.sg-desktop body.role-classroom .sg-ambient-big {
-    top: 54px !important;
-  }
-  html.sg-desktop body.role-classroom .sg-ambient-big { left: 12px !important; }
-  html.sg-desktop body.role-classroom .cdevtag,
-  body.role-classroom .cdevtag {
-    left: auto !important;
-    right: 58px !important;
-    max-width: calc(100vw - 250px) !important;
-    flex-wrap: nowrap !important;
-    justify-content: flex-start !important;
-    overflow-x: auto !important;
-    overflow-y: hidden !important;
-    scrollbar-width: none;
-    padding: 3px 7px !important;
-    gap: 5px !important;
-    border-radius: 16px !important;
-  }
-  body.role-classroom .cdev-label { max-width: 86px; }
-  body.role-classroom .cdevtag .cdev-act,
-  body.role-classroom #toTeacher.cdev-admin-fab {
-    height: 32px !important;
-    min-height: 32px !important;
-  }
+  
+  
+  
+  
+  
+  
+  
+  
 }
 @media (max-width: 640px) {
-  body.role-classroom .cdevtag .cdev-label,
-  body.role-classroom .cdevtag > .ic,
-  body.role-classroom .cdevtag .cdev-btn-label,
-  body.role-classroom .cdevtag #fullLabel,
-  body.role-classroom .cdevtag .tq-label { display: none !important; }
-  body.role-classroom .cdevtag .cdev-act { padding: 0 8px !important; min-width: 34px; justify-content: center; }
+  
+  
 }
 @media (max-width: 480px) {
-  body.role-classroom .sg-ambient-big .amb-wx,
-  body.role-classroom .sg-ambient-big .amb-sep { display: none !important; }
-  html.sg-desktop body.role-classroom .cdevtag,
-  body.role-classroom .cdevtag { max-width: calc(100vw - 166px) !important; }
+  
+  
 }
 
 /* 窄窗口：底部导航自动折成两行，主区预留高度同步增大，保证可滚到底且不和导航重叠 */
 @media (max-width: 720px) {
   body.role-classroom.kids-mode { --ctabs-reserve: 188px; }
-  body.role-classroom.kids-mode .ctabs button { min-height: 64px !important; }
+  
   body.role-classroom .kid-show .ks-tl-track { padding-bottom: 4px; }
   /* 一日生活流程站牌允许在卡片内横向滑动，不撑破页面 */
   body.role-classroom .kid-show .ks-stop { min-width: 78px; flex: 1 0 78px; }
@@ -1456,35 +1370,9 @@ body.role-teacher #main:has(.hlth) .page-chrome .phead #pToday {
    4) 本周轮值表在 640+ 宽度内自适应，不靠横向滚动藏列。
    ========================================================= */
 @media (max-width: 720px) {
-  html.sg-desktop body.role-classroom.kids-mode .ctabs,
-  body.role-classroom.kids-mode .ctabs,
-  body.role-classroom .ctabs {
-    display: grid !important;
-    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
-    gap: 4px !important;
-    padding: 8px !important;
-    border-radius: 22px !important;
-  }
-  html.sg-desktop body.role-classroom .ctabs button,
-  body.role-classroom .ctabs button,
-  body.role-classroom.kids-mode .ctabs button {
-    flex: none !important;
-    min-width: 0 !important;
-    min-height: 56px !important;
-    height: auto !important;
-    padding: 5px 2px !important;
-    gap: 2px !important;
-    font-size: 12.5px !important;
-    line-height: 1.15 !important;
-    border-radius: 16px !important;
-  }
-  html.sg-desktop body.role-classroom .ctabs button .ic,
-  body.role-classroom .ctabs button .ic,
-  body.role-classroom.kids-mode .ctabs button .ic {
-    width: 30px !important;
-    height: 30px !important;
-    padding: 5px !important;
-  }
+  
+  
+  
   body.role-classroom .kid-show .ks-tl-track {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(76px, 1fr));
@@ -1501,25 +1389,16 @@ body.role-teacher #main:has(.hlth) .page-chrome .phead #pToday {
   }
 }
 @media (max-width: 560px) {
-  html.sg-desktop body.role-classroom .ctabs button,
-  body.role-classroom .ctabs button { min-height: 52px !important; font-size: 12px !important; }
-  html.sg-desktop body.role-classroom .ctabs button .ic,
-  body.role-classroom .ctabs button .ic { width: 28px !important; height: 28px !important; }
+  
+  
 }
 
 /* 顶栏胶囊给“后台”悬浮圆按钮留 8px，避免边框与按钮贴在一起 */
 @media (max-width: 760px) {
-  html.sg-desktop body.role-classroom .cdevtag,
-  body.role-classroom .cdevtag {
-    right: 70px !important;
-    max-width: calc(100vw - 262px) !important;
-  }
+  
 }
 @media (max-width: 480px) {
-  html.sg-desktop body.role-classroom .cdevtag,
-  body.role-classroom .cdevtag {
-    max-width: calc(100vw - 178px) !important;
-  }
+  
 }
 
 /* 本周轮值表：640 以上宽度不撑出面板；手机上才启用表内横向滚动 */

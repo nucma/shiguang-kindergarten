@@ -209,7 +209,7 @@ body[data-theme-mode="dark"] .sc-goal-mini { background: rgba(255, 255, 255, .04
   position: relative; width: clamp(36px, 2.8vw, 44px); height: clamp(36px, 2.8vw, 44px); border-radius: 50%;
   display: grid; place-items: center; color: var(--ks-ink2);
   background: var(--ks-card2); border: 3px solid var(--ks-line);
-  transition: all .3s cubic-bezier(.2, 1.4, .4, 1);
+  transition: background-color .3s cubic-bezier(.2, 1.4, .4, 1), border-color .3s cubic-bezier(.2, 1.4, .4, 1), color .3s cubic-bezier(.2, 1.4, .4, 1), box-shadow .3s cubic-bezier(.2, 1.4, .4, 1), transform .3s cubic-bezier(.2, 1.4, .4, 1);
   z-index: 1;
 }
 .ks-stop-dot .ic { width: 55%; height: 55%; }
@@ -397,7 +397,12 @@ body[data-theme-mode="dark"] .sc-goal-mini { background: rgba(255, 255, 255, .04
 .ks-pack-note svg { width: 14px; height: 14px; color: #F26D8D; flex: none; }
 
 /* 生日墙 */
-.ks-bday-list { display: flex; flex-direction: column; gap: 5px; flex: 1 1 auto; overflow-y: auto; padding-right: 2px; max-height: 184px; }
+.ks-bday-list {
+  display: flex; flex-direction: column; gap: 4px; flex: 1 1 auto;
+  overflow-y: auto; padding-right: 0; max-height: 220px;
+  scrollbar-width: none;
+}
+.ks-bday-list::-webkit-scrollbar { display: none; }
 .ks-brow {
   position: relative; display: flex; align-items: center; gap: 10px; padding: 4px 10px; border-radius: 13px;
   background: var(--ks-card2); border: 2px solid var(--ks-line);
@@ -526,14 +531,8 @@ body[data-theme-mode="dark"] .ks-head-date { box-shadow: 0 4px 0 rgba(0, 0, 0, .
    ========================================================= */
 
 /* ---------- 1. 顶栏按钮统一胶囊样式 ---------- */
-.cdevtag { gap: 8px !important; align-items: center; }
-.cdevtag .cdev-label { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; color: var(--ink2, #5C6880); padding-right: 4px; }
-.cdevtag .cdev-act,
-.cdevtag #toTeacher,
-.cdevtag #fullToggle,
-.cdevtag #aboutOpen,
-.cdevtag #classSwitch,
-#themeQuick,
+
+
 .mode-switch button {
   height: 34px !important; min-height: 34px !important; padding: 0 13px !important;
   border-radius: 999px !important;
@@ -546,11 +545,7 @@ body[data-theme-mode="dark"] .ks-head-date { box-shadow: 0 4px 0 rgba(0, 0, 0, .
   transform: none !important;
   transition: transform .15s ease, box-shadow .15s ease, border-color .15s ease, background .15s ease, color .15s ease !important;
 }
-.cdevtag .cdev-act .ic,
-#themeQuick .ic,
 .mode-switch button .ic { width: 16px !important; height: 16px !important; font-size: 16px !important; flex: none; }
-.cdevtag .cdev-act:hover,
-#themeQuick:hover,
 .mode-switch button:hover {
   color: var(--sg-accent-ink, #2F86C9) !important;
   background: var(--sg-accent-soft, #EEF6FF) !important;
@@ -558,19 +553,12 @@ body[data-theme-mode="dark"] .ks-head-date { box-shadow: 0 4px 0 rgba(0, 0, 0, .
   box-shadow: 0 3px 0 color-mix(in srgb, var(--sg-accent, #4A9BFF) 32%, transparent) !important;
   transform: translateY(-1px) !important;
 }
-.cdevtag .cdev-act:active,
-#themeQuick:active,
 .mode-switch button:active { transform: translateY(1px) !important; box-shadow: 0 1px 0 var(--line, #E3E8F0) !important; }
-.cdevtag .cdev-act:focus-visible,
-#themeQuick:focus-visible,
 .mode-switch button:focus-visible,
 #unbind:focus-visible {
   outline: 3px solid color-mix(in srgb, var(--sg-accent, #4A9BFF) 45%, transparent) !important;
   outline-offset: 2px !important;
 }
-.cdevtag .cdev-act.on,
-.cdevtag .cdev-act[aria-pressed="true"],
-#themeQuick.is-on,
 .mode-switch button.on {
   color: var(--sg-accent-ink, #2F86C9) !important;
   background: var(--sg-accent-soft, #EEF6FF) !important;
@@ -760,7 +748,7 @@ body[data-theme-mode="dark"] .ks-gmini-pct { background: rgba(20, 30, 46, .86); 
   .sc-rt-prev svg { width: 30px; height: 30px; }
 }
 @media (max-width: 720px) {
-  .cdevtag .cdev-act, #themeQuick, .mode-switch button { padding: 0 10px !important; font-size: 12px !important; height: 32px !important; min-height: 32px !important; }
+  .mode-switch button { padding: 0 10px !important; font-size: 12px !important; height: 32px !important; min-height: 32px !important; }
   .mode-switch { gap: 4px !important; }
   .ks-pack-item { min-height: 48px; }
   .ks-pack-ill { width: 40px; height: 40px; border-radius: 12px; }

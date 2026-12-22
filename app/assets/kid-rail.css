@@ -1,0 +1,2972 @@
+/* =====================================================================
+   kid-rail.css · 教室端左侧栏（v2.0.9）
+   ---------------------------------------------------------------------
+   这份样式表是整个工程最后加载的一张表，只写「普通规则 + 合适的特异性」，
+   全程不使用 !important：
+     · 侧栏自身的规则一律带 #kidRail（或 #kidRailToggle / #kidRailHandle）；
+     · 旧版顶栏 .cdevtag / 底栏 .ctabs / #sgAmbient 的 !important 规则
+       已从 style.css / cartoon.css / showcase.css / ui-v21..v23.css 里摘除，
+       不再需要靠 !important 互相压。
+   目录：
+     1) 侧栏宽度变量与三档（mini / full / hidden）
+     2) 侧栏容器与各分区（头部 / 搜索 / 环境条 / 导航 / 底部工具）
+     3) 小三角展开按钮 + 拖宽手柄
+     4) 教室端主区 / 全屏悬浮 / 弹层让位
+     5) 大屏卡片细节修复（红花数量、今日表扬横带）
+     6) 右键菜单 / 拖动排序 / 全局禁选中
+     7) 暗色主题
+   ===================================================================== */
+
+/* ---------- 1) 三档宽度 ---------- */
+html { --kidrail-w: 0px; }
+html[data-kidrail="mini"] { --kidrail-w: 76px; }
+html[data-kidrail="full"] { --kidrail-w: var(--kidrail-wu, 232px); }
+html[data-kidrail="hidden"] { --kidrail-w: 0px; }
+
+/* ---------- 2) 侧栏本体 ---------- */
+#kidRail {
+  position: fixed;
+  left: 8px;
+  top: calc(var(--shell-offset, 44px) + 8px);
+  bottom: 8px;
+  width: var(--kidrail-w);
+  z-index: 90;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  padding: 10px 8px;
+  border-radius: 24px;
+  background: var(--paper, #FFFFFF);
+  border: 1px solid var(--hairline, rgba(46, 40, 34, .08));
+  box-shadow: 0 10px 30px rgba(70, 55, 40, .12), 0 2px 0 rgba(255, 255, 255, .6) inset;
+  overflow: hidden;
+  transition: width .18s ease, background-color .2s ease;
+  user-select: none;
+}
+#kidRail[hidden] { display: none; }
+body.kidrail-resizing #kidRail { transition: none; }
+body.kidrail-resizing { cursor: col-resize; }
+
+/* 头部：logo + 标题/班级名 + 收起小箭头 */
+#kidRail .kr-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  padding: 6px 6px 8px;
+  border-radius: 14px;
+  cursor: pointer;
+  outline: none;
+}
+#kidRail .kr-head:hover { background: var(--paper2, #ECEDEA); }
+#kidRail .kr-head:focus-visible { box-shadow: 0 0 0 2px var(--red-soft, #FDEEEE); }
+#kidRail .kr-logo {
+  width: 34px; height: 34px; flex: none; border-radius: 11px; object-fit: contain;
+}
+#kidRail .kr-txt { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; line-height: 1.25; }
+#kidRail .kr-title { font-family: var(--title, inherit); font-size: 15px; font-weight: 700; color: var(--ink, #2B3440); }
+#kidRail .kr-sub { font-size: 11.5px; font-weight: 500; color: var(--ink3, #5B6B63); white-space: nowrap; }
+#kidRail .kr-txt.has-class .kr-sub { display: none; }
+#kidRail .cdev-label {
+  display: block;
+  max-width: 100%;
+  font-size: 11.5px; font-weight: 500; color: var(--ink3, #5B6B63);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+#kidRail .cdev-label .cdev-mini-logo { display: none; }
+#kidRail .kr-caret {
+  width: 16px; height: 16px; flex: none; color: var(--ink3, #5B6B63);
+  transition: transform .2s ease;
+}
+html[data-kidrail="mini"] #kidRail .kr-caret { transform: rotate(180deg); }
+
+/* 搜索 */
+#kidRail .kr-search {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 38px;
+  margin: 0 2px 8px;
+  padding: 0 3px;
+  border-radius: 12px;
+  background: var(--paper2, #ECEDEA);
+  border: 1.5px solid transparent;
+  box-sizing: border-box;
+}
+#kidRail .kr-search:focus-within { border-color: var(--red, #F0454B); background: var(--paper, #fff); }
+#kidRail .kr-sbtn,
+#kidRail .kr-sclear {
+  width: 30px; height: 30px; flex: none;
+  display: grid; place-items: center;
+  padding: 0; border: 0; border-radius: 9px;
+  background: transparent; color: var(--ink2, #56605A); cursor: pointer;
+}
+#kidRail .kr-sbtn .ic, #kidRail .kr-sclear .ic { width: 17px; height: 17px; }
+#kidRail .kr-sbtn:hover, #kidRail .kr-sclear:hover { background: rgba(60, 50, 40, .08); color: var(--ink, #2B3440); }
+#kidRail .kr-sinput {
+  flex: 1 1 auto; min-width: 0; height: 30px;
+  border: 0; outline: 0; background: transparent;
+  font: inherit; font-size: 13px; color: var(--ink, #2B3440);
+}
+#kidRail .kr-sinput::placeholder { color: var(--ink3, #5B6B63); }
+#kidRail .kr-sinput::-webkit-search-cancel-button { display: none; }
+#kidRail .kr-sclear { display: none; }
+#kidRail .kr-search.has-q .kr-sclear { display: grid; }
+#kidRail .kr-sempty {
+  position: absolute; left: 0; right: 0; top: 42px; z-index: 5;
+  padding: 6px 10px; border-radius: 10px;
+  background: var(--paper, #fff); border: 1px solid var(--line, #DDE1DB);
+  box-shadow: 0 6px 16px rgba(60, 45, 30, .14);
+  font-size: 12px; color: var(--ink2, #56605A); white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis;
+}
+#main .kr-hide { display: none; }
+
+/* 环境条：时间 / 日期 / 位置 / 天气 */
+#kidRail .kr-amb {
+  flex: none;
+  margin: 0 2px 6px;
+  padding: 8px 10px;
+  border-radius: 14px;
+  background: var(--paper2, #ECEDEA);
+  min-width: 0;
+  overflow: hidden;
+}
+#kidRail .kr-amb:empty { display: none; }
+#kidRail .kr-amb .sg-ambient,
+#kidRail .kr-amb .sg-ambient-big {
+  position: static;
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  align-content: center;
+  gap: 2px 8px;
+  width: 100%;
+  height: auto;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+#kidRail .kr-amb .amb-clock {
+  font-family: var(--title, inherit);
+  font-size: 22px; font-weight: 700; line-height: 1.15;
+  color: var(--ink, #2B3440);
+  letter-spacing: .01em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+#kidRail .kr-amb .amb-date { font-size: 12px; font-weight: 500; color: var(--ink2, #56605A); white-space: nowrap; }
+#kidRail .kr-amb .amb-sep { display: none; }
+#kidRail .kr-amb .amb-place,
+#kidRail .kr-amb .amb-wx {
+  display: inline-flex; align-items: center; gap: 4px;
+  font-size: 12px; font-weight: 500; color: var(--ink2, #56605A); white-space: nowrap;
+}
+#kidRail .kr-amb .amb-place .ic,
+#kidRail .kr-amb .amb-wx .ic { width: 14px; height: 14px; flex: none; }
+
+/* 导航：原底部 7 项，竖排单行 */
+#kidRail .kr-nav {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0 2px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: none;
+}
+#kidRail .kr-nav::-webkit-scrollbar { display: none; }
+#kidRail .ctabs {
+  position: static;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  width: 100%;
+  height: auto;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow: visible;
+  transform: none;
+  left: auto;
+  right: auto;
+  bottom: auto;
+}
+#kidRail .ctabs button {
+  position: relative;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  width: 100%;
+  height: 42px;
+  min-height: 0;
+  padding: 0 12px;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: 13px;
+  background: transparent;
+  color: var(--ink2, #56605A);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color .15s ease, color .15s ease;
+}
+#kidRail .ctabs button:hover { background: var(--paper2, #ECEDEA); color: var(--ink, #2B3440); }
+#kidRail .ctabs button.on { background: var(--red-soft, #FDEEEE); color: var(--red-text, #B23E42); }
+#kidRail .ctabs button .ic,
+#kidRail .ctabs button .ct-illus { width: 22px; height: 22px; flex: none; font-size: 22px; }
+#kidRail .ctabs button svg { flex: none; }
+
+/* 底部工具区：全屏 / 夜间 / 公告 / 设置 / 关于 + 后台 */
+#kidRail .kr-foot {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--hairline, rgba(46, 40, 34, .08));
+}
+#kidRail .kr-foot .cdevtag {
+  position: static;
+  display: block;
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  max-width: none;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  overflow: visible;
+  flex-wrap: nowrap;
+  transform: none;
+  top: auto; left: auto; right: auto;
+}
+#kidRail .kr-foot .cdevtag > svg { display: none; }
+#kidRail .kr-foot .cdev-tools {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+}
+#kidRail .cdev-tools > button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  width: 100%;
+  height: 36px;
+  min-height: 0;
+  padding: 0 12px;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--ink2, #56605A);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: none;
+  transition: background-color .15s ease, color .15s ease;
+}
+#kidRail .cdev-tools > button:hover { background: var(--paper2, #ECEDEA); color: var(--ink, #2B3440); }
+#kidRail .cdev-tools > button:active { transform: translateY(1px); }
+#kidRail .cdev-tools > button .ic { width: 18px; height: 18px; flex: none; opacity: .8; }
+#kidRail .cdev-tools > button > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#kidRail #annBtn.has-new::after {
+  content: '';
+  width: 7px; height: 7px; border-radius: 50%;
+  margin-left: auto; flex: none;
+  background: var(--red, #F0454B);
+}
+#kidRail #unbind {
+  display: flex;
+  align-items: center;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 10px;
+  color: var(--ink3, #5B6B63);
+  font-size: 12px;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#kidRail #unbind:hover { background: var(--paper2, #ECEDEA); color: var(--ink2, #56605A); }
+html[data-kidrail="mini"] #kidRail #unbind,
+html[data-kidrail-wn="narrow"] #kidRail #unbind { display: none; }
+#kidRail #sgStatus {
+  position: static;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 38px;
+  min-height: 0;
+  padding: 0 2px;
+  margin: 0;
+  border: 0;
+  border-radius: 12px;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  z-index: auto;
+  overflow: hidden;
+}
+#kidRail #sgStatus .sgs-switch {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  width: 100%;
+  height: 34px;
+  padding: 0 10px;
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+#kidRail #sgStatus .sgs-switch .ic { width: 18px; height: 18px; flex: none; opacity: .8; }
+
+/* 收缩档（mini 或拖到 110px 以下的 narrow）：只留图标 / logo / 时钟 */
+html[data-kidrail="mini"] #kidRail,
+html[data-kidrail-wn="narrow"] #kidRail { padding-left: 6px; padding-right: 6px; }
+html[data-kidrail="mini"] #kidRail .kr-head,
+html[data-kidrail-wn="narrow"] #kidRail .kr-head { justify-content: center; padding: 6px 0 8px; }
+html[data-kidrail="mini"] #kidRail .kr-txt,
+html[data-kidrail-wn="narrow"] #kidRail .kr-txt,
+html[data-kidrail="mini"] #kidRail .kr-caret,
+html[data-kidrail-wn="narrow"] #kidRail .kr-caret { display: none; }
+html[data-kidrail="mini"] #kidRail .kr-search,
+html[data-kidrail-wn="narrow"] #kidRail .kr-search { justify-content: center; padding: 0; background: transparent; border-color: transparent; }
+html[data-kidrail="mini"] #kidRail .kr-sinput,
+html[data-kidrail-wn="narrow"] #kidRail .kr-sinput,
+html[data-kidrail="mini"] #kidRail .kr-sclear,
+html[data-kidrail-wn="narrow"] #kidRail .kr-sclear { display: none; }
+html[data-kidrail="mini"] #kidRail .kr-amb,
+html[data-kidrail-wn="narrow"] #kidRail .kr-amb { padding: 6px 0; background: transparent; text-align: center; }
+html[data-kidrail="mini"] #kidRail .kr-amb .sg-ambient,
+html[data-kidrail-wn="narrow"] #kidRail .kr-amb .sg-ambient { justify-content: center; }
+html[data-kidrail="mini"] #kidRail .kr-amb .amb-date,
+html[data-kidrail="mini"] #kidRail .kr-amb .amb-place,
+html[data-kidrail="mini"] #kidRail .kr-amb .amb-wx,
+html[data-kidrail-wn="narrow"] #kidRail .kr-amb .amb-date,
+html[data-kidrail-wn="narrow"] #kidRail .kr-amb .amb-place,
+html[data-kidrail-wn="narrow"] #kidRail .kr-amb .amb-wx { display: none; }
+html[data-kidrail="mini"] #kidRail .kr-amb .amb-clock,
+html[data-kidrail-wn="narrow"] #kidRail .kr-amb .amb-clock { font-size: 13px; letter-spacing: 0; }
+html[data-kidrail="mini"] #kidRail .ctabs button,
+html[data-kidrail-wn="narrow"] #kidRail .ctabs button { justify-content: center; padding: 0; gap: 0; font-size: 0; }
+html[data-kidrail="mini"] #kidRail .cdev-tools > button,
+html[data-kidrail-wn="narrow"] #kidRail .cdev-tools > button { justify-content: center; padding: 0; gap: 0; }
+html[data-kidrail="mini"] #kidRail .cdev-tools > button > span,
+html[data-kidrail-wn="narrow"] #kidRail .cdev-tools > button > span { display: none; }
+html[data-kidrail="mini"] #kidRail #sgStatus .sgs-switch,
+html[data-kidrail-wn="narrow"] #kidRail #sgStatus .sgs-switch { justify-content: center; padding: 0; gap: 0; }
+html[data-kidrail="mini"] #kidRail #sgStatus .sgs-switch > span,
+html[data-kidrail-wn="narrow"] #kidRail #sgStatus .sgs-switch > span { display: none; }
+
+/* ---------- 3) 小三角（展开/收起）与拖宽手柄 ---------- */
+#kidRailToggle {
+  position: fixed;
+  z-index: 91;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--hairline, rgba(46, 40, 34, .08));
+  border-left: 0;
+  background: var(--paper, #fff);
+  color: var(--ink2, #56605A);
+  box-shadow: 0 4px 12px rgba(70, 55, 40, .14);
+  cursor: pointer;
+  transition: left .18s ease, background-color .15s ease, color .15s ease;
+}
+#kidRailToggle svg { width: 14px; height: 14px; transition: transform .18s ease; }
+html[data-kidrail="hidden"] #kidRailToggle {
+  left: 0;
+  top: 74px;
+  width: 24px;
+  height: 58px;
+  border-radius: 0 16px 16px 0;
+}
+html[data-kidrail="hidden"] #kidRailToggle svg { transform: rotate(180deg); }
+html:not([data-kidrail="hidden"]) #kidRailToggle {
+  left: calc(8px + var(--kidrail-w) - 1px);
+  top: 82px;
+  width: 18px;
+  height: 40px;
+  border-radius: 0 10px 10px 0;
+}
+#kidRailToggle:hover { background: var(--paper2, #ECEDEA); color: var(--ink, #2B3440); }
+
+#kidRailHandle {
+  position: fixed;
+  z-index: 92;
+  top: 136px;
+  bottom: 16px;
+  left: calc(8px + var(--kidrail-w) - 4px);
+  width: 9px;
+  cursor: col-resize;
+  display: none;
+}
+html:not([data-kidrail="hidden"]) #kidRailHandle { display: block; }
+#kidRailHandle::after {
+  content: '';
+  position: absolute;
+  left: 3px;
+  top: 50%;
+  width: 4px;
+  height: 44px;
+  margin-top: -22px;
+  border-radius: 999px;
+  background: var(--line, #DDE1DB);
+  opacity: 0;
+  transition: opacity .15s ease;
+}
+#kidRailHandle:hover::after,
+body.kidrail-resizing #kidRailHandle::after { opacity: 1; }
+
+/* ---------- 4) 教室端主区 / 全屏悬浮 / 弹层让位 ---------- */
+html.sg-desktop body.role-classroom .app,
+body.role-classroom .app {
+  height: calc(100vh - var(--shell-offset, 0px));
+  height: calc(100dvh - var(--shell-offset, 0px));
+  min-height: 0;
+  overflow: hidden;
+}
+body.role-classroom #main {
+  margin-left: calc(var(--kidrail-w) + 16px);
+  margin-top: 0;
+  padding: 14px 20px 16px;
+  height: 100%;
+  max-height: none;
+  overflow-y: auto;
+  overflow-x: hidden;
+  box-sizing: border-box;
+  scroll-padding: 12px 0 16px;
+  transition: margin-left .18s ease;
+}
+html[data-kidrail="hidden"] body.role-classroom #main { margin-left: 30px; }
+/* #view 与 #main 内容区一样高：脸墙 / 抽签这类「一屏铺满」的页面才能撑满不留白；
+   内容比一屏长的页面照样靠 #main 纵向滚动 */
+body.role-classroom #main > #view {
+  height: 100%;
+  min-height: 0;
+  padding-bottom: 0;
+  display: block;
+  box-sizing: border-box;
+}
+/* 总览（脸墙）：壳吃满 #view，网格行等分剩余高度 */
+body.role-classroom .kw-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+/* 旧版顶栏底下的磨砂安全区（body::before 的 70px 渐变条）已不需要 */
+body.role-classroom::before { display: none; content: none; }
+/* 右下角返回/主页/前进小胶囊：贴底即可，不再给底栏让位 */
+body.role-classroom #sgFloat { bottom: 16px; }
+
+/* 全屏（html.sg-fs）：标题栏没了，侧栏改为悬浮卡片，主区不再给它让宽 */
+html.sg-fs #kidRail {
+  top: 10px;
+  bottom: 10px;
+  left: 10px;
+  z-index: 95;
+  background: var(--paper, #fff);
+  border-radius: 26px;
+  box-shadow: 0 18px 48px rgba(50, 35, 20, .26);
+}
+html.sg-fs #kidRailToggle { left: calc(10px + var(--kidrail-w) - 1px); top: 36px; }
+html.sg-fs #kidRailHandle { left: calc(10px + var(--kidrail-w) - 4px); }
+html.sg-fs[data-kidrail="hidden"] #kidRailToggle { left: 0; top: 30px; }
+html.sg-fs body.role-classroom #main { margin-left: calc(var(--kidrail-w) + 22px); padding: 16px 20px 16px; }
+html.sg-fs[data-kidrail="hidden"] body.role-classroom #main { margin-left: 0; }
+/* 弹层（签到/值日/换头像等全屏层）从侧栏右边开始，内容不被侧栏压住 */
+body.role-classroom .kid-layer {
+  left: calc(var(--kidrail-w) + 16px);
+  top: 0;
+  right: 0;
+  bottom: 0;
+  transition: left .18s ease;
+}
+html[data-kidrail="hidden"] body.role-classroom .kid-layer { left: 0; }
+
+/* ---------- 5) 大屏卡片细节修复 ---------- */
+/* 5.0 卡片内部改成三行网格：四角徽章各占一格，谁也不再压住名字或头像
+       第 1 行：到园章（左） · 晨检/心情（右）
+       第 2 行：头像（横跨三列、居中）
+       第 3 行：值日（左） · 名字（中，自动省略） · 红花+朵数（右，并排） */
+body.role-classroom.kids-mode .kw-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 2px 4px;
+  align-items: center;
+  justify-items: center;
+  padding: 7px 6px 6px;
+  box-sizing: border-box;
+  min-height: 0;
+  height: auto;
+}
+/* 行高按视口高度定死（不再用 1fr 拉伸），头头像跟着行高缩放，卡片不再被拉成大方块、也不产生内部滚动条 */
+body.role-classroom.kids-mode .kw-grid {
+  grid-auto-rows: clamp(102px, 13.6vh, 136px);
+  align-content: start;
+}
+body.role-classroom.kids-mode .kw-card .kw-face-wrap,
+body.role-classroom.kids-mode .kw-card .kw-face {
+  width: clamp(32px, calc(13.6vh - 68px), 64px);
+  height: clamp(32px, calc(13.6vh - 68px), 64px);
+}
+body.role-classroom.kids-mode .kw-card .kw-corner {
+  position: static;
+  inset: auto;
+  top: auto; left: auto; right: auto; bottom: auto;
+}
+body.role-classroom.kids-mode .kw-card .kw-c-tl { grid-area: 1 / 1; justify-self: start; align-self: start; }
+body.role-classroom.kids-mode .kw-card .kw-c-tr {
+  grid-area: 1 / 3; justify-self: end; align-self: start;
+  display: inline-flex; align-items: center; gap: 4px;
+}
+body.role-classroom.kids-mode .kw-card .kw-face-wrap { grid-area: 2 / 1 / 3 / 4; }
+body.role-classroom.kids-mode .kw-card .kw-c-bl { grid-area: 3 / 1; justify-self: start; }
+body.role-classroom.kids-mode .kw-card .kw-c-br {
+  grid-area: 3 / 3;
+  justify-self: end;
+  right: auto;
+  bottom: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+body.role-classroom.kids-mode .kw-card .kw-c-br .kw-badge { width: 26px; height: 26px; }
+body.role-classroom.kids-mode .kw-card .kw-c-bl .kw-badge { width: 24px; height: 24px; }
+body.role-classroom.kids-mode .kw-card .kw-name {
+  grid-area: 3 / 2;
+  margin: 0;
+  padding: 2px 6px;
+  max-width: 100%;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+body.role-classroom .kw-cnt {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  box-sizing: border-box;
+  border-radius: 999px;
+  background: var(--red, #F0454B);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  box-shadow: 0 2px 5px rgba(200, 80, 70, .25);
+}
+body.role-classroom .kw-strip-n {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  box-sizing: border-box;
+  border-radius: 999px;
+  background: var(--red, #F0454B);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 0 0 2px var(--paper, #fff);
+}
+
+/* 5.2 今日表扬横带：高度跟着头像卡片走，头像不再溢出圆框 */
+body.role-classroom .kw-strip {
+  min-height: 64px;
+  height: auto;
+  padding: 8px 14px;
+  gap: 10px;
+  align-items: center;
+  overflow-y: hidden;
+}
+body.role-classroom .kw-strip-t { flex: 0 0 auto; font-weight: 600; }
+body.role-classroom .kw-strip-kid {
+  position: relative;
+  width: 48px;
+  height: 48px;
+  flex: 0 0 auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  overflow: visible;
+  border-radius: 50%;
+  line-height: 0;
+  cursor: pointer;
+}
+body.role-classroom .kw-strip-kid .kw-face,
+body.role-classroom .kw-strip-kid .kw-face.sm {
+  display: block;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  box-sizing: border-box;
+  overflow: hidden;
+  line-height: 0;
+}
+body.role-classroom .kw-strip-kid .kw-face > svg,
+body.role-classroom .kw-strip-kid .kw-face > img { display: block; width: 48px; height: 48px; }
+body.role-classroom .kw-strip-kid .kw-face .kw-ico { width: 26px; height: 26px; }
+body.role-classroom .kw-strip-kid .kw-strip-n { position: absolute; right: -4px; bottom: -4px; z-index: 2; }
+
+/* 5.3 总览页顶部提示行 */
+body.role-classroom .kw-hint {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 12.5px;
+  color: var(--ink3, #5B6B63);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-width: 900px) {
+  body.role-classroom .kw-hint { display: none; }
+}
+/* 可点的角落按钮：到园章与红花保持原位，只加手型与点击反馈 */
+body.role-classroom .kw-att {
+  pointer-events: auto;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+}
+body.role-classroom .kw-att:hover { transform: scale(1.08); }
+body.role-classroom .kw-att:active { transform: scale(.94); }
+body.role-classroom .kw-att.is-off { cursor: not-allowed; }
+body.role-classroom .kw-c-br { pointer-events: auto; }
+body.role-classroom .kw-c-br .b-flower { cursor: pointer; }
+body.role-classroom .kw-c-br .b-flower:hover { transform: scale(1.1); }
+
+/* 5.4 抽签：整页一屏放下，卡片收小、不再撑出一屏滚动条。
+   只针对抽签的裸 .kp-shell；礼物屋 / 分组 / 表扬的壳各自还有自己的类，不受影响。 */
+body.role-classroom .kp-shell:not(.kg-shell):not(.kgift-shell):not(.kpr-shell) {
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 12px;
+  padding: 0;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+body.role-classroom .kp-shell:not(.kg-shell):not(.kgift-shell):not(.kpr-shell) > .kp-top {
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 8px 32px 10px;
+}
+body.role-classroom .kp-shell:not(.kg-shell):not(.kgift-shell):not(.kpr-shell) > .kp-styles {
+  flex: 0 0 auto;
+  margin: 0;
+}
+body.role-classroom .kp-shell:not(.kg-shell):not(.kgift-shell):not(.kpr-shell) > .kp-actions {
+  flex: 0 0 auto;
+  margin: 0;
+  padding-bottom: 4px;
+}
+body.role-classroom .kp-shell:not(.kg-shell):not(.kgift-shell):not(.kpr-shell) > .kp-grid,
+body.role-classroom .kp-shell:not(.kg-shell):not(.kgift-shell):not(.kpr-shell) > .kp-stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden auto;
+  align-content: center;
+  padding: 2px 0;
+}
+body.role-classroom #kpGrid {
+  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+  grid-auto-rows: 104px;
+  gap: 12px;
+  align-content: center;
+  width: 100%;
+  max-width: none;
+}
+body.role-classroom #kpGrid .kp-cell {
+  height: 100%;
+  min-height: 0;
+  padding: 6px 4px;
+  gap: 2px;
+  justify-content: center;
+  border-radius: 16px;
+  box-sizing: border-box;
+}
+body.role-classroom #kpGrid .kp-cell .kw-face,
+body.role-classroom #kpGrid .kp-cell .kw-face-wrap { width: 56px; height: 56px; }
+body.role-classroom #kpGrid .kp-cell .kw-ico { width: 42%; height: 42%; }
+body.role-classroom #kpGrid .kp-cell .kp-nm { font-size: 13px; line-height: 1.2; }
+/* 其它五种玩法在 .kp-stage 里演，舞台里的卡片也按一屏收着放 */
+body.role-classroom .kp-stage { overflow: hidden auto; }
+body.role-classroom .kp-go,
+body.role-classroom .kp-again { min-height: 60px; font-size: 22px; }
+
+/* ---------- 6) 右键菜单 / 拖动排序 / 全局禁选中 ---------- */
+.kid-menu {
+  position: fixed;
+  z-index: 120;
+  min-width: 176px;
+  padding: 6px;
+  border-radius: 16px;
+  background: var(--paper, #fff);
+  border: 1px solid var(--line, #DDE1DB);
+  box-shadow: 0 14px 38px rgba(50, 35, 20, .22);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.kid-menu .km-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 40px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--ink, #2B3440);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.kid-menu .km-item .ic { width: 18px; height: 18px; flex: none; opacity: .8; }
+.kid-menu .km-item:hover { background: var(--paper2, #ECEDEA); }
+.kid-menu .km-del { color: var(--red-text, #B23E42); }
+.kid-menu .km-del:hover { background: var(--red-soft, #FDEEEE); }
+
+body.kw-reordering, body.kw-reordering * { cursor: grabbing; }
+body.role-classroom.kids-mode .kw-card.is-dragging {
+  opacity: .86;
+  transform: scale(1.04);
+  box-shadow: 0 14px 30px rgba(60, 45, 30, .22);
+  z-index: 3;
+  pointer-events: none;
+  transition: transform .12s ease, box-shadow .12s ease;
+}
+
+/* 桌面端全局禁选中：只有输入框 / 文本域允许选中文字（按住拖动不再把界面文字刷蓝） */
+html.sg-desktop body,
+html.sg-desktop .kid-layer,
+html.sg-desktop .kid-menu { user-select: none; -webkit-user-select: none; }
+html.sg-desktop input,
+html.sg-desktop textarea,
+html.sg-desktop [contenteditable="true"],
+html.sg-desktop .selectable { user-select: text; -webkit-user-select: text; }
+
+/* ---------- 7) 暗色主题 ---------- */
+body[data-theme-mode="dark"] #kidRail,
+html[data-theme-mode="dark"] #kidRail {
+  background: #23233A;
+  border-color: rgba(255, 255, 255, .08);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, .42);
+}
+body[data-theme-mode="dark"] #kidRailToggle,
+html[data-theme-mode="dark"] #kidRailToggle {
+  background: #2A2A44;
+  color: #D9D4EE;
+  border-color: rgba(255, 255, 255, .10);
+}
+body[data-theme-mode="dark"] #kidRail .kr-head:hover,
+body[data-theme-mode="dark"] #kidRail .ctabs button:hover,
+body[data-theme-mode="dark"] #kidRail .cdev-tools > button:hover,
+body[data-theme-mode="dark"] #kidRail .kr-sbtn:hover,
+body[data-theme-mode="dark"] #kidRail .kr-sclear:hover { background: rgba(255, 255, 255, .08); }
+body[data-theme-mode="dark"] #kidRail .kr-search,
+body[data-theme-mode="dark"] #kidRail .kr-amb { background: rgba(255, 255, 255, .06); }
+body[data-theme-mode="dark"] #kidRail .kr-search:focus-within { background: rgba(255, 255, 255, .10); border-color: rgba(255, 140, 130, .6); }
+body[data-theme-mode="dark"] #kidRail .kr-title,
+body[data-theme-mode="dark"] #kidRail .kr-amb .amb-clock,
+body[data-theme-mode="dark"] #kidRail .kr-sinput,
+body[data-theme-mode="dark"] #kidRail .cdev-tools > button:hover,
+body[data-theme-mode="dark"] #kidRail .ctabs button:hover { color: #F2EFFC; }
+body[data-theme-mode="dark"] #kidRail .kr-sub,
+body[data-theme-mode="dark"] #kidRail .cdev-label,
+body[data-theme-mode="dark"] #kidRail .kr-amb .amb-date,
+body[data-theme-mode="dark"] #kidRail .kr-amb .amb-place,
+body[data-theme-mode="dark"] #kidRail .kr-amb .amb-wx { color: #B9B3D6; }
+body[data-theme-mode="dark"] #kidRail .ctabs button,
+body[data-theme-mode="dark"] #kidRail .cdev-tools > button { color: #C9C3E4; }
+body[data-theme-mode="dark"] #kidRail .ctabs button.on { background: rgba(255, 130, 125, .18); color: #FFB3AE; }
+body[data-theme-mode="dark"] #kidRail #sgStatus { background: rgba(255, 255, 255, .06); }
+body[data-theme-mode="dark"] #kidRail #sgStatus .sgs-switch { color: #FFB3AE; }
+body[data-theme-mode="dark"] .kid-menu { background: #2A2A44; border-color: rgba(255, 255, 255, .10); }
+body[data-theme-mode="dark"] .kid-menu .km-item { color: #EFECFA; }
+body[data-theme-mode="dark"] .kid-menu .km-item:hover { background: rgba(255, 255, 255, .08); }
+body[data-theme-mode="dark"] .kid-menu .km-del { color: #FF9C96; }
+/* =========================================================================
+   v2.0.10 追加：极窄侧栏圆形转盘时钟 / 明暗胶囊开关 / 底栏占位归零 /
+   表扬横带自适应 / 设置中心返回条 / 前台后台风格统一
+   ========================================================================= */
+
+/* 1) 极窄侧栏：数字时钟换成圆形转盘时钟（SVG 指针表盘） */
+#kidRail .kr-amb .analog-clock { display: none; }
+#kidRail .kr-amb .analog-clock .ac-svg { display: block; width: 100%; height: 100%; }
+#kidRail .analog-clock .ac-face { fill: var(--paper, #fff); stroke: var(--line, #DAD9D2); stroke-width: 1.6; }
+#kidRail .analog-clock .ac-tick { stroke: var(--ink3, #9AA3A0); stroke-width: 1.2; stroke-linecap: round; }
+#kidRail .analog-clock .ac-tick.big { stroke: var(--ink2, #56605A); stroke-width: 2.2; }
+#kidRail .analog-clock .ac-hand { stroke: var(--ink, #2B3440); stroke-linecap: round; }
+#kidRail .analog-clock .ac-h { stroke-width: 3.4; }
+#kidRail .analog-clock .ac-m { stroke-width: 2.2; }
+#kidRail .analog-clock .ac-s { stroke: var(--red, #C8553D); stroke-width: 1.2; }
+#kidRail .analog-clock .ac-pin { fill: var(--red, #C8553D); }
+html[data-kidrail="mini"] #kidRail .kr-amb .amb-dig,
+html[data-kidrail-wn="narrow"] #kidRail .kr-amb .amb-dig { display: none; }
+html[data-kidrail="mini"] #kidRail .kr-amb .analog-clock,
+html[data-kidrail-wn="narrow"] #kidRail .kr-amb .analog-clock {
+  display: block; width: 46px; height: 46px; margin: 2px auto; padding: 0; font-size: 0; letter-spacing: 0;
+}
+html[data-kidrail="mini"] #kidRail .kr-amb .sg-ambient,
+html[data-kidrail-wn="narrow"] #kidRail .kr-amb .sg-ambient { flex-direction: column; gap: 0; }
+
+/* 2) 明暗切换：整行本身就是一枚胶囊按钮（图标 + 文本 + 开关都在胶囊内） */
+#themeQuick .tq-switch { display: none; }
+#kidRail #themeQuick {
+  display: flex; align-items: center; justify-content: flex-start; gap: 8px;
+  padding: 0 10px 0 12px;
+  border-radius: 999px;
+  background: #FFFFFF;
+  border: 1px solid rgba(76, 97, 120, .26);
+  box-shadow: 0 1px 2px rgba(24, 32, 46, .08);
+  color: var(--ink2, #4C6178);
+}
+#kidRail #themeQuick:hover {
+  background: #FFFFFF;
+  border-color: rgba(76, 97, 120, .48);
+  color: var(--ink, #2B3440);
+}
+#kidRail #themeQuick .ic { flex: none; opacity: 1; }
+#kidRail #themeQuick .tq-label {
+  display: block; flex: 1 1 auto; min-width: 0;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+#kidRail #themeQuick .tq-switch {
+  display: inline-flex; align-items: center; position: relative; flex: none; margin-left: auto;
+  box-sizing: border-box; width: 44px; height: 24px; padding: 2px;
+  border-radius: 999px; background: #8AA2BF; border: 1.5px solid #6B85A8;
+  transition: background-color .2s ease, border-color .2s ease; overflow: visible;
+}
+#kidRail #themeQuick .tq-knob {
+  position: absolute; top: 50%; left: 2px; width: 18px; height: 18px; box-sizing: border-box; border-radius: 50%;
+  transform: translateY(-50%);
+  background: #FFFFFF; border: 1px solid #6B85A8;
+  box-shadow: 0 1px 3px rgba(24, 32, 46, .30);
+  transition: left .2s ease;
+}
+#kidRail #themeQuick.is-dark .tq-switch { background: #7D92CF; border-color: #B4C3EE; }
+#kidRail #themeQuick.is-dark .tq-knob { left: 21px; border-color: #6F86C4; }
+body[data-theme-mode="dark"] #kidRail #themeQuick,
+html[data-theme-mode="dark"] #kidRail #themeQuick {
+  background: rgba(255, 255, 255, .08);
+  border-color: rgba(255, 255, 255, .24);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .28);
+  color: #DCD7F0;
+}
+body[data-theme-mode="dark"] #kidRail #themeQuick:hover,
+html[data-theme-mode="dark"] #kidRail #themeQuick:hover {
+  background: rgba(255, 255, 255, .14);
+  border-color: rgba(255, 255, 255, .40);
+  color: #F2EFFC;
+}
+/* 侧栏拖窄（110–152px）时胶囊内只留图标和开关；更窄时退成纯图标圆形胶囊 */
+html[data-kidrail-tq="compact"] #kidRail #themeQuick .tq-label { display: none; }
+html[data-kidrail="mini"] #kidRail #themeQuick,
+html[data-kidrail-wn="narrow"] #kidRail #themeQuick { justify-content: center; padding: 0; gap: 0; }
+html[data-kidrail="mini"] #kidRail #themeQuick .tq-switch,
+html[data-kidrail-wn="narrow"] #kidRail #themeQuick .tq-switch { display: none; }
+
+/* 3) 已合并掉的旧入口：侧栏里不再重复出现「解除设备」「后台换台」 */
+#kidRail #sgStatus, #kidRail #unbind { display: none; }
+
+/* 4) 底部 126px 的旧互动栏占位清掉：大屏内容一屏铺到底 */
+html.sg-desktop body.role-classroom[data-preset] .app,
+body.role-classroom[data-preset] .app { padding-bottom: 10px; }
+
+/* 5) 今日表扬横带跟随窗口宽度：窄了就换行，不再被裁掉/固定宽度 */
+body.role-classroom .kw-strip {
+  flex-wrap: wrap;
+  height: auto;
+  min-height: 64px;
+  max-height: 132px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  row-gap: 6px;
+  align-content: center;
+}
+body.role-classroom .kw-strip-t { white-space: nowrap; }
+body.role-classroom .kw-strip-kid { flex: 0 0 auto; }
+
+/* 6) 设置中心 → 后台模块的「返回设置中心」面包屑 */
+.set-subbar {
+  display: flex; align-items: center; gap: 10px;
+  margin: 0 0 12px; padding: 6px 10px 6px 6px;
+  border-radius: 14px; background: var(--paper, #fff); border: 1px solid var(--line-soft, #E7E9E4);
+  box-shadow: var(--shadow-sm, 0 2px 8px rgba(30, 40, 50, .05));
+  position: sticky; top: 0; z-index: 6;
+}
+.set-subbar .btn { display: inline-flex; align-items: center; gap: 4px; }
+.set-subbar-t { font-size: 14px; font-weight: 700; color: var(--ink, #2B3440); }
+
+/* 7) 前台（教室大屏）与后台（设置中心）风格统一：同一套纸面圆角、标题字号、行距与按钮触感 */
+body.role-teacher .main { padding: 16px 20px 20px; }
+body.role-teacher .phead h1 { font-size: 22px; line-height: 1.3; }
+body.role-teacher .card,
+body.role-teacher .panel { border-radius: 18px; }
+body.role-teacher .btn { border-radius: 12px; }
+body.role-teacher #nav .nav-item { border-radius: 12px; }
+body.role-teacher .set-tab { border-radius: 12px; }
+/* 暗色下今日表扬横带保持与前排卡片同层级的对比度 */
+html[data-theme-mode="dark"] body.role-classroom .kw-strip { background: rgba(255, 255, 255, .07); }
+html[data-theme-mode="dark"] body.role-classroom .kw-strip-t { color: #E6EBF3; }
+body.role-classroom .kw-strip-more { display: none; }
+/* =========================================================================
+   v2.0.11 追加：WorkBuddy 风标题栏 + 贴边全高侧栏 / 抽签结果让位侧栏 /
+   分组紧凑排版 / 礼物屋库存 / 今日展示去滚动条
+   ========================================================================= */
+
+/* 1) 顶部标题栏：左侧小 logo + 应用菜单（编辑/窗口/帮助/关于），右侧窗口按钮贴边 */
+html.sg-desktop #sg-shell {
+  height: var(--shell-offset, 48px);
+  gap: 4px;
+  padding: 0 0 0 10px;
+  background: var(--paper, #fff);
+  border-bottom: 1px solid var(--hairline, rgba(46, 40, 34, .08));
+  box-shadow: none;
+}
+html.sg-desktop .sg-brand { min-width: 0; gap: 6px; margin-right: 4px; }
+html.sg-desktop .sg-brand .sg-logo { width: 24px; height: 24px; border-radius: 7px; transform: none; box-shadow: none; }
+html.sg-desktop .sg-bname { display: none; }
+html.sg-desktop .sg-menu { display: flex; align-items: center; gap: 2px; flex: none; }
+html.sg-desktop .sg-mi {
+  display: inline-flex; align-items: center; gap: 3px;
+  height: 28px; padding: 0 9px; border: 0; border-radius: 8px;
+  background: transparent; color: var(--ink2, #56605A);
+  font: inherit; font-size: 12.5px; font-weight: 500; line-height: 1; white-space: nowrap; cursor: pointer;
+}
+html.sg-desktop .sg-mi small { font-size: 10.5px; opacity: .55; }
+html.sg-desktop .sg-mi:hover { background: var(--paper2, #ECEDEA); color: var(--ink, #2B3440); }
+html.sg-desktop .sg-tabs { flex: 1 1 auto; min-width: 0; }
+html.sg-desktop .sg-win { margin-left: auto; }
+html.sg-desktop .sg-wb { width: 46px; height: 100%; min-height: 30px; border-radius: 0; color: var(--ink2, #56605A); }
+html.sg-desktop .sg-wb:hover { background: var(--paper2, #ECEDEA); color: var(--ink, #2B3440); }
+html.sg-desktop .sg-wb.close:hover { background: #E24A4F; color: #fff; }
+
+/* 2) 教室端侧栏：贴左沿全高浅灰栏，和 WorkBuddy 一样不是浮在中间的卡片 */
+#kidRail {
+  left: 0;
+  top: var(--shell-offset, 48px);
+  bottom: 0;
+  width: var(--kidrail-w);
+  padding: 12px 10px 10px;
+  border: 0;
+  border-right: 1px solid var(--hairline, rgba(46, 40, 34, .08));
+  border-radius: 0;
+  background: var(--paper2, #F4F3EF);
+  box-shadow: none;
+}
+#kidRail .kr-head { padding: 4px 6px 10px; gap: 9px; }
+#kidRail .kr-head:hover { background: transparent; }
+#kidRail .kr-logo { width: 32px; height: 32px; border-radius: 10px; }
+#kidRail .kr-title { font-size: 15.5px; font-weight: 800; letter-spacing: -.01em; }
+#kidRail .kr-sub { font-size: 11px; color: var(--ink3, #7A807C); font-weight: 500; }
+#kidRail .kr-caret { display: none; }
+#kidRail .kr-txt.has-class .kr-sub { display: none; }
+#kidRail .cdev-label {
+  display: block; max-width: 100%; margin-top: 1px;
+  font-size: 11px; font-weight: 500; color: var(--ink3, #7A807C);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+#kidRail .kr-search { background: color-mix(in srgb, var(--paper, #fff) 70%, transparent); border-color: var(--hairline, rgba(46, 40, 34, .08)); }
+#kidRail .kr-amb { background: transparent; padding: 4px 6px 8px; }
+#kidRail .ctabs button { border-radius: 10px; height: 40px; font-weight: 600; }
+#kidRail .ctabs button:hover { background: color-mix(in srgb, var(--paper, #fff) 72%, transparent); }
+#kidRail .ctabs button.on { background: var(--paper, #fff); color: var(--ink, #2B3440); font-weight: 700; box-shadow: 0 1px 2px rgba(40, 30, 20, .08); }
+#kidRail .cdev-tools > button { border-radius: 9px; }
+#kidRail .kr-foot { border-top-color: var(--hairline, rgba(46, 40, 34, .08)); }
+
+/* 单个收起/展开三角：贴在侧栏头部右侧；隐藏后回到窗口左缘做展开把手 */
+#kidRailToggle {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ink2, #56605A);
+}
+html:not([data-kidrail="hidden"]) #kidRailToggle {
+  left: calc(var(--kidrail-w) - 34px);
+  top: calc(var(--shell-offset, 48px) + 16px);
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+}
+#kidRailToggle:hover { background: color-mix(in srgb, var(--ink, #2B3440) 8%, transparent); color: var(--ink, #2B3440); }
+html[data-kidrail="hidden"] #kidRailToggle {
+  left: 0;
+  top: calc(var(--shell-offset, 48px) + 12px);
+  width: 24px;
+  height: 48px;
+  border: 1px solid var(--hairline, rgba(46, 40, 34, .10));
+  border-left: 0;
+  border-radius: 0 12px 12px 0;
+  background: var(--paper, #fff);
+  box-shadow: 0 4px 12px rgba(70, 55, 40, .14);
+}
+html[data-kidrail="mini"] #kidRailToggle { left: calc(var(--kidrail-w) - 26px); top: calc(var(--shell-offset, 48px) + 10px); width: 22px; height: 24px; }
+#kidRailHandle { left: calc(var(--kidrail-w) - 4px); top: calc(var(--shell-offset, 48px) + 64px); bottom: 12px; }
+
+/* 全屏时侧栏是贴边悬浮卡片，三角与拖条跟着卡片位置走 */
+html.sg-fs #kidRail { top: 10px; bottom: 10px; left: 10px; border: 1px solid var(--hairline, rgba(46, 40, 34, .08)); border-radius: 24px; box-shadow: 0 18px 48px rgba(50, 35, 20, .26); }
+html.sg-fs:not([data-kidrail="hidden"]) #kidRailToggle { left: calc(10px + var(--kidrail-w) - 36px); top: 20px; width: 28px; height: 28px; border-radius: 8px; }
+html.sg-fs[data-kidrail="mini"]:not([data-kidrail="hidden"]) #kidRailToggle { left: calc(10px + var(--kidrail-w) - 28px); top: 16px; width: 22px; height: 24px; }
+html.sg-fs[data-kidrail="hidden"] #kidRailToggle { left: 0; top: 24px; }
+html.sg-fs #kidRailHandle { left: calc(10px + var(--kidrail-w) - 4px); top: 70px; bottom: 18px; }
+
+/* 主区紧贴侧栏右缘；原来的 84/112px 旧底栏留白全部收掉 */
+body.role-classroom #main { margin-left: var(--kidrail-w); padding: 12px 16px 14px; }
+html[data-kidrail="hidden"] body.role-classroom #main { margin-left: 0; }
+html.sg-fs body.role-classroom #main { margin-left: calc(var(--kidrail-w) + 18px); padding: 14px 16px 14px; }
+html.sg-fs[data-kidrail="hidden"] body.role-classroom #main { margin-left: 0; }
+body.role-classroom .kid-layer { left: var(--kidrail-w); top: var(--shell-offset, 0px); padding: 16px 24px 24px; transition: left .18s ease; }
+html[data-kidrail="hidden"] body.role-classroom .kid-layer { left: 0; }
+html.sg-fs body.role-classroom .kid-layer { left: calc(var(--kidrail-w) + 18px); top: 0; }
+html.sg-fs[data-kidrail="hidden"] body.role-classroom .kid-layer { left: 0; }
+@media (max-width: 1180px) {
+  body.role-classroom #main, body.role-classroom.kids-mode #main { padding: 12px 14px 12px; }
+}
+
+/* 3) 抽签结果（含跑马灯 / 开盲盒）：只在侧栏右侧的主区里居中，不压住侧栏 */
+body.role-classroom .kp-winner {
+  left: var(--kidrail-w);
+  top: var(--shell-offset, 0px);
+  right: 0;
+  bottom: 0;
+  transition: left .18s ease;
+}
+html[data-kidrail="hidden"] body.role-classroom .kp-winner { left: 0; }
+html.sg-fs body.role-classroom .kp-winner { left: calc(var(--kidrail-w) + 18px); top: 0; }
+html.sg-fs[data-kidrail="hidden"] body.role-classroom .kp-winner { left: 0; }
+
+/* 4) 今日展示：主区已留边距，页面自身不再叠 padding，一屏刚好不滚 */
+html.sg-desktop body.role-classroom .kid-show,
+body.role-classroom .kid-show { padding: 0; overflow: visible; }
+body.role-classroom .kid-show .ks-grid { gap: 12px; }
+body.role-classroom .kid-show > .ks-head { margin-bottom: 0; }
+
+/* 5) 小组分队：卡片/头像/标题整体收小，5 组尽量一排放下 */
+body.role-classroom .kg-grid { grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 12px; align-content: start; }
+body.role-classroom .kg-card { padding: 10px; gap: 6px; border-radius: 18px; }
+body.role-classroom .kg-card::before { height: 5px; }
+body.role-classroom .kg-hd { gap: 6px; }
+body.role-classroom .kg-ic { width: 28px; height: 28px; }
+body.role-classroom .kg-ic .ic { width: 15px; height: 15px; }
+body.role-classroom .kg-nm { font-size: 15px; line-height: 1.2; }
+body.role-classroom .kg-n { font-size: 11.5px; }
+body.role-classroom .kg-card .kg-kids { grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 6px 4px; }
+body.role-classroom .kg-kid { gap: 2px; }
+body.role-classroom .kg-kid .kw-face,
+body.role-classroom .kg-kid .kw-face-wrap,
+body.role-classroom .kg-kid .kg-face { width: clamp(40px, 3.2vw, 52px); height: clamp(40px, 3.2vw, 52px); border-width: 2px; }
+body.role-classroom .kg-kid .kw-ico { width: 44%; height: 44%; }
+body.role-classroom .kg-kn { font-size: 11.5px; line-height: 1.2; }
+body.role-classroom .kg-actions { gap: 10px; }
+body.role-classroom .kg-sel { min-height: 44px; font-size: 16px; padding: 0 12px; }
+body.role-classroom .kg-shuffle-i { width: 44px; height: 44px; }
+
+/* 6) 礼物屋：库存标签 + 卡片再紧一点，刚好一屏 */
+body.role-classroom .kgift-shell { gap: 12px; padding-top: 0; overflow: hidden; }
+body.role-classroom .kgift-shell .kp-title { font-size: var(--k-title-fs); }
+body.role-classroom .kgift-card { padding: 8px 8px 6px; }
+body.role-classroom .kgift-stock {
+  font-size: 11.5px; line-height: 1.3; font-weight: 600;
+  color: var(--ink3, #6B7570); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+body.role-classroom .kgift-shell .kgift-grid {
+  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+  gap: 12px;
+}
+/* 看我的小红花：头像挑选网格收小，22 人也两行放下、不再出滚动条 */
+body.role-classroom .kgift-kids { grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 12px; }
+body.role-classroom .kgift-kids .kgift-kid { padding: 6px 4px; gap: 2px; border-radius: 18px; }
+body.role-classroom .kgift-kids .kgift-kid .kw-face,
+body.role-classroom .kgift-kids .kgift-kid .kw-face-wrap { width: 56px; height: 56px; border-width: 2px; }
+body.role-classroom .kgift-kids .kw-ico { width: 46%; height: 46%; }
+body.role-classroom .kgift-kids .knm { font-size: 12px; line-height: 1.25; }
+html[data-theme-mode="dark"] body.role-classroom .kgift-stock { color: #B9B3D6; }
+
+/* =========================================================================
+   各页面组件 / 布局 / 卡片尺寸统一
+   目标：大屏内页共用同一套页头胶囊、同一套 18px 圆角卡片、同一套主按钮、
+   同一套 12px 网格间距与「页头—内容—底部动作」纵向结构。
+   ========================================================================= */
+body.role-classroom {
+  --k-card-r: 18px;
+  --k-card-bw: 2px;
+  --k-card-shadow: 0 5px 0 rgba(210, 190, 160, .45), 0 8px 16px rgba(80, 104, 132, .08);
+  --k-pill-shadow: 0 5px 0 rgba(110, 150, 182, .14), 0 10px 22px rgba(70, 110, 150, .10);
+  --k-title-fs: clamp(30px, 2.7vw, 38px);
+  --k-sub-fs: 15px;
+  --k-btn-h: 56px;
+  --k-btn-minw: 260px;
+  --k-btn-w: 260px;
+  --k-btn-fs: 21px;
+}
+
+/* 1) 页头统一：居中胶囊，同高 110、同字号、同圆角描边投影 */
+body.role-classroom .kp-top {
+  align-self: center;
+  width: auto;
+  max-width: 100%;
+  min-height: 110px;
+  box-sizing: border-box;
+  margin: 0 auto;
+  padding: 8px 32px 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border-width: var(--k-card-bw);
+  border-radius: 24px;
+  background: rgba(255, 255, 255, .9);
+  box-shadow: var(--k-pill-shadow);
+  text-align: center;
+}
+body.role-classroom .kp-title { font-size: var(--k-title-fs); line-height: 1.15; }
+body.role-classroom .kp-sub { margin-top: 0; font-size: var(--k-sub-fs); line-height: 1.35; }
+body.role-classroom .kgift-rule { display: none; }
+body.role-classroom .kp-styles { margin: 0; }
+body.role-classroom .kp-styles .kp-style { min-height: 36px; }
+
+/* 2) 壳布局统一：页头贴顶、内容区自适应居中、动作栏贴底 */
+body.role-classroom .kp-shell,
+body.role-classroom .kg-shell,
+body.role-classroom .kgift-shell,
+body.role-classroom .kpr-shell {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  align-content: flex-start;
+  gap: 12px;
+  padding: 0;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+body.role-classroom .kp-actions {
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 0 0 4px;
+  gap: 12px;
+}
+body.role-classroom .kg-actions { margin: 0 auto; }
+body.role-classroom .kg-grid,
+body.role-classroom .kgift-shell > .kgift-grid,
+body.role-classroom .kgift-shell > .kgift-kids,
+body.role-classroom .kpr-shell > .kpr-grid {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  align-content: center;
+  overflow: hidden auto;
+}
+body.role-classroom .kgift-shell > .kgift-grid,
+body.role-classroom .kgift-shell > .kgift-kids { overflow: hidden; }
+/* 看我的小红花：与抽签页同一套 8 列 / 104 高卡片，22 人 3 行居中 */
+body.role-classroom .kgift-shell > .kgift-kids {
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  grid-auto-rows: 104px;
+  gap: 12px;
+  align-content: center;
+  justify-content: center;
+}
+body.role-classroom .kgift-kids .kgift-kid { padding: 6px 4px; gap: 2px; }
+body.role-classroom .kgift-kids .knm { font-size: 13px; line-height: 1.2; }
+body.role-classroom .kg-grid { gap: 12px; grid-auto-rows: max-content; }
+body.role-classroom .kg-card { justify-content: flex-start; }
+body.role-classroom .kg-actions .csel {
+  width: 200px;
+  min-height: 56px;
+  height: 56px;
+  box-sizing: border-box;
+  padding: 0 16px;
+  border-radius: 18px;
+  border: 2px solid var(--line, #DDE1DB);
+  background: #fff;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+/* 3) 主按钮统一：同宽 240、同高 56、同字号 21、同圆角 */
+body.role-classroom .kp-go,
+body.role-classroom .kp-again {
+  height: var(--k-btn-h);
+  min-height: var(--k-btn-h);
+  width: var(--k-btn-w);
+  min-width: var(--k-btn-w);
+  padding: 0 24px;
+  font-size: var(--k-btn-fs);
+  line-height: 1;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  white-space: nowrap;
+  box-sizing: border-box;
+}
+body.role-classroom .kp-actions .kp-go,
+body.role-classroom .kp-actions .kp-again { min-width: var(--k-btn-w); }
+
+/* 4) 卡片统一：18px 圆角、2px 描边、同一投影与 10px 内边距 */
+body.role-classroom .kp-cell,
+body.role-classroom .kg-card,
+body.role-classroom .kgift-card,
+body.role-classroom .kpr-card,
+body.role-classroom .kgift-kid {
+  border-width: var(--k-card-bw);
+  border-radius: var(--k-card-r);
+  box-shadow: var(--k-card-shadow);
+  box-sizing: border-box;
+}
+body.role-classroom .kp-cell { border-radius: var(--k-card-r); }
+body.role-classroom #kpGrid .kp-cell { border-radius: var(--k-card-r); border-width: var(--k-card-bw); }
+body.role-classroom .kgift-card { padding: 8px 8px 6px; }
+body.role-classroom .kpr-card { padding: 6px 6px 5px; }
+
+/* 5) 今日表扬：固定 6 列 × 4 行吃满一屏，不再把第 3/4 行推出屏幕 */
+body.role-classroom .kpr-shell > .kpr-grid {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-auto-rows: minmax(0, 1fr);
+  gap: 12px;
+  overflow: hidden;
+}
+body.role-classroom .kpr-card { justify-content: flex-start; min-height: 0; }
+body.role-classroom .kpr-card .kpr-lbl { display: none; }
+
+/* 6) 今日展示：页头同为白卡胶囊 + 三列等宽 + 12px 间距 */
+body.role-classroom .kid-show { height: 100%; min-height: 0; gap: 12px; }
+body.role-classroom .kid-show > .ks-head {
+  min-height: 0;
+  padding: 6px 16px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, .9);
+  border: 2px solid #fff;
+  box-shadow: var(--k-pill-shadow);
+}
+body.role-classroom .ks-brand h1 {
+  font-family: var(--title) !important;
+  font-size: clamp(28px, 2.4vw, 36px);
+  line-height: 1.15;
+  padding: 0 4px 2px;
+  background: none;
+  color: #453C66;
+}
+body.role-classroom .ks-head-date { border-radius: 18px; }
+body[data-theme-mode="dark"].role-classroom .kid-show > .ks-head {
+  background: rgba(36, 39, 66, .92);
+  border-color: rgba(255, 255, 255, .12);
+}
+body[data-theme-mode="dark"].role-classroom .kid-show { --ks-brand-ink: #F3F1FF; }
+body.role-classroom .kid-show .ks-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+body.role-classroom .ks-col { gap: 12px; }
+body.role-classroom .ks-card {
+  border-width: var(--k-card-bw);
+  border-radius: var(--k-card-r);
+  padding: 10px 14px;
+  box-shadow: 0 5px 0 var(--ks-line, #E3E8F0), 0 10px 20px var(--ks-shadow);
+}
+body.role-classroom .ks-goal { gap: 14px; }
+body.role-classroom .ks-jar-wrap { width: clamp(88px, 7vw, 108px); }
+
+/* 7) 计时工具：与其它大屏页共用居中页头、18px 卡片、12px 间距与底部一行等高 */
+html.sg-desktop body.role-classroom[data-route="countdown"] #view,
+html.sg-desktop body.role-classroom[data-route="countdown"] #main > #view,
+body.role-classroom[data-route="countdown"] #main > #view {
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+  overflow: hidden;
+}
+body.role-classroom[data-route="countdown"] #view > .phead {
+  flex: none;
+  align-self: center;
+  width: auto;
+  max-width: 100%;
+  min-height: 110px;
+  box-sizing: border-box;
+  margin: 0 auto;
+  padding: 8px 32px 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border-radius: 24px;
+  background: rgba(255, 255, 255, .9);
+  border: 2px solid #fff;
+  box-shadow: var(--k-pill-shadow);
+  text-align: center;
+}
+body.role-classroom[data-route="countdown"] #view > .phead > div:first-child { min-width: 0; }
+body.role-classroom[data-route="countdown"] #view > .phead h1 {
+  margin: 0;
+  font-family: var(--title) !important;
+  font-size: var(--k-title-fs);
+  line-height: 1.15;
+  color: #453C66;
+  background: none;
+  box-shadow: none;
+  padding: 0;
+}
+body.role-classroom[data-route="countdown"] #view > .phead h1::before { display: none; }
+body.role-classroom[data-route="countdown"] #view > .phead .sub {
+  margin: 0;
+  font-size: var(--k-sub-fs);
+  line-height: 1.35;
+  color: #7C7394;
+}
+body.role-classroom[data-route="countdown"] #view > .phead .right { display: none; }
+body.role-classroom[data-route="countdown"] #view > .phead .chip { min-height: 24px; height: 24px; font-size: 12px; }
+body.role-classroom[data-route="countdown"] #view > .panel {
+  flex: none;
+  margin: 0;
+  border-radius: var(--k-card-r);
+  border: var(--k-card-bw) solid var(--line, #E3E8F0);
+  box-shadow: 0 5px 0 rgba(210, 190, 160, .35), 0 8px 16px rgba(80, 104, 132, .06);
+  overflow: hidden;
+}
+body.role-classroom[data-route="countdown"] .cd-setup { padding: 10px 14px; gap: 8px; }
+body.role-classroom[data-route="countdown"] .cd-field { gap: 4px; }
+body.role-classroom[data-route="countdown"] .cd-field .inp { min-height: 36px; height: 36px; border-radius: 12px; }
+body.role-classroom[data-route="countdown"] .cd-grid {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0;
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+body.role-classroom[data-route="countdown"] .cd-card {
+  min-height: 0;
+  height: auto;
+  border-radius: var(--k-card-r);
+  border-width: var(--k-card-bw);
+  box-sizing: border-box;
+}
+body.role-classroom[data-route="countdown"] .cd-custom { gap: 8px 12px; }
+body.role-classroom[data-route="countdown"] .cd-custom b { font-size: 20px; }
+body.role-classroom[data-route="countdown"] .cd-custom-row .inp {
+  width: 84px; min-height: 44px; height: 44px; font-size: 18px; border-radius: 12px;
+}
+body.role-classroom[data-route="countdown"] .cd-custom-row .btn {
+  min-height: 44px; height: 44px; padding: 0 18px; font-size: 15px; border-radius: 999px;
+}
+body.role-classroom[data-route="countdown"] .cd-save-pre {
+  min-height: 36px; height: 36px; padding: 0 14px; font-size: 13px; border-radius: 999px;
+}
+body.role-classroom[data-route="countdown"] .cd-mus {
+  min-height: 30px; height: 30px; padding: 0 12px; font-size: 13px;
+}
+
+/* 8) 关于页：与其它页同一套卡片圆角与间距 */
+body.role-classroom[data-route="about"] .about-wrap { gap: 12px; }
+body.role-classroom[data-route="about"] .panel { border-radius: 18px; }
+
+/* 10) 值日 / 签到浮层（.kid-layer）：同一套页头胶囊、8 列 104 高卡片与返回按钮 */
+body.role-classroom .kid-layer {
+  padding: 22px 28px 28px;
+  gap: 12px;
+  overflow: hidden;
+}
+body.role-classroom .kid-layer.open { display: flex; flex-direction: column; }
+body.role-classroom .kid-layer > .khd {
+  position: static;
+  flex: none;
+  align-self: center;
+  width: auto;
+  max-width: 100%;
+  min-height: 110px;
+  box-sizing: border-box;
+  margin: 0 auto;
+  padding: 8px 32px 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border: 2px solid #fff;
+  border-radius: 24px;
+  background: rgba(255, 255, 255, .9);
+  box-shadow: var(--k-pill-shadow);
+  text-align: center;
+}
+body.role-classroom .kid-layer .ktitle {
+  font-family: var(--title) !important;
+  font-size: var(--k-title-fs);
+  line-height: 1.15;
+  color: #453C66;
+  padding: 0;
+}
+body.role-classroom .kid-layer .ksub { margin: 0; font-size: var(--k-sub-fs); line-height: 1.35; color: #7C7394; }
+body.role-classroom .kid-layer > .khd > .kback {
+  position: absolute;
+  left: 28px;
+  top: 22px;
+  min-height: 56px;
+  height: 56px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  box-sizing: border-box;
+  font-size: 16px;
+  border-radius: 999px;
+}
+body.role-classroom .kid-layer > .kgrid {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  grid-auto-rows: minmax(104px, max-content);
+  gap: 12px;
+  align-content: center;
+  justify-content: center;
+  overflow: hidden auto;
+}
+body.role-classroom .kid-layer > .kgrid-duty,
+body.role-classroom .kid-layer > .kgrid-day { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+body.role-classroom .kid-layer .kcell {
+  min-height: 0;
+  padding: 6px 4px;
+  gap: 2px;
+  box-sizing: border-box;
+}
+body.role-classroom .kid-layer .kcell .kav { width: 56px; height: 56px; font-size: 24px; }
+body.role-classroom .kid-layer .kcell .knm {
+  font-family: var(--title) !important;
+  font-size: 13px;
+  line-height: 1.2;
+  font-weight: 600;
+  color: #463E61;
+}
+body.role-classroom .kid-layer .kcell .ktag { font-size: 11px; padding: 2px 8px; line-height: 1.3; }
+body.role-classroom .kid-layer .kcell .kic { width: 48px; height: 48px; }
+body.role-classroom .kid-layer .kcell .kic .ic { font-size: 40px; }
+body.role-classroom .kid-layer .kcell .kdesc { font-size: 12px; line-height: 1.25; color: #8A819F; }
+
+/* 11) 暗色模式：页头胶囊用深色表面，浅色标题与副标题保持可读 */
+body[data-theme-mode="dark"].role-classroom .kp-top,
+body[data-theme-mode="dark"].role-classroom[data-route="countdown"] #view > .phead {
+  background: rgba(44, 41, 84, .94);
+  border-color: rgba(255, 255, 255, .14);
+}
+body[data-theme-mode="dark"].role-classroom .kp-sub,
+body[data-theme-mode="dark"].role-classroom[data-route="countdown"] #view > .phead .sub { color: #C8C2E6; }
+body[data-theme-mode="dark"].role-classroom .kp-cell .kp-nm { color: #ECE9FF; }
+body[data-theme-mode="dark"].role-classroom[data-route="countdown"] #view > .panel {
+  background: rgba(44, 41, 84, .94);
+  border-color: rgba(255, 255, 255, .14);
+}
+body[data-theme-mode="dark"].role-classroom[data-route="countdown"] .cd-field .inp {
+  background: #2E2B54;
+  border-color: #4B467C;
+  color: #F1F6FF;
+}
+body[data-theme-mode="dark"].role-classroom[data-route="countdown"] .cd-field .inp::placeholder { color: #9D96BC; }
+body[data-theme-mode="dark"].role-classroom[data-route="countdown"] .cd-field .small { color: #B9B3D6; }
+
+/* 9) 矮窗口（≤780 高）：页头、按钮、卡片同步收一档，各页仍然一屏放下 */
+@media (max-height: 780px) {
+  body.role-classroom {
+    --k-title-fs: 28px;
+    --k-sub-fs: 13.5px;
+    --k-btn-h: 48px;
+    --k-btn-minw: 220px;
+    --k-btn-w: 220px;
+    --k-btn-fs: 19px;
+  }
+  body.role-classroom .kp-top,
+  body.role-classroom[data-route="countdown"] #view > .phead { min-height: 82px; padding: 4px 24px 6px; }
+  body.role-classroom .kgift-rule { display: none; }
+  body.role-classroom .kg-actions .csel { min-height: 48px; height: 48px; }
+  body.role-classroom .kpr-card .kw-face { width: 38px !important; height: 38px !important; }
+  body.role-classroom .kpr-card .kpr-nm { font-size: 15px !important; }
+  body.role-classroom .kpr-card .kpr-tags { display: none; }
+  body.role-classroom .kpr-card .kpr-n { gap: 0 4px !important; }
+  body.role-classroom[data-route="countdown"] #view > .phead .right { display: none; }
+  body.role-classroom[data-route="countdown"] .cd-setup { padding: 6px 12px; gap: 4px; }
+  body.role-classroom[data-route="countdown"] .cd-field .small { display: none; }
+  body.role-classroom[data-route="countdown"] .cd-field .inp { min-height: 32px; height: 32px; }
+  body.role-classroom[data-route="countdown"] .cd-mus { min-height: 26px; height: 26px; font-size: 12px; }
+  body.role-classroom[data-route="countdown"] .cd-card { padding: 6px 8px; gap: 2px; }
+  body.role-classroom[data-route="countdown"] .cd-card-ico { width: 40px; height: 40px; margin-bottom: 0; }
+  body.role-classroom[data-route="countdown"] .cd-card-ico svg { width: 40px; height: 40px; }
+  body.role-classroom[data-route="countdown"] .cd-card b { font-size: 28px; }
+  body.role-classroom[data-route="countdown"] .cd-card small { font-size: 12px; line-height: 1.2; }
+  body.role-classroom[data-route="countdown"] .cd-custom { padding: 6px 10px; }
+  body.role-classroom[data-route="countdown"] .cd-custom-row .inp { width: 72px; min-height: 38px; height: 38px; font-size: 16px; }
+  body.role-classroom[data-route="countdown"] .cd-custom-row .btn { min-height: 38px; height: 38px; padding: 0 14px; font-size: 14px; }
+  body.role-classroom[data-route="countdown"] .cd-save-pre { min-height: 32px; height: 32px; padding: 0 12px; font-size: 12px; }
+  body.role-classroom .kid-layer { padding: 16px 20px 20px; }
+  body.role-classroom .kid-layer > .khd { min-height: 82px; padding: 4px 24px 6px; }
+  body.role-classroom .kid-layer > .khd > .kback { left: 20px; top: 16px; height: 48px; min-height: 48px; font-size: 15px; }
+  body.role-classroom .kid-layer > .kgrid { grid-auto-rows: minmax(96px, max-content); }
+  body.role-classroom .kid-layer .kcell .kav { width: 48px; height: 48px; font-size: 20px; }
+}
+@media (max-width: 1100px) {
+  body.role-classroom .kpr-shell > .kpr-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  body.role-classroom .kgift-shell > .kgift-kids { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
+@media (max-width: 900px) {
+  body.role-classroom .kpr-shell > .kpr-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  body.role-classroom .kgift-shell > .kgift-kids { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  body.role-classroom .kid-show .ks-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* =========================================================================
+   设置中心（v2.0.9）：6 大分类 + 子项两级导航 / 独立页面总览卡片
+   ========================================================================= */
+body.role-teacher .set-hub { display: flex; flex-direction: column; gap: 8px; margin: 0 0 16px; }
+body.role-teacher .sh-cats { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+body.role-teacher .sh-cat {
+  display: flex; align-items: center; justify-content: flex-start; gap: 8px;
+  height: 48px; min-width: 0; padding: 0 12px; margin: 0; box-sizing: border-box;
+  border-radius: 16px; border: 1px solid rgba(120, 140, 175, .20);
+  background: #FFFFFF; color: #42536B;
+  font: inherit; font-size: 13px; font-weight: 600; line-height: 1;
+  text-align: left; white-space: nowrap; cursor: pointer;
+  box-shadow: 0 1px 2px rgba(24, 32, 46, .04);
+  transition: background-color .15s ease, border-color .15s ease, box-shadow .15s ease, transform .15s ease;
+}
+body.role-teacher .sh-cat:hover { border-color: rgba(120, 140, 175, .42); transform: translateY(-1px); }
+body.role-teacher .sh-cat.on { background: #FFF2F0; border-color: #F1B5AE; color: #B8483F; box-shadow: 0 2px 0 rgba(241, 181, 174, .45); }
+body.role-teacher .sh-cat-ic {
+  width: 30px; height: 30px; flex: none; display: grid; place-items: center;
+  border-radius: 10px; background: rgba(120, 140, 175, .10); color: #5A6A88;
+}
+body.role-teacher .sh-cat.on .sh-cat-ic { background: rgba(240, 69, 75, .12); color: #B8483F; }
+body.role-teacher .sh-cat-ic .ic { width: 17px; height: 17px; }
+body.role-teacher .sh-cat-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+body.role-teacher .sh-bar {
+  display: flex; align-items: center; gap: 12px; min-height: 52px; box-sizing: border-box;
+  padding: 8px 12px; border-radius: 16px; background: #FFFFFF;
+  border: 1px solid rgba(120, 140, 175, .18); box-shadow: 0 1px 2px rgba(24, 32, 46, .04);
+}
+body.role-teacher .sh-desc {
+  flex: none; display: flex; align-items: center; gap: 6px; padding-right: 12px;
+  border-right: 1px solid rgba(120, 140, 175, .18);
+  font-size: 12px; line-height: 1.4; color: #7C889E; white-space: nowrap;
+}
+body.role-teacher .sh-desc .ic { width: 14px; height: 14px; flex: none; }
+body.role-teacher .sh-items { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex: 1 1 auto; min-width: 0; }
+body.role-teacher .sh-item {
+  height: 32px; padding: 0 12px; margin: 0; box-sizing: border-box;
+  border-radius: 999px; border: 1px solid rgba(120, 140, 175, .22);
+  background: #FFFDFB; color: rgba(58, 74, 102, .92);
+  font: inherit; font-size: 13px; font-weight: 500; line-height: 1; white-space: nowrap; cursor: pointer;
+  transition: background-color .15s ease, border-color .15s ease, color .15s ease;
+}
+body.role-teacher .sh-item:hover { border-color: rgba(240, 69, 75, .45); color: #B8483F; }
+body.role-teacher .sh-item.on { background: #FFF2F0; border-color: #F1B5AE; color: #B8483F; font-weight: 600; }
+
+/* 全部是独立页面的分类：卡片总览（保育与记录 / 帮助与关于） */
+body.role-teacher .sh-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+body.role-teacher .sh-card {
+  display: flex; align-items: flex-start; gap: 12px; text-align: left;
+  padding: 16px; margin: 0; box-sizing: border-box;
+  border-radius: 18px; border: 1px solid rgba(120, 140, 175, .18); background: #FFFFFF;
+  box-shadow: 0 1px 2px rgba(24, 32, 46, .04); color: inherit; font: inherit; cursor: pointer;
+  transition: transform .15s ease, box-shadow .15s ease, border-color .15s ease;
+}
+body.role-teacher .sh-card:hover { border-color: #F1B5AE; transform: translateY(-1px); box-shadow: 0 6px 16px rgba(70, 55, 40, .08); }
+body.role-teacher .sh-card-ic {
+  width: 38px; height: 38px; flex: none; display: grid; place-items: center;
+  border-radius: 12px; background: #FFF2F0; color: #B8483F;
+}
+body.role-teacher .sh-card-ic .ic { width: 19px; height: 19px; }
+body.role-teacher .sh-card-tx { display: flex; flex-direction: column; gap: 4px; flex: 1 1 auto; min-width: 0; }
+body.role-teacher .sh-card-tx b { font-size: 14px; line-height: 1.3; color: #2B3440; font-weight: 600; }
+body.role-teacher .sh-card-tx span { font-size: 12px; line-height: 1.55; color: #7C889E; }
+body.role-teacher .sh-card-arrow { width: 16px; height: 16px; flex: none; margin-top: 2px; color: #A3AEC0; }
+
+/* 暗色 */
+body[data-theme-mode="dark"].role-teacher .sh-cat,
+body[data-theme-mode="dark"].role-teacher .sh-bar,
+body[data-theme-mode="dark"].role-teacher .sh-card {
+  background: rgba(255, 255, 255, .07); border-color: rgba(255, 255, 255, .14); color: #DCD7F0;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .24);
+}
+body[data-theme-mode="dark"].role-teacher .sh-cat:hover,
+body[data-theme-mode="dark"].role-teacher .sh-item:hover { border-color: rgba(255, 180, 172, .55); color: #FFD9D4; }
+body[data-theme-mode="dark"].role-teacher .sh-cat.on { background: rgba(255, 139, 132, .18); border-color: rgba(255, 139, 132, .45); color: #FFD9D4; box-shadow: 0 2px 0 rgba(255, 139, 132, .20); }
+body[data-theme-mode="dark"].role-teacher .sh-cat-ic { background: rgba(255, 255, 255, .08); color: #DCD7F0; }
+body[data-theme-mode="dark"].role-teacher .sh-cat.on .sh-cat-ic { background: rgba(255, 139, 132, .20); color: #FFD9D4; }
+body[data-theme-mode="dark"].role-teacher .sh-desc,
+body[data-theme-mode="dark"].role-teacher .sh-card-tx span { color: #B9B3D6; }
+body[data-theme-mode="dark"].role-teacher .sh-desc { border-right-color: rgba(255, 255, 255, .14); }
+body[data-theme-mode="dark"].role-teacher .sh-item { background: rgba(255, 255, 255, .07); border-color: rgba(255, 255, 255, .14); color: rgba(255, 255, 255, .82); }
+body[data-theme-mode="dark"].role-teacher .sh-item.on { background: rgba(232, 101, 90, .24); border-color: rgba(241, 181, 174, .56); color: #FFC9C2; }
+body[data-theme-mode="dark"].role-teacher .sh-card-ic { background: rgba(255, 139, 132, .18); color: #FFD9D4; }
+body[data-theme-mode="dark"].role-teacher .sh-card-tx b { color: #F2EFFC; }
+body[data-theme-mode="dark"].role-teacher .sh-card-arrow { color: #8E88AC; }
+
+@media (max-width: 1120px) {
+  body.role-teacher .sh-cats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  body.role-teacher .sh-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  body.role-teacher .sh-desc { display: none; }
+}
+@media (max-width: 720px) {
+  body.role-teacher .sh-cats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  body.role-teacher .sh-cards { grid-template-columns: 1fr; }
+}
+
+/* =========================================================================
+   v2.0.9 第十四轮：前后台侧栏统一 / 三行点阵时间 / 总览卡片 / 流程引导线 /
+   值日周表 / 头像编辑器 / 礼物屋直兑 / 分组 FLIP / 老虎机 & 抓娃娃
+   ========================================================================= */
+
+/* ---------- 1) 角色切换时侧栏控件不留残影 ---------- */
+body:not(.role-classroom) #kidRail,
+body:not(.role-classroom) #kidRailToggle,
+body:not(.role-classroom) #kidRailHandle,
+body:not(.role-classroom) .kid-layer { display: none !important; }
+#kidRail[hidden],
+#kidRailToggle[hidden],
+#kidRailHandle[hidden],
+#navReveal[hidden],
+#navResizer[hidden] { display: none !important; }
+
+/* 后台侧栏收起后的展开按钮：固定在左上角，真正可见可点 */
+body.role-teacher .nav-reveal {
+  position: fixed;
+  left: 12px;
+  top: calc(var(--shell-offset, 48px) + 10px);
+  z-index: 88;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 12px 0 8px;
+  border-radius: 12px;
+  border: 1px solid rgba(120, 130, 150, .24);
+  background: var(--paper, #fff);
+  color: var(--ink2, #56605A);
+  box-shadow: 0 4px 12px rgba(70, 55, 40, .12);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+body.role-teacher .nav-reveal:hover {
+  color: var(--ink, #2B3440);
+  border-color: rgba(120, 130, 150, .46);
+}
+body.role-teacher .nav-reveal .ic { width: 18px; height: 18px; }
+html[data-theme-mode="dark"] body.role-teacher .nav-reveal {
+  background: #2E2B54; border-color: rgba(255, 255, 255, .16); color: #E6E2F8;
+}
+
+/* 后台侧栏整体：与教室侧栏保持同一套暖白纸面 + 白色圆角选中态 */
+body.role-teacher #nav {
+  padding: 12px 10px 14px !important;
+  border-right: 1px solid var(--v4-nav-border, rgba(46, 40, 34, .08)) !important;
+  box-shadow: 2px 0 14px rgba(80, 100, 130, .04);
+}
+body.role-teacher #nav .brand { padding: 6px 6px 8px; }
+body.role-teacher #nav .nav-fold {
+  width: 30px; height: 30px; border-radius: 10px;
+  border: 0; background: transparent; color: var(--ink3, #8A8177);
+  box-shadow: none; opacity: .85;
+}
+body.role-teacher #nav .nav-fold:hover {
+  background: rgba(120, 110, 100, .08);
+  color: var(--ink, #2B3440);
+  transform: none;
+}
+body.role-teacher #nav .nav-item { height: 40px; min-height: 40px; }
+body.role-teacher #nav .nav-item > .ic.nav-ico-ill { width: 22px; height: 22px; padding: 0; }
+body.role-teacher #nav .nav-item > .ic.nav-ico-ill svg { width: 22px; height: 22px; }
+body.role-teacher #nav .nav-ambient {
+  margin: 2px 2px 8px;
+  padding: 10px 10px 9px;
+  border-radius: 14px;
+  background: var(--paper2, var(--v4-chip-bg, #F3F1EC));
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  font-size: 11.5px;
+  flex-wrap: nowrap;
+  row-gap: 2px;
+  overflow: hidden;
+}
+body.role-teacher #nav .nav-foot {
+  border-top: 1px solid var(--v4-nav-border, rgba(120, 120, 120, .14));
+  padding: 10px 4px 0;
+}
+body.role-teacher #nav .nav-theme-toggle {
+  height: 36px; min-height: 36px; border-radius: 999px;
+  background: var(--paper, #fff);
+  border: 1px solid rgba(76, 97, 120, .24);
+  box-shadow: 0 1px 2px rgba(24, 32, 46, .06);
+  font-size: 12.5px;
+}
+body.role-teacher #nav .foot-links { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+body.role-teacher #nav .foot-links a {
+  display: flex; align-items: center; gap: 6px;
+  min-height: 30px; padding: 0 8px; border-radius: 8px;
+  font-size: 12px; color: var(--ink3, #6B7570); text-decoration: none;
+}
+body.role-teacher #nav .foot-links a:hover { background: rgba(120, 110, 100, .08); color: var(--ink, #2B3440); }
+body.role-teacher #nav .foot-links a .ic { width: 15px; height: 15px; }
+html[data-theme-mode="dark"] body.role-teacher #nav .nav-ambient { background: rgba(255, 255, 255, .06); }
+
+/* ---------- 2) 三行点阵时间（前后台共用） ---------- */
+.sg-ambient {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  min-width: 0;
+  flex-wrap: nowrap;
+}
+.sg-ambient .amb-row { display: flex; align-items: center; min-width: 0; }
+.sg-ambient .amb-row-time { justify-content: flex-start; line-height: 1; }
+.sg-ambient .amb-row-date { font-size: 12px; font-weight: 600; color: var(--ink2, #56605A); white-space: nowrap; }
+.sg-ambient .amb-row-meta {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 2px 8px;
+  min-width: 0; font-size: 11.5px; color: var(--ink2, #56605A);
+}
+.sg-ambient .amb-row-meta .amb-place,
+.sg-ambient .amb-row-meta .amb-wx { font-size: inherit; color: inherit; min-width: 0; }
+.sg-ambient .amb-row-meta b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sg-ambient .amb-row-meta .ic { width: 14px; height: 14px; flex: none; }
+
+/* 点阵按时钟所在容器自适应大小；前后台侧栏同一档 */
+#kidRail .kr-amb .dot-clock,
+#nav .nav-ambient .dot-clock,
+.sg-ambient .dot-clock {
+  --dot: 2.2px;
+  --dotgap: .55px;
+  gap: 3.4px;
+  font-size: 0;
+  line-height: 0;
+  display: inline-flex;
+  align-items: center;
+}
+body[data-theme-mode="dark"] .sg-ambient .amb-row-date,
+body[data-theme-mode="dark"] .sg-ambient .amb-row-meta { color: #C8C2E6; }
+body[data-theme-mode="dark"] #kidRail .kr-amb .dot-clock,
+body[data-theme-mode="dark"] #nav .nav-ambient .dot-clock { color: #F4F1FF; }
+
+/* 教室侧栏环境条：三行垂直排，不要横着挤 */
+#kidRail .kr-amb .sg-ambient {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  flex-wrap: nowrap;
+  gap: 2px;
+}
+#kidRail .kr-amb .amb-row-time { margin-bottom: 1px; }
+#kidRail .kr-amb .amb-date { font-size: 12px; font-weight: 600; }
+
+/* 窄侧栏 / 图标档：只留 HH:MM 点阵（隐藏秒和冒号后两位），日期天气两行收起 */
+html[data-kidrail-meta="min"] #kidRail .kr-amb .amb-row-date,
+html[data-kidrail-meta="min"] #kidRail .kr-amb .amb-row-meta,
+html[data-kidrail="mini"] #kidRail .kr-amb .amb-row-date,
+html[data-kidrail="mini"] #kidRail .kr-amb .amb-row-meta,
+html[data-kidrail-wn="narrow"] #kidRail .kr-amb .amb-row-date,
+html[data-kidrail-wn="narrow"] #kidRail .kr-amb .amb-row-meta { display: none; }
+html[data-kidrail-meta="min"] #kidRail .kr-amb .dot-clock .dc:nth-child(n+6),
+html[data-kidrail="mini"] #kidRail .kr-amb .dot-clock .dc:nth-child(n+6),
+html[data-kidrail-wn="narrow"] #kidRail .kr-amb .dot-clock .dc:nth-child(n+6) { display: none; }
+html[data-kidrail-meta="min"] #kidRail .kr-amb .dot-clock,
+html[data-kidrail="mini"] #kidRail .kr-amb .dot-clock,
+html[data-kidrail-wn="narrow"] #kidRail .kr-amb .dot-clock {
+  --dot: 1.4px;
+  --dotgap: .28px;
+  gap: 1.5px;
+  justify-content: center;
+}
+html[data-kidrail-wn="narrow"] #kidRail .kr-amb .dot-clock { --dot: 1.2px; --dotgap: .24px; gap: 1.2px; }
+html[data-kidrail="mini"] #kidRail .kr-amb,
+html[data-kidrail-wn="narrow"] #kidRail .kr-amb { padding: 6px 2px; }
+html[data-kidrail="mini"] #kidRail .kr-amb .sg-ambient,
+html[data-kidrail-wn="narrow"] #kidRail .kr-amb .sg-ambient { align-items: center; }
+html[data-kidrail="mini"] #kidRail .kr-amb .amb-row-time,
+html[data-kidrail-wn="narrow"] #kidRail .kr-amb .amb-row-time { justify-content: center; }
+
+/* ---------- 3) 关于页：检测更新嵌在首块 hero 内 ---------- */
+body.role-teacher .about-hero .ab-update {
+  grid-column: 1 / -1;
+  margin-top: 8px;
+  border-radius: 16px;
+  border: 1px solid var(--line, #E3E8F0);
+  background: rgba(255, 255, 255, .72);
+  overflow: hidden;
+}
+body.role-teacher .about-hero .ab-update .p-h { padding: 10px 14px; }
+body.role-teacher .about-hero .ab-update .p-b { padding: 10px 14px 12px; }
+body.role-teacher .about-hero .ab-update .row { flex-wrap: wrap; gap: 8px; }
+html[data-theme-mode="dark"] body.role-teacher .about-hero .ab-update {
+  background: rgba(255, 255, 255, .06); border-color: rgba(255, 255, 255, .14);
+}
+
+/* ---------- 4) 班级总览幼儿卡片：等宽两翼、文字居中、头像完整显示 ---------- */
+body.role-classroom .kw-face,
+body.role-classroom .kw-face-wrap,
+body.role-classroom .kav,
+body.role-classroom .av {
+  box-sizing: border-box;
+}
+body.role-classroom .kw-face > img,
+body.role-classroom .kw-face > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  object-fit: cover;
+  border-radius: inherit;
+}
+body.role-classroom.kids-mode .kw-card {
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+body.role-classroom.kids-mode .kw-card .kw-c-bl,
+body.role-classroom.kids-mode .kw-card .kw-c-br {
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  position: relative;
+}
+body.role-classroom.kids-mode .kw-card .kw-c-bl { justify-self: start; }
+body.role-classroom.kids-mode .kw-card .kw-c-br { justify-self: end; cursor: pointer; }
+body.role-classroom.kids-mode .kw-card .kw-c-bl .kw-badge,
+body.role-classroom.kids-mode .kw-card .kw-c-br .kw-badge { width: 26px; height: 26px; }
+/* 花朵数量变成角标挂在花右上角，不再占用卡片列宽、也不遮花心 */
+body.role-classroom.kids-mode .kw-card .kw-c-br .kw-cnt {
+  position: absolute;
+  top: -5px;
+  right: -4px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 3px;
+  font-size: 9.5px;
+  line-height: 1;
+  box-shadow: 0 0 0 1.5px var(--paper, #fff), 0 1px 3px rgba(200, 80, 70, .22);
+  pointer-events: none;
+}
+body.role-classroom.kids-mode .kw-card .kw-c-br .kw-cnt.is-zero {
+  background: var(--paper2, #F1EFEA);
+  color: var(--ink3, #8A8177);
+  box-shadow: 0 0 0 1.5px var(--paper, #fff);
+}
+body.role-classroom.kids-mode .kw-card .kw-name {
+  grid-area: 3 / 2;
+  align-self: center;
+  justify-self: center;
+  margin: 0;
+  padding: 1px 2px;
+}
+body.role-classroom.kids-mode .kw-card.is-absent { opacity: .82; }
+body.role-classroom .kw-c-br .b-flower.is-hollow,
+body.role-classroom .kw-c-bl .b-att.is-empty { opacity: .55; }
+body.role-classroom .kw-c-br .b-flower.is-hollow .kw-ico,
+body.role-classroom .kw-c-bl .b-att.is-empty .kw-ico { filter: grayscale(.2); }
+body.role-classroom .kw-att .b-att.is-empty { box-shadow: inset 0 0 0 1.5px rgba(120, 130, 150, .35); }
+
+/* 今日表扬横带：允许随窗口自然换行，不出现纵向滚动条 */
+body.role-classroom .kw-strip {
+  flex-wrap: wrap;
+  height: auto;
+  max-height: none;
+  overflow: visible;
+  padding: 8px 14px;
+  row-gap: 6px;
+  align-content: center;
+}
+body.role-classroom .kw-strip-kid { flex: 0 0 auto; }
+body.role-classroom .kw-grid { flex: 1 1 auto; min-height: 0; }
+
+/* 今日展示：整页一屏，绝不出现滚动条；一日流程引导线由 SVG 画在卡片内部 */
+body.role-classroom .kid-show { height: 100%; min-height: 0; overflow: hidden; }
+body.role-classroom .kid-show .ks-grid { flex: 1 1 auto; min-height: 0; overflow: hidden; }
+body.role-classroom .kid-show .ks-col { min-height: 0; overflow: hidden; }
+body.role-classroom .kid-show .ks-card { overflow: hidden; }
+body.role-classroom .kid-show .ks-tl {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+body.role-classroom .kid-show .ks-tl-track {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 4px;
+  padding: 4px 0 6px;
+  overflow: visible;
+}
+body.role-classroom .kid-show .ks-tl-track::before { display: none; content: none; }
+body.role-classroom .kid-show .ks-tl-guide {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  pointer-events: none;
+  overflow: visible;
+}
+body.role-classroom .kid-show .ks-stop {
+  position: relative;
+  z-index: 1;
+  flex: 0 0 auto;
+  width: 88px;
+  min-width: 0;
+}
+body.role-classroom .kid-show .ks-tl-guide path {
+  fill: none;
+  stroke: #F2B7AE;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: .9;
+}
+body.role-classroom .kid-show .ks-stop-dot {
+  position: relative;
+  z-index: 1;
+  background: var(--paper, #fff);
+}
+body.role-classroom .kid-show .ks-stop-dot .ks-stop-ill,
+body.role-classroom .kid-show .ks-stop-dot .ks-stop-ill svg { display: block; width: 100%; height: 100%; }
+body.role-classroom .kid-show .ks-now-line { flex: none; }
+
+/* ---------- 5) 礼物屋：卡片可点直接兑换 ---------- */
+body.role-classroom .kgift-card.is-actionable { cursor: pointer; }
+body.role-classroom .kgift-card.is-actionable:hover,
+body.role-classroom .kgift-card.is-actionable:focus-visible {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 0 rgba(210, 190, 160, .45), 0 12px 22px rgba(80, 104, 132, .12);
+  outline: none;
+}
+body.role-classroom .kgift-card.is-actionable.ok {
+  border-color: #F3B5AF;
+  box-shadow: 0 5px 0 rgba(240, 69, 75, .16), 0 10px 20px rgba(240, 69, 75, .10);
+}
+body.role-classroom .kgift-card.is-actionable.ok .kgift-msg { color: #C8483F; font-weight: 700; }
+body.role-classroom .kgift-card.is-actionable.disabled { cursor: pointer; opacity: .78; }
+
+/* ---------- 6) 头像编辑器：240 预览、滑块与旋转按钮整齐一行 ---------- */
+.av-ed .av-ed-stage {
+  position: relative;
+  width: 240px; height: 240px;
+  margin: 0 auto;
+  border-radius: 20px;
+  overflow: hidden;
+  background: #F3F1EC;
+}
+.av-ed .av-ed-stage video,
+.av-ed .av-ed-canvas {
+  position: absolute; inset: 0;
+  width: 240px; height: 240px;
+  object-fit: cover;
+  border-radius: 20px;
+}
+.av-ed .av-ed-canvas { cursor: grab; touch-action: none; }
+.av-ed .av-ed-canvas:active { cursor: grabbing; }
+.av-ed .av-ed-controls { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.av-ed .av-ed-ctl-row {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) 52px auto auto;
+  align-items: center;
+  gap: 8px;
+}
+.av-ed .av-ed-ctl-row input[type="range"] { width: 100%; min-width: 0; }
+.av-ed .av-ed-val { font-size: 12px; font-weight: 700; color: var(--ink2); text-align: right; font-variant-numeric: tabular-nums; }
+.av-ed .av-ed-ctl-row .btn { min-height: 32px; height: 32px; padding: 0 10px; font-size: 12.5px; white-space: nowrap; }
+.av-ed .av-ed-hint { font-size: 12px; color: var(--ink3); line-height: 1.5; }
+.av-ed .av-ed-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; margin-top: 12px; }
+
+/* ---------- 7) 分组：FLIP 动画期间停用入场关键帧，避免错位 ---------- */
+body.role-classroom .kg-shell.kg-flip .kg-kid,
+body.role-classroom .kg-shell.kg-flip .kg-card,
+body.role-classroom .kg-shell.kg-flip .kg-kid > * { animation: none !important; }
+body.role-classroom .kg-shell.kg-flip .kg-kid { transition: none; }
+body.role-classroom .kg-kid { will-change: transform; }
+body.role-classroom .kg-card { will-change: transform; }
+
+/* ---------- 8) 值日安排：周表格可交互 ---------- */
+body .duty-week-panel .p-b { overflow: hidden; }
+body .duty-week-scroll { overflow-x: auto; }
+body .duty-week-tbl {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+  min-width: 760px;
+}
+body.role-teacher .duty-week-tbl th,
+body.role-teacher .duty-week-tbl td {
+  border-bottom: 1px solid var(--line-soft, #ECEAE4);
+  padding: 6px 6px;
+  vertical-align: middle;
+  text-align: center;
+  box-sizing: border-box;
+}
+body.role-teacher .duty-week-tbl thead th {
+  padding: 8px 6px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink2, #56605A);
+  background: #FAF8F4;
+  white-space: nowrap;
+}
+body.role-teacher .duty-week-tbl thead th small {
+  display: block;
+  margin-top: 2px;
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--ink3, #8A8F98);
+}
+body.role-teacher .duty-week-tbl thead th.is-today { background: #FFF2F0; color: #B8483F; }
+body .duty-week-tbl th.dwk-th-name { width: 128px; text-align: left; padding-left: 12px; }
+body .dwk-name {
+  text-align: left !important;
+  padding-left: 10px !important;
+}
+body .dwk-name > div,
+body .dwk-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+body .dwk-name > div { flex-direction: column; align-items: flex-start; gap: 1px; min-width: 0; }
+body .dwk-ico {
+  width: 30px; height: 30px; flex: none;
+  display: grid; place-items: center;
+  border-radius: 10px;
+  background: #FFF2F0; color: #B8483F;
+}
+body .dwk-ico .ic { width: 16px; height: 16px; }
+body .dwk-name b { font-size: 13px; color: var(--ink, #2B3440); white-space: nowrap; }
+body .dwk-name small { font-size: 10.5px; color: #B4741B; white-space: nowrap; }
+body .dwk-td { height: 62px; padding: var(--dwk-td-py, 4px) var(--dwk-td-px, 4px) !important; }
+body .dwk-td.is-today { background: rgba(255, 242, 240, .45); }
+body .dwk-add {
+  width: 100%; height: 44px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  border-radius: 12px;
+  border: 1.5px dashed rgba(120, 140, 175, .32);
+  background: transparent; color: var(--ink3, #7C889E);
+  font: inherit; font-size: 12px; cursor: pointer;
+  transition: border-color .15s ease, color .15s ease, background-color .15s ease;
+}
+body .dwk-add:hover { border-color: #F1B5AE; color: #B8483F; background: #FFF7F5; }
+body .dwk-add .ic { width: 14px; height: 14px; }
+body .dwk-off { font-size: 11px; color: #A8B0BE; }
+body .dwk-cell {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 4px; min-height: 54px; padding: 4px 2px;
+  border-radius: 12px;
+  background: #FFFFFF;
+  border: 1px solid rgba(120, 140, 175, .16);
+  box-sizing: border-box;
+}
+body .dwk-cell.done { background: #F3FBF5; border-color: #CBE7D4; }
+body .dwk-who { display: flex; align-items: center; gap: 4px; max-width: 100%; min-width: 0; }
+body .dwk-who .av { width: 24px; height: 24px; font-size: 11px; flex: none; }
+body .dwk-who b { font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+body .dwk-acts { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 3px; }
+body .dwk-chip {
+  display: inline-flex; align-items: center; gap: 2px;
+  font-size: 10.5px; font-weight: 700; color: #2F8E5C; white-space: nowrap;
+}
+body .dwk-chip .ic { width: 12px; height: 12px; }
+body .dwk-btn {
+  height: 24px; padding: 0 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(120, 140, 175, .22);
+  background: #FFFFFF; color: var(--ink2, #56605A);
+  font: inherit; font-size: 10.5px; font-weight: 600; line-height: 1;
+  white-space: nowrap; cursor: pointer;
+}
+body .dwk-btn.primary { background: #FFF2F0; border-color: #F1B5AE; color: #B8483F; }
+body .dwk-btn.ghost { background: transparent; }
+body .dwk-btn:hover { border-color: #F1B5AE; color: #B8483F; }
+body .dwk-row-off .dwk-name { opacity: .55; }
+html[data-theme-mode="dark"] body .duty-week-tbl thead th { background: rgba(255, 255, 255, .06); color: #DCD7F0; }
+html[data-theme-mode="dark"] body .duty-week-tbl thead th.is-today { background: rgba(255, 139, 132, .18); color: #FFD9D4; }
+html[data-theme-mode="dark"] body .dwk-td { border-color: rgba(255, 255, 255, .10); }
+html[data-theme-mode="dark"] body .dwk-name b { color: #F2EFFC; }
+html[data-theme-mode="dark"] body .dwk-cell,
+html[data-theme-mode="dark"] body .dwk-btn { background: rgba(255, 255, 255, .07); border-color: rgba(255, 255, 255, .14); color: #DCD7F0; }
+html[data-theme-mode="dark"] body .dwk-cell.done { background: rgba(72, 160, 110, .16); border-color: rgba(120, 200, 150, .35); }
+html[data-theme-mode="dark"] body .dwk-btn.primary { background: rgba(255, 139, 132, .18); border-color: rgba(255, 139, 132, .45); color: #FFD9D4; }
+
+/* 教室大屏一屏显示：值日规则只留奖励条，解释文字放后台看 */
+body.role-classroom .duty-rules-extra { display: none; }
+body .duty-rules-panel { margin-top: 16px; }
+body.role-classroom .duty-rules-panel { margin-top: 12px; }
+
+/* ---------- 9) 抽签：老虎机 / 抓娃娃新舞台（只保留跑马灯、老虎机、抓娃娃） ---------- */
+body.role-classroom .kp-stage.ps-stage {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 0;
+  flex: 1 1 auto;
+  padding: 8px 12px;
+  box-sizing: border-box;
+}
+.ps-stage .ps-face {
+  display: block;
+  border-radius: 50%;
+  overflow: hidden;
+  background: #F3F1EC;
+  flex: none;
+  box-sizing: border-box;
+}
+.ps-stage .ps-face .ps-av,
+.ps-stage .ps-face .av {
+  display: flex; align-items: center; justify-content: center;
+  width: 100%; height: 100%;
+  border-radius: 50%;
+  font-size: 20px; font-weight: 700; color: #fff;
+  overflow: hidden; box-sizing: border-box;
+}
+.ps-stage .ps-face img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+
+/* 老虎机：一个大圆角机台，内部三列单行视口，每格只有 1 个头像 + 名字，一屏内放得下 */
+.ps-slot {
+  --psh: 108px;
+  position: relative;
+  display: block;
+  gap: 0;
+  width: min(520px, 100%);
+  max-width: 100%;
+  padding: 16px 18px;
+  box-sizing: border-box;
+  border-radius: 26px;
+  border: 3px solid #FFE0DA;
+  background: linear-gradient(180deg, #FFFFFF 0%, #FFF8F4 100%);
+  box-shadow: 0 8px 0 rgba(240, 170, 160, .28), 0 16px 30px rgba(180, 100, 90, .10);
+}
+.ps-slot-reels {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  height: calc(var(--psh) + 12px);
+  overflow: hidden;
+  padding: 6px;
+  box-sizing: border-box;
+  border-radius: 20px;
+  background: rgba(255, 241, 236, .7);
+}
+.ps-reel {
+  position: relative;
+  height: var(--psh);
+  overflow: hidden;
+  border-radius: 14px;
+  background: #FFFFFF;
+  box-shadow: inset 0 6px 10px rgba(80, 60, 40, .06), inset 0 -6px 10px rgba(80, 60, 40, .06);
+}
+.ps-strip {
+  display: flex;
+  flex-direction: column;
+  transform: translateY(0);
+  will-change: transform;
+}
+.ps-slot-cell {
+  height: var(--psh);
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  box-sizing: border-box;
+  padding: 4px;
+}
+.ps-slot-cell .ps-face { width: 62px; height: 62px; border: 2px solid #FFE0DA; }
+.ps-slot-cell .ps-face .ps-av { font-size: 22px; }
+.ps-slot-nm {
+  max-width: 100%;
+  font-size: 12px; font-weight: 700; color: #463E61; line-height: 1.2;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.ps-slot-aim {
+  position: absolute;
+  left: 50%; top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(500px, calc(100% - 28px));
+  height: calc(var(--psh, 108px) + 22px);
+  border-radius: 20px;
+  border: 2px dashed rgba(240, 69, 75, .28);
+  pointer-events: none;
+}
+.ps-run-slot.ps-hit .ps-slot { border-color: #FFB3A8; box-shadow: 0 8px 0 rgba(240, 140, 130, .38), 0 18px 34px rgba(200, 100, 90, .16); }
+.ps-run-slot.ps-hit .ps-reel { animation: psReelBounce .46s cubic-bezier(.25,1.5,.4,1) both; }
+@keyframes psReelBounce {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.045); }
+  100% { transform: scale(1); }
+}
+
+/* 抓娃娃：机台内小爪子横移 → 下绳 → 夹起 → 送进出口，尺寸小、不裁切 */
+.ps-claw {
+  position: relative;
+  width: min(840px, 100%);
+  max-width: 100%;
+  height: clamp(250px, 42vh, 340px);
+  border-radius: 24px;
+  border: 3px solid #DCEBFF;
+  background: linear-gradient(180deg, #F7FBFF 0%, #FFFFFF 62%, #FFF9F2 100%);
+  box-shadow: 0 8px 0 rgba(160, 190, 230, .24), 0 16px 30px rgba(100, 130, 180, .10);
+  overflow: hidden;
+  box-sizing: border-box;
+}
+.ps-claw-rail {
+  position: absolute;
+  left: 22px; right: 62px; top: 12px;
+  height: 8px;
+  border-radius: 999px;
+  background: #D9E6FA;
+  box-shadow: inset 0 1px 2px rgba(70, 100, 140, .14);
+}
+.ps-claw-arm {
+  --ax: 0px;
+  --rope: 22px;
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  width: 64px;
+  margin-left: -32px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  z-index: 3;
+  transform: translateX(var(--ax));
+  transition: transform .55s cubic-bezier(.25, .8, .3, 1);
+  pointer-events: none;
+}
+.ps-claw-rope {
+  display: block;
+  width: 4px;
+  height: var(--rope);
+  border-radius: 999px;
+  background: linear-gradient(180deg, #A9BEDD, #7E99C2);
+  transition: height .55s cubic-bezier(.25, .8, .3, 1);
+}
+.ps-claw-grip {
+  position: relative;
+  width: 42px;
+  height: 26px;
+  flex: none;
+}
+.ps-claw-grip i {
+  position: absolute;
+  top: 4px;
+  width: 5px;
+  height: 22px;
+  border-radius: 4px;
+  background: #F0897D;
+  transform-origin: top center;
+  transition: transform .28s ease;
+}
+.ps-claw-grip i:nth-child(1) { left: 8px; transform: rotate(24deg); }
+.ps-claw-grip i:nth-child(2) { right: 8px; transform: rotate(-24deg); }
+.ps-claw-arm.is-closed .ps-claw-grip i:nth-child(1),
+.ps-claw-arm.is-open .ps-claw-grip i:nth-child(1) { transform: rotate(8deg); }
+.ps-claw-arm.is-closed .ps-claw-grip i:nth-child(2),
+.ps-claw-arm.is-open .ps-claw-grip i:nth-child(2) { transform: rotate(-8deg); }
+.ps-claw-arm.is-closed .ps-claw-grip i { background: #F26B5E; }
+.ps-claw-pit {
+  position: absolute;
+  left: 0; right: 0; bottom: 12px;
+  padding: 0 76px 0 16px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: center;
+  align-content: flex-end;
+  gap: 8px 10px;
+  max-height: calc(100% - 58px);
+  overflow: hidden;
+  z-index: 2;
+}
+.ps-claw-doll {
+  position: relative;
+  width: 58px;
+  height: 72px;
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  transition: transform .55s cubic-bezier(.25, .8, .3, 1), opacity .3s ease;
+  will-change: transform;
+  z-index: 1;
+}
+.ps-claw-doll .ps-face { width: 46px; height: 46px; border: 2px solid #E3EEFF; background: #fff; }
+.ps-claw-doll .ps-face .ps-av { font-size: 17px; }
+.ps-claw-doll.is-grab { z-index: 4; }
+.ps-claw-nm {
+  font-size: 11px; font-weight: 600; color: #4C5570; line-height: 1.2;
+  max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.ps-claw-drop {
+  position: absolute;
+  right: 14px; bottom: 14px;
+  width: 58px; height: 58px;
+  display: grid; place-items: center;
+  border-radius: 16px;
+  border: 2px dashed #A9C0E2;
+  background: #FFFFFF;
+  color: #7E99C2;
+  z-index: 1;
+}
+.ps-claw-drop .ic { width: 26px; height: 26px; }
+.ps-claw-drop.is-on { border-color: #F2A69B; color: #E8645A; background: #FFF4F1; animation: psDropPulse .42s ease both; }
+@keyframes psDropPulse { 0% { transform: scale(1); } 50% { transform: scale(1.1); } 100% { transform: scale(1); } }
+
+html[data-theme-mode="dark"] .ps-slot { background: linear-gradient(180deg, #2F2C58 0%, #29264E 100%); border-color: rgba(255, 160, 150, .32); }
+html[data-theme-mode="dark"] .ps-slot-reels { background: rgba(255, 255, 255, .05); }
+html[data-theme-mode="dark"] .ps-reel { background: #353263; }
+html[data-theme-mode="dark"] .ps-slot-nm { color: #F1EEFF; }
+html[data-theme-mode="dark"] .ps-claw { background: linear-gradient(180deg, #2D3158 0%, #29264E 65%, #2B2748 100%); border-color: rgba(160, 190, 240, .28); }
+html[data-theme-mode="dark"] .ps-claw-rail { background: #505A92; }
+html[data-theme-mode="dark"] .ps-claw-nm { color: #E7E3FA; }
+html[data-theme-mode="dark"] .ps-claw-drop { background: #353263; border-color: #5B679C; color: #B7C3E8; }
+html[data-theme-mode="dark"] .ps-claw-doll .ps-face { border-color: #5B679C; background: #353263; }
+
+/* 减少动态：舞台仍可见，动画即时完成 */
+@media (prefers-reduced-motion: reduce) {
+  .ps-run-slot.ps-hit .ps-reel,
+  .ps-claw-drop.is-on { animation: none; }
+  .ps-claw-arm, .ps-claw-rope, .ps-claw-doll { transition-duration: .01s; }
+}
+
+/* 矮窗口适配：抽签机台与娃娃一起收一档，始终留出底部按钮 */
+@media (max-height: 780px) {
+  .ps-slot { --psh: 92px; padding: 12px 14px; }
+  .ps-slot-reels { height: calc(var(--psh) + 12px); }
+  .ps-slot-cell .ps-face { width: 52px; height: 52px; }
+  .ps-slot-aim { height: calc(var(--psh) + 22px); }
+  .ps-claw { height: clamp(220px, 40vh, 290px); }
+  .ps-claw-doll { width: 50px; height: 62px; }
+  .ps-claw-doll .ps-face { width: 38px; height: 38px; }
+  .ps-claw-pit { bottom: 8px; gap: 6px 8px; }
+  .ps-claw-drop { width: 50px; height: 50px; right: 10px; bottom: 10px; }
+  .ps-claw-rail { right: 56px; }
+}
+
+/* ---------- 10) 教室侧栏底部恢复「后台」入口，与其余底部按钮同一套排版 ---------- */
+#kidRail #sgStatus {
+  display: flex;
+  position: static;
+  width: 100%;
+  height: 36px;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 11px;
+  background: transparent !important;
+  box-shadow: none !important;
+  overflow: hidden;
+}
+#kidRail .kr-foot .cdevtag .cdev-label { display: none !important; }
+#kidRail #sgStatus .sgs-switch {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  width: 100%;
+  height: 36px;
+  padding: 0 12px;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--ink2, #56605A);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1;
+  text-align: left;
+  white-space: nowrap;
+  box-shadow: none;
+  cursor: pointer;
+}
+#kidRail #sgStatus .sgs-switch:hover { background: var(--paper2, #ECEDEA); color: var(--ink, #2B3440); }
+#kidRail #sgStatus .sgs-switch .ic { width: 18px; height: 18px; flex: none; opacity: .8; }
+#kidRail #sgStatus .sgs-switch > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------- 11) 后台外壳与教室外壳统一：贴边侧栏 + 无描边主区 ---------- */
+body.role-teacher .app {
+  padding: 0 !important;
+  gap: 0 !important;
+}
+body.role-teacher #nav {
+  margin: 0 !important;
+  height: 100% !important;
+  border: 0 !important;
+  border-right: 1px solid var(--hairline, rgba(46, 40, 34, .10)) !important;
+  border-radius: 0 !important;
+  background: var(--paper, #FFFFFF) !important;
+  box-shadow: none !important;
+  padding: 12px 10px 12px !important;
+}
+body.role-teacher .main {
+  margin: 0 !important;
+  height: 100% !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  padding: 18px 24px 24px !important;
+}
+body.role-teacher .main::before { display: none !important; content: none !important; }
+/* 后台侧栏收起：有页面标题栏的页面用标题栏左侧按钮展开（不叠浮动「菜单」）；
+   没有标题栏的关于/帮助页才显示左上角浮动按钮，并由主区让出它的位置 */
+html.nav-hidden body.role-teacher .main { padding-left: 24px !important; }
+html.nav-hidden body.role-teacher:not(.chrome-on) .main { padding-left: 104px !important; }
+body.role-teacher.chrome-on #navReveal { display: none !important; }
+body.role-teacher #navResizer { left: calc(var(--nav-w, var(--nav-w-auto, 228px)) - 6px); top: var(--shell-offset, 48px); }
+
+/* 品牌区：与教室侧栏同一枚手捧晨光 logo + 两行标题，不再旋转/贴纸投影 */
+body.role-teacher #nav .brand {
+  padding: 6px 6px 8px !important;
+  gap: 10px !important;
+  align-items: center !important;
+  background: transparent !important;
+}
+body.role-teacher #nav .brand .logo {
+  width: 36px !important; height: 36px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 11px !important;
+  background: transparent !important;
+  background-image: none !important;
+  box-shadow: none !important;
+  transform: none !important;
+  overflow: hidden !important;
+  display: grid !important;
+  place-items: center !important;
+  flex: none;
+}
+body.role-teacher #nav .brand .logo .bk-logo {
+  display: block;
+  width: 100% !important; height: 100% !important;
+  border: 0 !important;
+  border-radius: 11px !important;
+  object-fit: contain !important;
+  box-shadow: none !important;
+}
+body.role-teacher #nav .brand-text { min-width: 0; }
+body.role-teacher #nav .brand-text b {
+  display: block;
+  font-family: var(--title, inherit) !important;
+  font-size: 17px !important;
+  font-weight: 700 !important;
+  line-height: 1.25 !important;
+  color: var(--ink, #2B3440) !important;
+  letter-spacing: .02em;
+}
+body.role-teacher #nav .brand-text small {
+  display: block;
+  margin-top: 1px;
+  font-size: 11.5px !important;
+  font-weight: 500;
+  color: var(--ink3, #7C889E) !important;
+  letter-spacing: .01em;
+}
+body.role-teacher #nav .brand .nav-fold {
+  width: 30px !important; height: 30px !important;
+  min-width: 30px;
+  margin-left: auto;
+  border: 0 !important;
+  border-radius: 9px !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--ink3, #7C889E) !important;
+  opacity: 1 !important;
+}
+body.role-teacher #nav .brand .nav-fold:hover {
+  background: var(--paper2, #F1EFEA) !important;
+  color: var(--ink, #2B3440) !important;
+  box-shadow: none !important;
+  transform: none !important;
+}
+
+/* 分组标题：细字低调，不再画彩底胶囊 */
+body.role-teacher #nav .nav-sec {
+  margin: 10px 4px 4px !important;
+  padding: 0 4px !important;
+  height: auto !important;
+  min-height: 18px !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  letter-spacing: .08em !important;
+  color: var(--ink3, #9AA3B0) !important;
+  justify-content: flex-start !important;
+  gap: 0 !important;
+}
+body.role-teacher #nav .nav-sec::after { display: none !important; content: none !important; }
+body.role-teacher #nav .nav-sec > span,
+body.role-teacher #nav .nav-sec span {
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--ink3, #9AA3B0) !important;
+  font-weight: 700 !important;
+  letter-spacing: .08em !important;
+}
+
+/* 导航项：暖白纸面 + 白色圆角选中卡，与教室侧栏同一套 */
+body.role-teacher #nav .nav-item {
+  height: 40px !important;
+  min-height: 40px !important;
+  margin: 1px 0 !important;
+  padding: 0 12px !important;
+  gap: 10px !important;
+  border: 0 !important;
+  border-radius: 12px !important;
+  background: transparent !important;
+  background-image: none !important;
+  color: var(--ink2, #56605A) !important;
+  font-family: inherit !important;
+  font-size: 14px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0 !important;
+  box-shadow: none !important;
+  transform: none !important;
+  transition: background-color .15s ease, color .15s ease, box-shadow .15s ease !important;
+}
+body.role-teacher #nav .nav-item:hover {
+  background: var(--paper2, #F3F1EC) !important;
+  background-image: none !important;
+  color: var(--ink, #2B3440) !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  transform: none !important;
+}
+body.role-teacher #nav .nav-item.on,
+body.role-teacher #nav .nav-item.on:hover {
+  background: var(--paper, #FFFFFF) !important;
+  background-image: none !important;
+  color: var(--ink, #2B3440) !important;
+  border: 0 !important;
+  font-weight: 700 !important;
+  box-shadow: 0 1px 2px rgba(40, 30, 20, .07), inset 0 0 0 1px rgba(120, 100, 80, .08) !important;
+  transform: none !important;
+}
+body.role-teacher #nav .nav-item.on::before,
+body.role-teacher #nav .nav-item.on::after { display: none !important; content: none !important; }
+body.role-teacher #nav .nav-item > .ic.nav-ico {
+  width: 22px !important; height: 22px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  background-image: none !important;
+  box-shadow: none !important;
+  color: inherit !important;
+  opacity: .85 !important;
+  transform: none !important;
+  font-size: 22px !important;
+  display: inline-grid !important;
+  place-items: center !important;
+}
+body.role-teacher #nav .nav-item > .ic.nav-ico > svg { width: 22px !important; height: 22px !important; }
+body.role-teacher #nav .nav-item:hover > .ic.nav-ico { transform: none !important; background: transparent !important; }
+body.role-teacher #nav .nav-item.on > .ic.nav-ico {
+  background: transparent !important;
+  background-image: none !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  color: inherit !important;
+  opacity: 1 !important;
+}
+body.role-teacher #nav .nav-item > .ic.nav-ico-ill {
+  width: 22px !important; height: 22px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  background-image: none !important;
+  box-shadow: none !important;
+}
+body.role-teacher #nav .nav-item > .ic.nav-ico-ill > svg { width: 22px !important; height: 22px !important; }
+body.role-teacher #nav .nav-item.on .nav-ico-ill {
+  background: transparent !important;
+  background-image: none !important;
+  box-shadow: none !important;
+}
+
+/* 环境条与底部区域 */
+body.role-teacher #nav .nav-ambient {
+  margin: 2px 2px 8px !important;
+  padding: 10px 10px 9px !important;
+  border-radius: 14px !important;
+  background: var(--paper2, #F3F1EC) !important;
+  opacity: 1 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  flex-wrap: nowrap !important;
+  gap: 2px !important;
+}
+body.role-teacher #nav .nav-foot {
+  border-top: 1px solid var(--hairline, rgba(46, 40, 34, .10)) !important;
+  padding: 10px 4px 0 !important;
+  margin-top: auto !important;
+}
+body.role-teacher #nav .nav-foot-info { color: var(--ink3, #8A8177) !important; }
+body.role-teacher #nav .nav-theme-toggle {
+  height: 36px !important;
+  min-height: 36px !important;
+  margin-top: 8px !important;
+  padding: 0 12px !important;
+  border: 1px solid rgba(76, 97, 120, .24) !important;
+  border-radius: 999px !important;
+  background: var(--paper, #FFFFFF) !important;
+  background-image: none !important;
+  box-shadow: 0 1px 2px rgba(24, 32, 46, .06) !important;
+  color: var(--ink2, #56605A) !important;
+  font-weight: 600 !important;
+  justify-content: flex-start !important;
+  gap: 8px !important;
+}
+body.role-teacher #nav .nav-theme-toggle:hover {
+  background: var(--paper, #FFFFFF) !important;
+  border-color: rgba(76, 97, 120, .46) !important;
+  color: var(--ink, #2B3440) !important;
+  box-shadow: 0 1px 2px rgba(24, 32, 46, .08) !important;
+  transform: none !important;
+}
+body.role-teacher #nav .nav-theme-toggle .ic { width: 16px !important; height: 16px !important; }
+
+/* 教师紧凑图标档：保留图标居中，隐藏文字 */
+html.nav-compact body.role-teacher #nav .brand { justify-content: center !important; }
+html.nav-compact body.role-teacher #nav .nav-item { justify-content: center !important; padding: 0 !important; }
+html.nav-compact body.role-teacher #nav .nav-theme-toggle { justify-content: center !important; padding: 0 !important; }
+
+/* 后台暗色下导航底部细线/主题胶囊 */
+html[data-theme-mode="dark"] body.role-teacher #nav .nav-theme-toggle {
+  background: rgba(255, 255, 255, .07);
+  border-color: rgba(255, 255, 255, .14);
+  color: #E6E2F8;
+}
+
+/* =========================================================================
+   v2.0.9 第十五轮：小窗口 / 矮窗口下的桌面适配
+   今日展示：始终三列一屏，不再出现半屏滚动；流程单行时画直线，窄窗自动缩排
+   ========================================================================= */
+html.sg-desktop body.role-classroom .kid-show,
+body.role-classroom .kid-show {
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+body.role-classroom .kid-show .ks-grid {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+body.role-classroom .kid-show .ks-col {
+  grid-column: auto;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  gap: 12px;
+}
+body.role-classroom .kid-show .ks-card { min-height: 0; }
+
+/* 矮窗口（≤800 高）：页头、流程、卡片同步收一档；生日/节气卡保留完整信息 */
+@media (max-height: 800px) {
+  body.role-classroom .kid-show .ks-head { min-height: 0; padding: 4px 14px; }
+  body.role-classroom .kid-show .ks-head h1 { font-size: 26px; }
+  body.role-classroom .kid-show .ks-card { padding: 8px 12px; }
+  body.role-classroom .kid-show .ks-card-head { margin-bottom: 4px; gap: 7px; }
+  body.role-classroom .kid-show .ks-card-ico { width: 30px; height: 30px; border-radius: 10px; }
+  body.role-classroom .kid-show .ks-card-ico svg { width: 16px; height: 16px; }
+  body.role-classroom .kid-show .ks-card-head h2 { font-size: 15px; }
+  body.role-classroom .kid-show .ks-stop { width: 76px; }
+  body.role-classroom .kid-show .ks-stop-dot { width: 36px; height: 36px; }
+  body.role-classroom .kid-show .ks-tl-track { padding: 2px 0 4px; gap: 4px 1px; }
+  body.role-classroom .kid-show .ks-bday-cheer { display: none; }
+  body.role-classroom .kid-show .ks-bday-list { max-height: none; gap: 2px; }
+  body.role-classroom .kid-show .ks-brow { padding: 1px 6px; gap: 6px; border-radius: 11px; }
+  body.role-classroom .kid-show .ks-bav { width: 25px; height: 25px; font-size: 11.5px; }
+  body.role-classroom .kid-show .ks-brow-main { line-height: 1.15; }
+  body.role-classroom .kid-show .ks-brow-main b { font-size: 13px; line-height: 1.15; }
+  body.role-classroom .kid-show .ks-brow-main span { font-size: 10.5px; line-height: 1.15; }
+  body.role-classroom .kid-show .ks-brow-badge { padding: 1px 6px; font-size: 9.5px; line-height: 1.3; }
+  body.role-classroom .kid-show .ks-fest-hero { gap: 8px; }
+  body.role-classroom .kid-show .ks-fest-ring { width: 50px; height: 50px; padding: 4px; }
+  body.role-classroom .kid-show .ks-fest-ring b { font-size: 18px; }
+  body.role-classroom .kid-show .ks-fest-ring small { font-size: 9.5px; }
+  body.role-classroom .kid-show .ks-fest-name { font-size: 17px; }
+  body.role-classroom .kid-show .ks-fest-date { font-size: 11px; }
+  body.role-classroom .kid-show .ks-fest-tip { display: none; }
+  body.role-classroom .kid-show .ks-fest-next { margin-top: 3px; font-size: 10.5px; gap: 4px; }
+  body.role-classroom .kid-show .ks-fest-pill { padding: 2px 6px; font-size: 10px; }
+  /* 教室侧栏在 768 高窗口也能一屏放下 7 个导航入口 */
+  #kidRail .ctabs button { height: 36px; }
+  /* 值日周表在 720 高窗口仍能一屏放下：页头、表头、格子、规则条逐级收紧 */
+  body[data-route="duty"] { --sg-ph-h: 38px; --sg-ph-pad: 6px 12px; --sg-pb-pad: 4px 10px; --dwk-td-py: 2px; }
+  body[data-route="duty"] .phead { min-height: 0; padding: 4px 10px 4px 18px; }
+  body[data-route="duty"] .phead h1 { font-size: 26px; }
+  body[data-route="duty"] .phead .sub { font-size: 12px; }
+  body[data-route="duty"] .duty-week-scroll .mt8 { display: none; }
+  body[data-route="duty"] .duty-week-tbl thead th { padding: 4px 6px; }
+  body[data-route="duty"] .dwk-ico { width: 26px; height: 26px; border-radius: 8px; }
+  body[data-route="duty"] .dwk-name b { font-size: 12.5px; }
+  body[data-route="duty"] .dwk-td { height: 54px; }
+  body[data-route="duty"] .dwk-cell { min-height: 0; padding: 2px; gap: 2px; border-radius: 10px; }
+  body[data-route="duty"] .dwk-who { gap: 3px; }
+  body[data-route="duty"] .dwk-who .av { width: 22px; height: 22px; font-size: 10.5px; }
+  body[data-route="duty"] .dwk-who b { font-size: 11.5px; }
+  body[data-route="duty"] .dwk-acts { gap: 2px; }
+  body[data-route="duty"] .dwk-btn { height: 20px; padding: 0 6px; font-size: 10px; }
+  body[data-route="duty"] .dwk-add { height: 34px; font-size: 11.5px; }
+  body[data-route="duty"] .duty-rules-panel { margin-top: 4px; }
+  body[data-route="duty"] .duty-rules-panel .row { padding: 4px 8px; }
+}
+/* 极矮桌面窗口（≤760 高）：侧栏工具区压缩 4px 一档，7 个导航 + 6 个底部入口仍全部可见 */
+@media (max-height: 760px) {
+  #kidRail .ctabs button { height: 32px; }
+  #kidRail .kr-foot { padding-top: 6px; margin-top: 4px; gap: 2px; }
+  #kidRail .cdev-tools > button { height: 32px; }
+  #kidRail #sgStatus { height: 34px; }
+  #kidRail #sgStatus .sgs-switch { height: 32px; }
+}
+/* 窄窗口（≤1100 宽）：11 个流程节点收成一行，避免换行挤掉下方卡片 */
+@media (max-width: 1100px) {
+  body[data-route="duty"] .phead { gap: 8px; }
+  body[data-route="duty"] .phead .right { gap: 6px; }
+  body.role-classroom .kid-show .ks-stop { width: 62px; }
+  body.role-classroom .kid-show .ks-stop-dot { width: 30px; height: 30px; }
+  body.role-classroom .kid-show .ks-stop-time { font-size: 10px; }
+  body.role-classroom .kid-show .ks-stop-name { font-size: 11px; }
+  body.role-classroom .kid-show .ks-stop-tag { font-size: 8.5px; padding: 0 4px; }
+  body.role-classroom .kid-show .ks-tl-track { gap: 2px 0; }
+  body.role-classroom .kid-show .ks-goal { gap: 8px; }
+  body.role-classroom .kid-show .ks-jar-wrap { width: 78px; }
+  body.role-classroom .kid-show .ks-goal-title { font-size: 15px; }
+  body.role-classroom .kid-show .ks-goal-nums b { font-size: 24px; }
+  body.role-classroom .kid-show .ks-goal-reward { font-size: 10.5px; line-height: 1.4; }
+  body.role-classroom .kid-show .ks-pack-item { min-height: 46px; padding: 4px 8px 4px 5px; }
+}
+/* 极矮窗口（≤620 高）：改为自然高度纵向滚动，避免把卡片直接裁掉 */
+@media (max-height: 620px) {
+  html.sg-desktop body.role-classroom .kid-show,
+  body.role-classroom .kid-show { height: auto; overflow: visible; }
+  body.role-classroom .kid-show .ks-grid { overflow: visible; }
+  body.role-classroom .kid-show .ks-col { overflow: visible; }
+}
+
+/* =========================================================================
+   班级总览 · 卡片下方 QQ 等级式小红花排列 + 礼物屋礼物图片
+   ========================================================================= */
+
+/* 1) 总览卡片四行：到园/晨检(上) → 头像 → 值日/名字/红花 → 小红花等级行 */
+body.role-classroom.kids-mode .kw-grid {
+  grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));
+  gap: 10px 10px;
+  grid-auto-rows: clamp(96px, calc(25vh - 80px), 142px);
+  align-content: start;
+}
+body.role-classroom.kids-mode .kw-card {
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  gap: 1px 4px;
+  padding: 5px 6px;
+}
+body.role-classroom.kids-mode .kw-card .kw-c-tl .kw-badge,
+body.role-classroom.kids-mode .kw-card .kw-c-tr .kw-badge,
+body.role-classroom.kids-mode .kw-card .kw-c-tr .kw-mood { width: 26px; height: 26px; }
+body.role-classroom.kids-mode .kw-card .kw-c-bl .kw-badge { width: 24px; height: 24px; }
+body.role-classroom.kids-mode .kw-card .kw-c-bl,
+body.role-classroom.kids-mode .kw-card .kw-c-br { width: 26px; height: 26px; min-width: 26px; }
+body.role-classroom.kids-mode .kw-card .kw-face-wrap,
+body.role-classroom.kids-mode .kw-card .kw-face {
+  width: clamp(28px, calc(25vh - 164px), 50px);
+  height: clamp(28px, calc(25vh - 164px), 50px);
+}
+body.role-classroom.kids-mode .kw-card .kw-flv-row {
+  grid-area: 4 / 1 / 5 / 4;
+  justify-self: center;
+  align-self: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 16px;
+  pointer-events: none;
+}
+body.role-classroom.kids-mode .kw-card .kw-flv {
+  gap: 2px 3px;
+  max-width: 100%;
+  flex-wrap: nowrap;
+}
+body.role-classroom.kids-mode .kw-card .kw-flv .flv-row { gap: 1.5px; flex-wrap: nowrap; }
+body.role-classroom.kids-mode .kw-card .kw-flv .flv-s .ic { font-size: 10px; }
+body.role-classroom.kids-mode .kw-card .kw-flv .flv-big .ic { font-size: 15px; }
+html[data-theme-mode="dark"] body.role-classroom.kids-mode .kw-card .kw-flv .flv-s { --flv-core: #4B466A; --flv-ring: #383354; color: #5D577F; }
+
+@media (max-width: 1380px) {
+  body.role-classroom.kids-mode .kw-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+}
+@media (max-height: 780px) and (min-width: 1081px) {
+  body.role-classroom.kids-mode .kw-grid { grid-auto-rows: clamp(94px, calc(25vh - 80px), 112px); }
+  body.role-classroom.kids-mode .kw-card { padding: 4px 6px; gap: 1px 4px; }
+  body.role-classroom.kids-mode .kw-card .kw-c-tl .kw-badge,
+  body.role-classroom.kids-mode .kw-card .kw-c-tr .kw-badge,
+  body.role-classroom.kids-mode .kw-card .kw-c-tr .kw-mood { width: 22px; height: 22px; }
+  body.role-classroom.kids-mode .kw-card .kw-c-bl .kw-badge { width: 20px; height: 20px; }
+  body.role-classroom.kids-mode .kw-card .kw-c-bl,
+  body.role-classroom.kids-mode .kw-card .kw-c-br { width: 22px; height: 22px; min-width: 22px; }
+  body.role-classroom.kids-mode .kw-card .kw-c-br .kw-badge { width: 22px; height: 22px; }
+  body.role-classroom.kids-mode .kw-card .kw-face-wrap,
+  body.role-classroom.kids-mode .kw-card .kw-face { width: 30px; height: 30px; }
+  body.role-classroom.kids-mode .kw-card .kw-name { font-size: 14px; line-height: 1.25; }
+  body.role-classroom.kids-mode .kw-card .kw-flv-row { min-height: 13px; }
+  body.role-classroom.kids-mode .kw-card .kw-flv .flv-s .ic { font-size: 8px; }
+  body.role-classroom.kids-mode .kw-card .kw-flv .flv-big .ic { font-size: 12px; }
+  body.role-classroom.kids-mode .kw-card .kw-flv .flv-row { gap: 1px; }
+}
+@media (max-width: 1080px) {
+  body.role-classroom.kids-mode .kw-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 8px;
+    grid-auto-rows: clamp(112px, 15.5vh, 126px);
+  }
+  body.role-classroom.kids-mode .kw-card .kw-face-wrap,
+  body.role-classroom.kids-mode .kw-card .kw-face { width: 38px; height: 38px; }
+  body.role-classroom.kids-mode .kw-card .kw-flv { gap: 2px 2px; }
+  body.role-classroom.kids-mode .kw-card .kw-flv .flv-row { gap: 1px; }
+  body.role-classroom.kids-mode .kw-card .kw-flv .flv-s .ic { font-size: 8px; }
+  body.role-classroom.kids-mode .kw-card .kw-flv .flv-big .ic { font-size: 12px; }
+}
+
+/* 2) 礼物屋卡片：图片化插画，替换原来的单色圆底符号 */
+body.role-classroom .kgift-ico.has-pic {
+  width: clamp(64px, 10vh, 92px);
+  height: clamp(64px, 10vh, 92px);
+  padding: 0;
+  border-radius: 20px;
+  background: transparent;
+  box-shadow: none;
+  transform: none;
+  overflow: visible;
+}
+body.role-classroom .kgift-ico .kgift-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+  filter: drop-shadow(0 5px 7px rgba(90, 70, 50, .16));
+}
+html[data-theme-mode="dark"] body.role-classroom .kgift-ico .kgift-img {
+  filter: drop-shadow(0 5px 8px rgba(0, 0, 0, .35));
+}
+
+/* 3) 礼物屋紧凑档：矮窗口（1280×720）与窄窗口（1024）卡内图标/字号收一档，
+   库存与状态行不再被卡片裁掉；窄窗口改 4 列 × 2 行，8 件礼物一屏放下 */
+@media (max-height: 780px), (max-width: 1080px) {
+  body.role-classroom .kgift-shell > .kgift-grid {
+    grid-auto-rows: minmax(max-content, 1fr);
+    align-content: start;
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+  body.role-classroom .kgift-card { gap: 4px; }
+  body.role-classroom .kgift-ico.has-pic { width: 58px; height: 58px; }
+  body.role-classroom .kgift-card .kgift-nm {
+    font-size: 17px; line-height: 22px; min-height: 24px; margin: 0;
+  }
+  body.role-classroom .kgift-card .kgift-price { min-height: 26px; }
+  body.role-classroom .kgift-card .kgift-price .flv { gap: 2px 2px; }
+  body.role-classroom .kgift-card .kgift-price .flv-big .ic { font-size: 17px; }
+  body.role-classroom .kgift-card .kgift-state { min-height: 0; margin-top: 0; font-size: 13px; line-height: 18px; }
+  body.role-classroom .kgift-card .kgift-stock { font-size: 11px; line-height: 15px; }
+}
+@media (max-width: 1080px) {
+  body.role-classroom .kgift-shell .kgift-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+  body.role-classroom .kgift-card .kgift-nm { font-size: 16px; }
+}

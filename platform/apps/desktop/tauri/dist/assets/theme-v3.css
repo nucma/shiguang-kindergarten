@@ -121,13 +121,9 @@ body[data-theme-mode="dark"] .chip { background: #322F59 !important; color: var(
 body[data-theme-mode="dark"] .score-row:hover { background: #2E2B54 !important; }
 body[data-theme-mode="dark"] .panel::before,
 body[data-theme-mode="dark"] .panel::after { opacity: .35; }
-body[data-theme-mode="dark"].role-classroom .ctabs {
-  background: linear-gradient(180deg, rgba(40, 37, 78, .96) 0%, rgba(28, 26, 58, .98) 100%) !important;
-  border-color: #474273 !important;
-}
-body[data-theme-mode="dark"].role-classroom .ctabs button { color: #D8D3F4 !important; }
-body[data-theme-mode="dark"].role-classroom .ctabs button.on { color: #fff !important; }
-body[data-theme-mode="dark"].role-classroom .cdevtag,
+
+
+
 body[data-theme-mode="dark"].role-classroom .mode-switch button { background: #2A274E !important; color: var(--ink) !important; border-color: #474273 !important; }
 body[data-theme-mode="dark"] .kw-shell,
 body[data-theme-mode="dark"] .kp-shell,
@@ -173,15 +169,12 @@ body[data-theme-mode="dark"] .nav-ambient {
   background: #2E2B52 !important; color: #C8C2E6 !important; border: 1px solid #45416F;
 }
 body[data-theme-mode="dark"] .nav-ambient .amb-clock { color: #F4F1FF !important; }
-body[data-theme-mode="dark"] .sg-ambient-big {
-  background: rgba(35, 33, 70, .92) !important; border-color: #4B467C !important;
-  color: #D9D4F3 !important; box-shadow: 0 3px 0 #14122B, 0 8px 18px rgba(0, 0, 0, .32) !important;
-}
-body[data-theme-mode="dark"] .sg-ambient-big .amb-clock { color: #F4F1FF !important; }
-body[data-theme-mode="dark"] .sg-ambient-big .amb-date { color: #BDB7DC !important; }
-body[data-theme-mode="dark"] .sg-ambient-big .amb-sep { background: rgba(255, 255, 255, .2) !important; }
-body[data-theme-mode="dark"] .ctabs button { color: #D8D3F4 !important; background: #2D2A55 !important; border-color: #4A4579 !important; }
-body[data-theme-mode="dark"] .ctabs button.on { color: #fff !important; }
+
+
+
+
+
+
 body[data-theme-mode="dark"] .kw-card .kw-c-bl .kw-bloom-ico,
 body[data-theme-mode="dark"] .kw-card .kw-c-br { color: var(--ink2); }
 body[data-theme-mode="dark"] .th-preview { background: linear-gradient(180deg, #252347 0%, #1D1B38 100%) !important; color: var(--ink); }
@@ -211,7 +204,7 @@ body .vc-pack.on, body .vc-style.on {
   background: linear-gradient(180deg, var(--sg-accent) 0%, var(--sg-accent-ink) 100%) !important;
   color: #fff !important; border-color: rgba(255,255,255,.35) !important;
 }
-body .ctabs button.on { background: linear-gradient(180deg, var(--sg-accent) 0%, var(--sg-accent-ink) 100%) !important; color: #fff !important; }
+
 
 /* 避免单调：面板/按钮/标题按页面区分形状与装饰 */
 body.role-teacher .panel:nth-of-type(3n+2) .p-h { background: linear-gradient(90deg, #FFF8E6 0%, #FFFFFF 78%); }
@@ -242,7 +235,7 @@ body .btn.ghost { background: var(--paper) !important; border: 2px dashed var(--
 .nav-theme-toggle:hover { border-color: var(--sg-accent); color: var(--sg-accent-ink); }
 .nav-theme-toggle .ic { width: 15px; height: 15px; }
 .brand-logo-img { width: 34px; height: 34px; border-radius: 12px; object-fit: cover; display: block; }
-.cdev-mini-logo { width: 20px; height: 20px; border-radius: 50%; object-fit: cover; vertical-align: -4px; margin-right: 4px; }
+
 .sg-logo-img { display: block; border-radius: 50%; object-fit: cover; }
 
 /* ---------------- 3. 登录 / 首次设置密码 / 找回密码 ---------------- */
@@ -500,24 +493,18 @@ body[data-theme-mode="dark"] .ab-hero-chips span { background: rgba(60,56,105,.8
 .sg-ambient .amb-sep { width: 1px; height: 16px; background: var(--hairline); }
 .sg-ambient .amb-place, .sg-ambient .amb-wx { display: inline-flex; align-items: center; gap: 4px; }
 .sg-ambient .amb-wx .ic { color: var(--sg-accent-ink); }
-.sg-ambient-big {
-  position: fixed; z-index: 30; left: 16px; top: 14px; padding: 7px 13px 7px 15px; border-radius: 999px;
-  background: rgba(255, 255, 255, .86); border: 2px solid #fff;
-  box-shadow: 0 3px 0 rgba(225, 193, 150, .55), 0 8px 18px rgba(110, 80, 40, .12);
-  color: #4A4166; font-size: 13px; backdrop-filter: blur(8px);
-}
-.sg-ambient-big .amb-clock { font-size: 19px; color: #3D3658; }
-.sg-ambient-big .amb-date { font-size: 11.5px; color: #7C7396; }
-.sg-ambient-big .amb-place b, .sg-ambient-big .amb-wx b { font-size: 12px; }
-.sg-ambient-big .amb-wx .ic { width: 17px; height: 17px; }
+
+
+
+
+
 .nav-ambient { margin: 8px 10px 4px; padding: 6px 9px; border-radius: 12px; background: var(--paper2); font-size: 10.5px; color: var(--ink2); flex-wrap: wrap; row-gap: 2px; }
 .nav-ambient .amb-clock { font-size: 13px; color: var(--ink); }
 .nav-ambient .amb-sep { display: none; }
 .nav-ambient .amb-wx .ic, .nav-ambient .amb-place .ic { width: 12px; height: 12px; }
-body.role-classroom .sg-ambient-big ~ .sg-decor .d-sun,
 body.role-classroom .sg-decor .d-sun { left: 14px !important; top: 64px !important; }
 @media (max-width: 1180px) {
-  .sg-ambient-big .amb-date, .sg-ambient-big .amb-place { display: none; }
+  
 }
 
 /* ---------------- 7. 装饰动效 & 十二生肖动态背景 ---------------- */
@@ -782,8 +769,8 @@ body.level-lower .kpr-card .flv-row .flv-s .ic { font-size: 15px !important; }
 body.level-lower .kw-name { font-size: clamp(22px, 1.8vw, 30px) !important; }
 body.level-lower .kw-corner { transform: scale(1.12); }
 body.level-lower .kw-card.is-leave { filter: grayscale(.85); }
-body.level-lower .ctabs button span.tlbl { display: none; }
-body.level-lower .ctabs button { min-width: 70px; }
+
+
 body.level-lower .kid-layer .kcell { padding: 16px 10px !important; }
 body.level-lower .kid-layer .kcell .kname { font-size: 26px !important; }
 body.level-lower .kid-layer .kcell .kav { width: clamp(88px, 7vw, 120px) !important; height: clamp(88px, 7vw, 120px) !important; }

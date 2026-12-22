@@ -44,12 +44,16 @@
             '<circle cx="128" cy="74" r="40"/><circle cx="128" cy="74" r="40" transform="rotate(72 128 128)"/><circle cx="128" cy="74" r="40" transform="rotate(144 128 128)"/><circle cx="128" cy="74" r="40" transform="rotate(216 128 128)"/><circle cx="128" cy="74" r="40" transform="rotate(288 128 128)"/>' +
             '</g><circle cx="128" cy="128" r="34" fill="var(--flv-ring,#FFFDF8)"/>' +
             '<circle cx="128" cy="128" r="26" fill="var(--flv-core,#FFC94D)"/></g>',
-    /* 大红花：八瓣重瓣红花 + 金色花心高光，比小红花更饱满 */
-    redflowerBig: '<g transform="scale(0.09375)"><g fill="currentColor" stroke="var(--flv-ring,#FFFDF8)" stroke-width="5">' +
-            '<circle cx="128" cy="64" r="36"/><circle cx="128" cy="64" r="36" transform="rotate(45 128 128)"/><circle cx="128" cy="64" r="36" transform="rotate(90 128 128)"/><circle cx="128" cy="64" r="36" transform="rotate(135 128 128)"/><circle cx="128" cy="64" r="36" transform="rotate(180 128 128)"/><circle cx="128" cy="64" r="36" transform="rotate(225 128 128)"/><circle cx="128" cy="64" r="36" transform="rotate(270 128 128)"/><circle cx="128" cy="64" r="36" transform="rotate(315 128 128)"/>' +
+    /* 大红花：奖章式重瓣大红花——12 瓣锯齿外瓣 + 5 瓣亮红外瓣 + 金环 + 五角星花心，和小红花五瓣圆花一眼区分 */
+    redflowerBig: '<g transform="scale(0.09375)">' +
+            '<g fill="var(--flv-big-petal, currentColor)" stroke="var(--flv-ring,#FFFDF8)" stroke-width="5">' +
+            '<circle cx="128" cy="56" r="38"/><circle cx="128" cy="56" r="38" transform="rotate(30 128 128)"/><circle cx="128" cy="56" r="38" transform="rotate(60 128 128)"/><circle cx="128" cy="56" r="38" transform="rotate(90 128 128)"/><circle cx="128" cy="56" r="38" transform="rotate(120 128 128)"/><circle cx="128" cy="56" r="38" transform="rotate(150 128 128)"/>' +
+            '<circle cx="128" cy="56" r="38" transform="rotate(180 128 128)"/><circle cx="128" cy="56" r="38" transform="rotate(210 128 128)"/><circle cx="128" cy="56" r="38" transform="rotate(240 128 128)"/><circle cx="128" cy="56" r="38" transform="rotate(270 128 128)"/><circle cx="128" cy="56" r="38" transform="rotate(300 128 128)"/><circle cx="128" cy="56" r="38" transform="rotate(330 128 128)"/>' +
+            '</g><g fill="var(--flv-big-petal2,#FF7D86)" stroke="var(--flv-ring,#FFFDF8)" stroke-width="4">' +
+            '<circle cx="128" cy="72" r="30"/><circle cx="128" cy="72" r="30" transform="rotate(72 128 128)"/><circle cx="128" cy="72" r="30" transform="rotate(144 128 128)"/><circle cx="128" cy="72" r="30" transform="rotate(216 128 128)"/><circle cx="128" cy="72" r="30" transform="rotate(288 128 128)"/>' +
             '</g><circle cx="128" cy="128" r="42" fill="var(--flv-ring,#FFFDF8)"/>' +
-            '<circle cx="128" cy="128" r="32" fill="var(--flv-core,#FFC94D)"/>' +
-            '<ellipse cx="117" cy="117" rx="10" ry="7" fill="var(--flv-shine,#fff)" opacity=".6" transform="rotate(-30 117 117)"/></g>',
+            '<circle cx="128" cy="128" r="35" fill="var(--flv-core,#FFC94D)"/>' +
+            '<path d="M128 105L133.58 120.31L149.87 120.89L137.04 130.94L141.52 146.61L128 137.5L114.48 146.61L118.96 130.94L106.13 120.89L122.42 120.31Z" fill="var(--flv-star,#FFF9E8)" stroke="var(--flv-star-edge,#E2A02A)" stroke-width="3" stroke-linejoin="round"/></g>',
     sprout: '<path d="M12 21v-7" ' + S + '/><path d="M12 14c0-3 2.2-5.4 5.4-5.4 0 3-2.4 5.4-5.4 5.4z" ' + S + '/>' +
             '<path d="M12 14c0-3.4-2.4-6-6-6 0 3.4 2.6 6 6 6z" ' + S + '/>',
     star: '<path d="M12 3.4l2.6 5.4 5.9.8-4.3 4.2 1 5.9L12 16.9l-5.2 2.8 1-5.9-4.3-4.2 5.9-.8z" ' + S + '/>',
@@ -127,6 +131,11 @@
             '<path d="M12.8 10.4l4.4 3.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>' +
             '<path d="M9 16.2l-4.6 2.4 2 3.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'
   };
+
+  /* 旧版「简单四叶花」下线：flower / flowerBig 统一复用大红花，
+     任何还写着 #ic-flower / #ic-flowerBig 的地方（合并大花、表扬条、班级 logo 占位）都直接显示红花 */
+  P.flower = P.redflower;
+  P.flowerBig = P.redflowerBig;
 
   var out = '<svg xmlns="http://www.w3.org/2000/svg" style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true">';
   for (var k in P) out += '<symbol id="ic-' + k + '" viewBox="0 0 24 24">' + P[k] + '</symbol>';

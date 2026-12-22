@@ -248,17 +248,20 @@
       if (!btn) {
         btn = document.createElement('button');
         btn.type = 'button'; btn.id = 'themeQuick'; btn.className = 'cdev-act';
-        btn.innerHTML = '<svg class="ic"><use href="#ic-moon"/></svg><span class="tq-label">夜间</span>';
+        btn.innerHTML = '<span class="tq-switch" aria-hidden="true"><svg class="ic tq-ic"><use href="#ic-moon"/></svg><i class="tq-knob"></i></span>';
         btn.onclick = function () {
           var cur = get(); save({ mode: resolveMode(cur) === 'dark' ? 'light' : 'dark' });
           if (window.UI && UI.toast) UI.toast(resolveMode(get()) === 'dark' ? '已切换夜间主题' : '已切换日间主题', 'ok');
         };
         mp.appendChild(btn);
       }
-      var lab = btn.querySelector('.tq-label');
-      if (lab) lab.textContent = mode === 'dark' ? '日间' : '夜间';
-      btn.setAttribute('aria-label', mode === 'dark' ? '切换到日间主题' : '切换到夜间主题');
-      btn.title = btn.getAttribute('aria-label');
+      var tqi = btn.querySelector('.ic use');
+      if (tqi) tqi.setAttribute('href', mode === 'dark' ? '#ic-sun' : '#ic-moon');
+      btn.setAttribute('role', 'switch');
+      btn.setAttribute('aria-checked', mode === 'dark' ? 'true' : 'false');
+      btn.classList.toggle('is-dark', mode === 'dark');
+      btn.setAttribute('aria-label', mode === 'dark' ? '夜间模式已开启，点击切换到日间' : '夜间模式已关闭，点击切换到夜间');
+      btn.title = mode === 'dark' ? '切换到日间主题' : '切换到夜间主题';
     }
     var nt = document.getElementById('navThemeToggle');
     if (nt) {
@@ -339,16 +342,18 @@
     var n = type === 'pick' ? 78 : type === 'gift' ? 56 : 42;
     var ico = type === 'gift' ? 'gift' : (type === 'pick' ? 'star' : 'redflowerBig');
     function mk(tag, cls) { var e = document.createElement(tag); e.className = cls; host.appendChild(e); return e; }
-    mk('span', 'fx-ring r1'); mk('span', 'fx-ring r2'); mk('span', 'fx-ring r3');
-    // 光芽小拾跟着礼花一起蹦出来：庆祝是它的主场，每次成功都露一脸
-    try {
-      var mas = document.createElement('img');
-      mas.className = 'fx-mascot';
-      mas.src = 'assets/brand/img/mascot-256.png';
-      mas.alt = '';
-      mas.setAttribute('aria-hidden', 'true');
-      host.appendChild(mas);
-    } catch (e) { }
+    if (opts.central !== false) {
+      mk('span', 'fx-ring r1'); mk('span', 'fx-ring r2'); mk('span', 'fx-ring r3');
+      // 光芽小拾跟着礼花一起蹦出来：庆祝是它的主场，每次成功都露一脸
+      try {
+        var mas = document.createElement('img');
+        mas.className = 'fx-mascot';
+        mas.src = 'assets/brand/img/mascot-256.png';
+        mas.alt = '';
+        mas.setAttribute('aria-hidden', 'true');
+        host.appendChild(mas);
+      } catch (e) { }
+    }
     for (var i = 0; i < n; i++) {
       var ang = (Math.PI * 2 * i / n) + (Math.random() * 0.5 - 0.25);
       var dist = 120 + Math.random() * (type === 'pick' ? 360 : 250);

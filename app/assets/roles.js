@@ -43,6 +43,19 @@
     var v = $('#view'); if (v) v.innerHTML = '';
     A.role = role;
     document.body.className = 'role-' + role;
+    /* 教师侧栏的收起状态只在后台生效：进大屏时摘掉 nav-hidden，回后台时恢复上次状态，
+       避免两个角色的侧栏互相污染。 */
+    var html = document.documentElement;
+    if (role === 'classroom') {
+      A._navHiddenBeforeClass = html.classList.contains('nav-hidden');
+      html.classList.remove('nav-hidden');
+    } else if (role === 'teacher') {
+      var wantHidden = A._navHiddenBeforeClass != null ? A._navHiddenBeforeClass : false;
+      if (A._navHiddenBeforeClass == null) { try { wantHidden = localStorage.getItem('sg_nav_hidden') === '1'; } catch (e) { } }
+      A._navHiddenBeforeClass = null;
+      if (window.SG && SG.setNavHidden) SG.setNavHidden(wantHidden, false);
+      else html.classList.toggle('nav-hidden', wantHidden);
+    }
     if (A.clearChrome) A.clearChrome();
     /* 三端共用 A.route：切端时落到本端默认页，避免教师端首页与大屏串页。
        教师端支持 #/teacher/<页面> 刷新后停留原页；教室端默认「幼儿视图」零文字脸墙；
@@ -51,7 +64,7 @@
       var tm = (location.hash || '').match(/^#\/?teacher\/([a-z0-9_]+)/i);
       /* 后台只剩维护/配置类页面，老的书签（表扬、点名、抽签…）一律进「班级数据」 */
       var tOK = tm && A.pages && A.pages[tm[1]] && ['overview', 'attend', 'pick', 'group', 'gift', 'countdown', 'tools'].indexOf(tm[1]) < 0;
-      A.route = tOK ? tm[1] : 'data';
+      A.route = tOK ? tm[1] : 'setting';
     }
     else if (role === 'classroom') {
       var cm = (location.hash || '').match(/^#\/?classroom\/(kidShow)/i);
@@ -119,19 +132,27 @@
 
   /* ================= 教师端 ================= */
   function teacher() {
-    /* 云端权限标志来自 platform JWT claims（Cloud.roleOfSession 优先读，回退会话元数据），非入口传参；本地 PIN 分支与此无关 */
-    if (!S.teacherLoggedIn() && !(window.Cloud && Cloud.hasRoleSession('teacher'))) {
+    /* 默认不启密码：只有用户在「安全与设备」勾选启用后才走登录验证 */
+    var needPin = !S.pinEnabled || S.pinEnabled();
+    if (needPin && !S.teacherLoggedIn() && !(window.Cloud && Cloud.hasRoleSession('teacher'))) {
       loginScreen();
       return;
     }
     hideNav(false);
-    A.go(A.route || 'data');
-    footLinks();
+    A.go(A.route || 'setting');
   }
 
   function loginScreen(notify) {
     hideNav(true);
     var m = S.db.meta || {};
+    /* 登录前记住原本要去的后台页（例如标题栏「帮助」→ 使用帮助）；
+       验证通过后回到那个页面，而不是一律退回设置中心。 */
+    var target = (A.route && A.route !== 'setting') ? A.route : 'setting';
+    function enterTeacher() {
+      var h = '#/teacher' + (target !== 'setting' ? '/' + target : '');
+      try { history.replaceState(null, '', location.pathname + location.search + h); } catch (e) { }
+      start('teacher');
+    }
     var logo = (window.Theme && Theme.logoSrc) ? Theme.logoSrc() : 'assets/bloom.svg';
     var view = S.pinNeedInit && S.pinNeedInit() ? 'setup' : 'login';
     var forgotMode = 'qa';
@@ -177,8 +198,7 @@
         var r = S.initPin(x, ans ? $('#setQ').value : '', ans);
         if (!r.ok) { $('#err').textContent = r.msg; return; }
         S.loginTeacher(x);
-        try { history.replaceState(null, '', location.pathname + location.search + '#/teacher'); } catch (e) { }
-        start('teacher');
+        enterTeacher();
       }
       $('#setupGo').onclick = submit;
       p2.onkeydown = function (e) { if (e.key === 'Enter') submit(); };
@@ -204,9 +224,8 @@
       function tryLogin() {
         var val = pin.value.trim();
         if (S.loginTeacher(val)) {
-          try { history.replaceState(null, '', location.pathname + location.search + '#/teacher'); } catch (e) { }
           if (val === S.EMERGENCY_PIN && window.UI && UI.toast) UI.toast('已使用内置应急密码登录，请尽快到「设置 → 安全与设备」修改密码', 'warn');
-          start('teacher');
+          enterTeacher();
         } else { $('#err').textContent = '密码不对，请重新输入'; pin.value = ''; pin.focus(); }
       }
       go.onclick = tryLogin;
@@ -275,27 +294,9 @@
     if (view === 'setup') renderSetup(); else renderLogin();
   }
 
-  function footLinks() {
-    var n = $('.nav-foot');
-    if (!n) return;
-    if ($('.foot-links', n)) return;
-    var d = document.createElement('div');
-    d.className = 'foot-links';
-    d.style.cssText = 'margin-top:8px;display:flex;flex-direction:column;gap:4px';
-    d.innerHTML =
-      '<a href="#/classroom" style="font-size:11.5px"><svg class="ic"><use href="#ic-screen"/></svg> 教室大屏</a>' +
-      '<a href="#" id="themeLinkT" style="font-size:11.5px"><svg class="ic"><use href="#ic-sticker"/></svg> 主题与外观</a>' +
-      '<a href="#" id="logoutT" style="font-size:11.5px;color:var(--ink3)"><svg class="ic"><use href="#ic-logout"/></svg> 退出登录</a>';
-    n.appendChild(d);
-    var lo = $('#logoutT', d);
-    var tl = $('#themeLinkT', d);
-    if (tl) tl.onclick = function (e) { e.preventDefault(); A.state.stab = 'theme'; A.go('setting'); };
-    if (lo) lo.onclick = function (e) {
-      e.preventDefault();
-      if (window.Cloud) { Cloud.signOut(); Cloud.clearRoleSessions(); Cloud.resetLocalChoice(); }
-      S.logoutTeacher(); start('teacher');
-    };
-  }
+  /* 侧栏底部的「主题与外观 / 退出登录」改由 renderNav 按当前密码开关直接输出，
+    这里保留空函数兼容旧调用。 */
+  function footLinks() { }
 
   /* ================= 教室端（免授权码） ================= */
   var CLASS_KEY = 'sg_classroom_class';
@@ -469,31 +470,20 @@
     if ($('.ctabs')) return;
     var dev = S.deviceBound();   // 设备授权记录仍保留给设置页，但教室端不再拿它当门禁
     /* 底栏只有 7 项：点名与表扬已并进「总览」（一页三模式），不再单独占位 */
-    var tabs = [['kidwall', '总览', 'users'], ['show', '今日展示', 'sun'],
-    ['duty', '值日', 'broom'],
-    ['pick', '抽签', 'wheel'], ['group', '分组', 'group'], ['gift', '礼物屋', 'gift'],
-    ['cd', '倒计时', 'timer']];
+    /* 侧栏标签统一 4 个字，字数一致后整列左边缘对得更齐 */
+    var tabs = [['kidwall', '班级总览', 'users'], ['show', '今日展示', 'sun'],
+    ['duty', '值日安排', 'broom'],
+    ['pick', '幸运抽签', 'wheel'], ['group', '小组分队', 'group'], ['gift', '礼物小屋', 'gift'],
+    ['cd', '计时工具', 'timer']];
     var bar = document.createElement('div');
     bar.className = 'ctabs';
     bar.innerHTML = tabs.map(function (t) {
       var illus = window.GlyphIllusHTML ? window.GlyphIllusHTML('ic-' + t[2], 'ic ct-illus') : null;
       return '<button data-r="' + t[0] + '">' + (illus || '<svg class="ic"><use href="#ic-' + t[2] + '"/></svg>') + t[1] + '</button>';
-    }).join('') +
-      /* 收起把手：底栏右端的竖条，箭头朝下 + 竖排「收起」 */
-      '<button type="button" class="ctabs-fold" id="ctabsFold" aria-label="收起底部导航" title="收起底部导航">' +
-      '<span class="cf-arrow"></span><span class="cf-tx">收起</span></button>';
+    }).join('');
     document.body.appendChild(bar);
-    /* 收起后的重开入口：必须一直留在底部，否则底栏就「没了」 */
-    if (!$('#ctabsReopen')) {
-      var reopen = document.createElement('button');
-      reopen.type = 'button';
-      reopen.id = 'ctabsReopen';
-      reopen.className = 'ctabs-reopen';
-      reopen.setAttribute('aria-label', '展开底部导航');
-      reopen.title = '展开底部导航';
-      reopen.innerHTML = '<span class="cr-arrow"></span><span class="cr-tx">展开导航</span>';
-      document.body.appendChild(reopen);
-    }
+    /* 导航整条搬进左侧栏（kid-rail.js）并由侧栏自己管理三档收起/展开，
+       原来底栏的「收起」「展开导航」两个把手已删除，不再创建。 */
     var decor = document.createElement('div');
     decor.className = 'sg-decor';
     decor.setAttribute('aria-hidden', 'true');
@@ -516,8 +506,9 @@
       /* 换班是低频设置，已经挪到后台「班级信息」里；大屏顶栏只留现场要用的按钮
          「关于拾光」已按需求移除，版本信息在后台「关于」页看 */
       '<button type="button" class="cdev-act cdev-full" id="fullToggle" aria-label="切换全屏">' +
-      '<svg class="ic"><use href="#ic-screen"/></svg><span id="fullLabel">全屏</span></button>' +
-      (dev && dev.id ? ' <a href="#" id="unbind">解除设备</a>' : '');
+      '<svg class="ic"><use href="#ic-screen"/></svg><span id="fullLabel">全屏</span></button>';
+    /* v2.0.10：「解除设备」已无实际作用（教室端根本不看设备授权），入口移除；
+       设备绑定记录仍在后台设置里可清理，原 #unbind 的点击逻辑保留但已无节点可挂 */
     document.body.appendChild(tag);
     /* 后台入口独立放到右上角，不再和教室大屏的顶栏按钮挤在一排 */
     if (!$('#toTeacher')) {
@@ -545,7 +536,7 @@
     var sw = $('#clsSwitch');
     if (sw) sw.onclick = function () {
       classPick(function () {
-        var lbl = $('.cdev-label', document.querySelector('.cdevtag') || document.body);
+        var lbl = $('.cdev-label-txt', document.querySelector('.cdevtag') || document.body);
         if (lbl) lbl.textContent = classLabel(classInfo());
         A.go('kidwall');
         setTimeout(markReadonly, 20);
@@ -586,31 +577,19 @@
     if (foldBtn) foldBtn.onclick = function (e) { e.stopPropagation(); setTabsCollapsed(true); };
     var reopenBtn = $('#ctabsReopen');
     if (reopenBtn) reopenBtn.onclick = function () { setTabsCollapsed(false); };
-    var savedCollapsed = false;
-    try { savedCollapsed = localStorage.getItem(TABS_KEY) === '1'; } catch (e) { }
-    setTabsCollapsed(savedCollapsed, false);
+    /* 底栏折叠功能已随「底栏改侧栏」一起取消，这里只保证不残留旧状态类 */
+    setTabsCollapsed(false, false);
 
     /* 自动收起：连续 90 秒没有任何点按/按键，就把底栏让给内容；
-       任何一次操作都会把它叫回来。开关在「设置 › 美化」里，默认开。 */
+       任何一次操作都会把它叫回来。开关在「设置 › 美化」里，默认开。
+       导航搬进左侧栏后不再自动隐藏（侧栏有自己的三档），这里不再启用。 */
     var idleT = 0;
     function autoHideOn() {
       try { return localStorage.getItem('sg_ctabs_autohide') !== '0'; } catch (e) { return true; }
     }
     function armIdle() {
       clearTimeout(idleT);
-      if (!autoHideOn() || document.body.classList.contains('tabs-collapsed')) return;
-      idleT = setTimeout(function () {
-        if (document.body.classList.contains('tabs-collapsed')) return;
-        if (document.querySelector('.kid-layer.open, .mask.open, .modal-open')) return;
-        setTabsCollapsed(true);
-      }, 90000);
     }
-    ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach(function (ev) {
-      document.addEventListener(ev, function () {
-        if (!document.body.classList.contains('tabs-collapsed')) armIdle();
-      }, { passive: true });
-    });
-    armIdle();
     var ab = $('#aboutOpen', tag);
     if (ab) ab.onclick = openAbout;
     var tt = $('#toTeacher');

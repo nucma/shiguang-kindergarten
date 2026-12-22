@@ -1,193 +1,245 @@
 /* =========================================================
-   pick-styles.js · 抽签的几种玩法（教室大屏）
-   抽出谁只有一个答案：调用方先在名单里定好 target，这里只负责
-   把「怎么抽出来」演给孩子看。所有方式最后都回调 done()。
-
-   为什么不在 CSS 里做纯动画：抓娃娃有「下降-夹住-上升-挪到出口」
-   四个阶段，跑马灯要按孩子的真实数量决定盒子数，纯 CSS 写不出来，
-   所以统一用 DOM + transition 串时间线。
+   pick-styles.js · 教室大屏抽签玩法
+   只保留三种：跑马灯（网格本身）/ 老虎机（立体机台 + 单行滚轮）/ 抓娃娃（立体机台 + 小爪子）
+   老虎机 / 抓娃娃进入页面即渲染机台预览，开始后在同一台机台上演动画。
    ========================================================= */
 (function () {
-  'use strict';
+  var LIST = [
+    { k: 'lamp', n: '跑马灯', ic: 'wheel', d: '灯沿着小脸一路跑，停在哪张脸就是谁' },
+    { k: 'slot', n: '老虎机', ic: 'gift', d: '三列小脸一起滚，停下对齐就是幸运星' },
+    { k: 'claw', n: '抓娃娃', ic: 'heart', d: '小爪子瞄准目标，夹起来再送到出口' }
+  ];
+  var RUN = { slot: true, claw: true };
 
+  function list() { return LIST.slice(); }
+  function has(k) { return !!RUN[k]; }
   function $(s, r) { return (r || document).querySelector(s); }
+  function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
     });
   }
-  function face(c) {
-    var link = window.S && S.img ? S.img(c.photo) : '';
-    if (link) return '<img src="' + esc(link) + '" alt="">';
-    return '<span class="ps-face-ch">' + esc(String(c.name || '?').slice(0, 1)) + '</span>';
-  }
   function reduceMotion() {
-    try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; }
+    return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   }
-  function later(fn, ms) { return setTimeout(fn, reduceMotion() ? Math.min(ms, 120) : ms); }
+  function shuffle(a) {
+    var x = a.slice();
+    for (var i = x.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1)), t = x[i]; x[i] = x[j]; x[j] = t;
+    }
+    return x;
+  }
+  function face(c, cls) {
+    var av = (window.App && App.avatar) ? App.avatar(c, 'ps-av') : '<span class="av ps-av">' + esc((c.name || '').slice(-1)) + '</span>';
+    return '<span class="ps-face ' + (cls || '') + '">' + av + '</span>';
+  }
+  function placeholderFace() {
+    return '<span class="ps-face ps-face-empty"><span class="ps-av">?</span></span>';
+  }
+  function alive(host) { return !!(host && document.body.contains(host)); }
 
-  /* 五种玩法：lamp 由 kidPick 的网格自己做，这里补另外四种 + 一个抽签筒 */
-  var LIST = [
-    { k: 'lamp', n: '跑马灯', ic: 'wheel', d: '灯沿着小脸一圈圈跑，停在哪位就是哪位' },
-    { k: 'slot', n: '老虎机', ic: 'timer', d: '三列头像哗啦啦滚动，一格一格停下来' },
-    { k: 'claw', n: '抓娃娃', ic: 'gift', d: '小爪子伸进娃娃池，夹住一个提上来' },
-    { k: 'box', n: '开盲盒', ic: 'gift', d: '一墙小盒子，灯扫过去停在哪只就开哪只' },
-    { k: 'card', n: '翻卡片', ic: 'book', d: '一叠卡片洗一洗，翻开的那张写着名字' },
-    { k: 'drum', n: '抽签筒', ic: 'pencil', d: '摇一摇签筒，一支木签自己弹出来' }
-  ];
+  /* ---------------- 立体机台外壳：顶灯招牌 + 玻璃视窗 + 操控台 + 底脚 ---------------- */
+  function marquee(title, sub) {
+    return '<div class="ps-cab-top" aria-hidden="true">' +
+      '<div class="ps-cab-marquee"><b>' + title + '</b><small>' + sub + '</small></div>' +
+      '<span class="ps-cab-lights"></span>' +
+    '</div>';
+  }
+  function deck() {
+    return '<div class="ps-cab-deck" aria-hidden="true">' +
+      '<span class="ps-joy"><i></i></span>' +
+      '<span class="ps-btns"><i></i><i></i><i></i></span>' +
+      '<span class="ps-coin"></span>' +
+    '</div>' +
+    '<div class="ps-cab-foot" aria-hidden="true"><i></i><i></i></div>';
+  }
+  function cabinet(kind, inner, running) {
+    var slot = kind === 'slot';
+    return '<div class="ps-cab ps-cab-' + kind + (running ? ' is-running' : ' is-idle') + '">' +
+      marquee(slot ? '幸运老虎机' : '开心抓娃娃', slot ? 'LUCKY SLOT' : 'HAPPY CLAW') +
+      '<div class="ps-cab-window">' + inner + '<i class="ps-cab-glare" aria-hidden="true"></i></div>' +
+      deck() +
+    '</div>';
+  }
+  function idleStage(kind, cab) {
+    return '<div class="ps-preview ps-preview-' + kind + '">' + cab +
+      '<span class="ps-idle-tag"><i></i>等待开始</span></div>';
+  }
+  function reelCell(c) {
+    if (!c) return '<div class="ps-reel-cell">' + placeholderFace() + '<span class="ps-reel-nm">小朋友</span></div>';
+    return '<div class="ps-reel-cell">' + face(c) + '<span class="ps-reel-nm">' + esc(c.name) + '</span></div>';
+  }
+  function dollHTML(c) {
+    return '<div class="ps-doll" data-cid="' + esc(c.id) + '">' +
+      '<span class="ps-plush"><i class="ps-ear l"></i><i class="ps-ear r"></i>' +
+        '<span class="ps-plush-body"></span>' + face(c) +
+      '</span>' +
+      '<span class="ps-doll-nm">' + esc(c.name) + '</span>' +
+    '</div>';
+  }
 
-  function clear(host) { host.innerHTML = ''; host.classList.add('ps-stage'); }
+  /* ---------------- 进入页面即显示机台预览（无需先点开始） ---------------- */
+  function preview(k, kids) {
+    if (!RUN[k]) return '';
+    if (k === 'slot') {
+      var picks = shuffle(kids || []).slice(0, 3);
+      var reels = [0, 1, 2].map(function (i) {
+        return '<div class="ps-reel"><div class="ps-strip">' + reelCell(picks[i] || null) + '</div></div>';
+      }).join('');
+      return idleStage('slot', cabinet('slot',
+        '<div class="ps-reels">' + reels + '</div><span class="ps-hitline" aria-hidden="true"></span>', false));
+    }
+    var dolls = shuffle(kids || []).slice(0, 9).map(dollHTML).join('');
+    var inner =
+      '<div class="ps-claw-track" aria-hidden="true"></div>' +
+      '<div class="ps-grab-arm is-idle" aria-hidden="true">' +
+        '<span class="ps-claw-trolley"></span>' +
+        '<span class="ps-grab-rope"></span>' +
+        '<span class="ps-grab-grip"><i></i><i></i><i></i></span>' +
+      '</div>' +
+      '<div class="ps-pit">' + dolls + '</div>' +
+      '<div class="ps-chute" aria-hidden="true"><span class="ps-drop"><svg class="ic"><use href="#ic-gift"/></svg></span></div>';
+    return idleStage('claw', cabinet('claw', inner, false));
+  }
 
-  /* ---------- 1. 老虎机：三列竖排头像滚动后定格 ---------- */
-  function runSlot(host, kids, target, done) {
-    clear(host);
-    var col = function (dur, stop) {
-      var list = kids.slice();
-      var html = '';
-      for (var r = 0; r < 3; r++) {
-        for (var i = 0; i < list.length; i++) {
-          html += '<span class="ps-slot-cell" data-r="' + r + '">' + face(list[i]) + '</span>';
-        }
-      }
-      return html;
-    };
-    host.innerHTML = '<div class="ps-slot" id="psSlot">' +
-      [0, 1, 2].map(function (i) { return '<div class="ps-slot-reel" data-reel="' + i + '">' + col() + '</div>'; }).join('') +
-      '<div class="ps-slot-line" aria-hidden="true"></div></div>';
-    var reels = host.querySelectorAll('.ps-slot-reel');
-    var cellH = 1;
-    var firstCell = $('.ps-slot-cell', host);
-    if (firstCell) cellH = firstCell.getBoundingClientRect().height || 76;
-    var kidsN = kids.length || 1;
-    Array.prototype.forEach.call(reels, function (reel, i) {
-      var offset = (2 * kidsN + kids.indexOf(target)) * cellH;   // 滚两圈后停在 target 那一行
-      setTimeout(function () {
-        reel.style.transitionDuration = (1.1 + i * 0.45) + 's';
-        reel.style.transform = 'translateY(' + (-offset) + 'px)';
-      }, 30);
+  /* ---------------- 老虎机：三列小脸分别滚到目标 ---------------- */
+  function runSlot(host, kids, winner, cb) {
+    host.className = 'kp-stage ps-stage ps-run-slot';
+    var reels = [0, 1, 2].map(function () {
+      var seq = [];
+      for (var r = 0; r < 3; r++) seq = seq.concat(shuffle(kids));
+      var tail = shuffle(kids.filter(function (c) { return c.id !== winner.id; })).slice(0, 2);
+      tail.push(winner);
+      seq = seq.concat(tail);
+      return '<div class="ps-reel"><div class="ps-strip">' + seq.map(reelCell).join('') + '</div></div>';
+    }).join('');
+    host.innerHTML = cabinet('slot',
+      '<div class="ps-reels" id="psSlot" role="img" aria-label="老虎机抽签中">' + reels + '</div>' +
+      '<span class="ps-hitline" aria-hidden="true"></span>', true);
+
+    var strips = $$('.ps-strip', host);
+    var cellH = strips[0] && strips[0].firstElementChild ? strips[0].firstElementChild.getBoundingClientRect().height : 98;
+    if (!(cellH > 0)) cellH = 98;
+    function settle() {
+      strips.forEach(function (s) {
+        var n = s.children.length;
+        s.style.transition = 'none';
+        s.style.transform = 'translateY(-' + ((n - 1) * cellH) + 'px)';
+      });
+      host.classList.add('ps-hit');
+    }
+    if (reduceMotion()) {
+      settle();
+      setTimeout(function () { if (alive(host)) cb(winner); }, 450);
+      return;
+    }
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () {
+        strips.forEach(function (s, i) {
+          var n = s.children.length;
+          s.style.transitionDuration = (1.25 + i * 0.48) + 's';
+          s.style.transitionDelay = (i * 0.06) + 's';
+          s.style.transitionTimingFunction = 'cubic-bezier(.12,.72,.16,1)';
+          s.style.transform = 'translateY(-' + ((n - 1) * cellH) + 'px)';
+        });
+        var total = 1250 + 2 * 480 + 400;
+        setTimeout(function () { if (alive(host)) host.classList.add('ps-hit'); }, total - 260);
+        setTimeout(function () { if (alive(host)) cb(winner); }, total);
+      });
     });
-    later(function () {
-      host.classList.add('ps-hit');
-      later(done, 520);
-    }, 1100 + 2 * 450 + 240);
   }
 
-  /* ---------- 2. 抓娃娃：爪子下降—夹住—提出—落到出口 ---------- */
-  function runClaw(host, kids, target, done) {
-    clear(host);
-    var pool = kids.slice(0, 14);
-    if (pool.indexOf(target) < 0) pool.push(target);
-    host.innerHTML = '<div class="ps-claw">' +
-      '<div class="ps-claw-rail"><span class="ps-claw-arm" id="psArm">' +
-      '<i class="ps-claw-rope"></i><i class="ps-claw-grip"></i></span></div>' +
-      '<div class="ps-claw-pit">' + pool.map(function (c) {
-        return '<span class="ps-claw-doll' + (c.id === target.id ? ' is-target' : '') + '" data-cid="' + esc(c.id) + '">' + face(c) + '</span>';
-      }).join('') + '</div>' +
-      '<div class="ps-claw-drop" id="psDrop"></div></div>';
-    var arm = $('#psArm', host), doll = host.querySelector('.ps-claw-doll.is-target');
-    var stage = host.querySelector('.ps-claw');
-    if (!arm || !doll || !stage) { done(); return; }
-    var dx = doll.offsetLeft + doll.offsetWidth / 2 - stage.clientWidth / 2;
-    later(function () { arm.style.transform = 'translateX(' + dx + 'px)'; }, 60);          // 横移到目标上方
-    later(function () { arm.classList.add('is-down'); }, 780);                              // 下降
-    later(function () { arm.classList.add('is-closed'); doll.classList.add('is-grab'); }, 1520);  // 夹住
-    later(function () {
-      arm.classList.remove('is-down'); arm.classList.add('is-carried');
-      doll.style.transform = 'translate(' + dx + 'px,' + (-190) + 'px) scale(.9)';
-    }, 1820);                                                                             // 提起
-    later(function () {
-      arm.style.transform = 'translateX(0)';
-      doll.style.transform = 'translate(0,' + (-190) + 'px) scale(.9)';
-    }, 2450);                                                                             // 挪回出口
-    later(function () {
-      arm.classList.add('is-open');
-      doll.style.transform = 'translate(0, 0) scale(1)';
-      host.classList.add('ps-hit');
-    }, 3050);                                                                             // 松爪
-    later(done, 3560);
-  }
+  /* ---------------- 抓娃娃：横移 → 下绳 → 夹紧 → 提起 → 移到出口 → 松爪 ---------------- */
+  function runClaw(host, kids, winner, cb) {
+    host.className = 'kp-stage ps-stage ps-run-claw';
+    var dolls = kids.map(dollHTML).join('');
+    var inner =
+      '<div class="ps-claw-track" aria-hidden="true"></div>' +
+      '<div class="ps-grab-arm" id="psClawArm">' +
+        '<span class="ps-claw-trolley" aria-hidden="true"></span>' +
+        '<span class="ps-grab-rope" aria-hidden="true"></span>' +
+        '<span class="ps-grab-grip" aria-hidden="true"><i></i><i></i><i></i></span>' +
+      '</div>' +
+      '<div class="ps-pit">' + dolls + '</div>' +
+      '<div class="ps-chute" aria-hidden="true"><span class="ps-drop" id="psClawDrop"><svg class="ic"><use href="#ic-gift"/></svg></span></div>';
+    host.innerHTML = cabinet('claw', inner, true);
 
-  /* ---------- 3. 开盲盒：灯扫过一墙盒子，停在哪只开哪只 ---------- */
-  function runBox(host, kids, target, done) {
-    clear(host);
-    host.innerHTML = '<div class="ps-boxes">' + kids.map(function (c) {
-      return '<div class="ps-box' + (c.id === target.id ? ' is-target' : '') + '" data-cid="' + esc(c.id) + '">' +
-        '<span class="ps-box-lid"></span><span class="ps-box-in">' + face(c) + '<b>' + esc(c.name) + '</b></span></div>';
-    }).join('') + '</div>';
-    var boxes = [].slice.call(host.querySelectorAll('.ps-box'));
-    if (!boxes.length) { done(); return; }
-    var t = 0, hop = reduceMotion() ? 20 : 90, laps = 2;
-    var order = [];
-    for (var i = 0; i < boxes.length * laps; i++) order.push(boxes[i % boxes.length]);
-    order.push(boxes[boxes.indexOf(boxes.filter(function (b) { return b.classList.contains('is-target'); })[0])] || boxes[0]);
-    var idx = 0;
-    (function scan() {
-      boxes.forEach(function (b) { b.classList.remove('is-lit'); });
-      var b = order[idx];
-      if (b) b.classList.add('is-lit');
-      idx++;
-      if (idx < order.length) {
-        hop = reduceMotion() ? 20 : 70 + Math.pow(idx / order.length, 2) * 150;
-        t = setTimeout(scan, hop);
-      } else {
-        if (b) { b.classList.add('is-open'); host.classList.add('ps-hit'); }
-        later(done, 900);
+    var rootEl = $('#psClawWin', host) || $('.ps-cab-window', host);
+    var arm = $('#psClawArm', host), drop = $('#psClawDrop', host);
+    if (rootEl) rootEl.id = 'psClawWin';
+    var targetEl = null;
+    try { targetEl = $('.ps-doll[data-cid="' + (window.CSS && CSS.escape ? CSS.escape(winner.id) : winner.id) + '"]', host); }
+    catch (e) { targetEl = $('.ps-doll[data-cid="' + winner.id + '"]', host); }
+    if (!rootEl || !arm || !drop || !targetEl) { cb(winner); return; }
+
+    requestAnimationFrame(function () {
+      if (!alive(host)) return;
+      var cr = rootEl.getBoundingClientRect();
+      var tr = targetEl.getBoundingClientRect();
+      var dr = drop.getBoundingClientRect();
+      var targetCx = tr.left - cr.left + tr.width / 2;
+      var targetCy = tr.top - cr.top + tr.height / 2;
+      var dx = targetCx - cr.width / 2;
+      /* 机台臂从视窗顶部落下：绳长 = 目标中心 - 顶栏/夹爪自身高度 */
+      var ropeDown = Math.max(28, targetCy - 34);
+      var lift = Math.max(40, targetCy - 56);
+      var dropCx = dr.left - cr.left + dr.width / 2;
+      var dropCy = dr.top - cr.top + dr.height / 2;
+      var armToChute = dropCx - cr.width / 2;
+      var moveDropX = dropCx - targetCx;
+      var moveDropY = dropCy - targetCy + 8;
+
+      if (reduceMotion()) {
+        arm.style.setProperty('--ax', dx + 'px');
+        arm.style.setProperty('--rope', ropeDown + 'px');
+        arm.classList.add('is-closed');
+        targetEl.style.transform = 'translate(' + moveDropX + 'px,' + moveDropY + 'px) scale(.72)';
+        targetEl.style.opacity = '0';
+        drop.classList.add('is-on');
+        setTimeout(function () { if (alive(host)) cb(winner); }, 500);
+        return;
       }
-    })();
-  }
 
-  /* ---------- 4. 翻卡片：洗一洗，翻开写着名字的那张 ---------- */
-  function runCard(host, kids, target, done) {
-    clear(host);
-    var deck = [target].concat(kids.filter(function (c) { return c.id !== target.id; })).slice(0, 5);
-    host.innerHTML = '<div class="ps-cards">' + deck.map(function (c, i) {
-      return '<div class="ps-card" data-i="' + i + '" style="--i:' + (i - (deck.length - 1) / 2) + '">' +
-        '<span class="ps-card-back"></span>' +
-        '<span class="ps-card-front">' + face(c) + '<b>' + esc(c.name) + '</b></span></div>';
-    }).join('') + '</div>';
-    var wrap = host.querySelector('.ps-cards');
-    later(function () { wrap.classList.add('is-shuffle'); }, 60);
-    later(function () { wrap.classList.remove('is-shuffle'); wrap.classList.add('is-fanned'); }, 900);
-    later(function () {
-      var first = host.querySelector('.ps-card[data-i="0"]');
-      if (first) first.classList.add('is-open');
-      host.classList.add('ps-hit');
-    }, 1250);
-    later(done, 2120);
+      function step(ms, fn) { setTimeout(function () { if (alive(host)) fn(); }, ms); }
+      /* 1. 横移到目标正上方 */
+      step(60, function () { arm.style.setProperty('--ax', dx + 'px'); });
+      /* 2. 放下绳子，夹爪罩住娃娃 */
+      step(760, function () { arm.style.setProperty('--rope', ropeDown + 'px'); });
+      /* 3. 夹紧 */
+      step(1480, function () { arm.classList.add('is-closed'); targetEl.classList.add('is-grab'); });
+      /* 4. 收绳提起 + 回到中间 */
+      step(2000, function () {
+        arm.style.setProperty('--rope', '22px');
+        arm.style.setProperty('--ax', '0px');
+        targetEl.style.transform = 'translate(' + (-dx) + 'px,-' + lift + 'px) scale(.88)';
+      });
+      /* 5. 横移到右侧出口，娃娃被爪子提着一起走（保持被提起的高度） */
+      step(2720, function () {
+        arm.style.setProperty('--ax', armToChute + 'px');
+        targetEl.style.transform = 'translate(' + moveDropX + 'px,' + (-lift) + 'px) scale(.88)';
+      });
+      /* 6. 松爪，娃娃落进出口 */
+      step(3440, function () {
+        arm.classList.add('is-open');
+        targetEl.classList.add('is-dropped');
+        targetEl.style.transform = 'translate(' + moveDropX + 'px,' + (moveDropY + 10) + 'px) scale(.62)';
+        targetEl.style.opacity = '0';
+        drop.classList.add('is-on');
+        host.classList.add('ps-hit');
+      });
+      step(3740, function () { cb(winner); });
+    });
   }
-
-  /* ---------- 5. 抽签筒：摇一摇，一支木签弹出来 ---------- */
-  function runDrum(host, kids, target, done) {
-    clear(host);
-    var sticks = kids.slice(0, 10);
-    if (sticks.indexOf(target) < 0) sticks.push(target);
-    host.innerHTML = '<div class="ps-drum">' +
-      '<div class="ps-drum-body">' + sticks.map(function (c, i) {
-        return '<i class="ps-stick" style="--i:' + i + '"></i>';
-      }).join('') + '</div>' +
-      '<div class="ps-stick-out" id="psStickOut"><span class="ps-face-s">' + face(target) + '</span>' +
-      '<b>' + esc(target.name) + '</b></div></div>';
-    var drum = host.querySelector('.ps-drum');
-    later(function () { drum.classList.add('is-shaking'); }, 60);
-    later(function () {
-      drum.classList.remove('is-shaking');
-      var out = $('#psStickOut', host);
-      if (out) out.classList.add('is-out');
-      host.classList.add('ps-hit');
-    }, 1500);
-    later(done, 2350);
-  }
-
-  var RUN = { slot: runSlot, claw: runClaw, box: runBox, card: runCard, drum: runDrum };
 
   window.PickStyles = {
-    list: LIST,
-    has: function (k) { return !!RUN[k]; },
-    /** host: 舞台容器；kids: 候选孩子；target: 已定好的结果；done: 动画结束回调 */
-    run: function (k, host, kids, target, done) {
-      var fn = RUN[k];
-      if (!fn || !kids.length) { done(); return; }
-      try { fn(host, kids, target, done); } catch (e) { done(); }
+    list: list,
+    has: has,
+    preview: preview,
+    run: function (k, host, kids, winner, cb) {
+      if (!host || !kids || !kids.length || !winner) return;
+      if (k === 'slot') runSlot(host, kids, winner, cb);
+      else if (k === 'claw') runClaw(host, kids, winner, cb);
     }
   };
 })();

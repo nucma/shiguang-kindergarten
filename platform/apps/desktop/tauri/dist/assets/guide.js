@@ -107,7 +107,7 @@
    *  多个来源依次尝试（Gitee 优先、GitHub 兜底），4 秒超时，离线时秒回落缓存。 */
   function fetchAnnJson(url) {
     var ctrl = typeof AbortController === 'function' ? new AbortController() : null;
-    var t = setTimeout(function () { if (ctrl) ctrl.abort(); }, 5000);
+    var t = setTimeout(function () { if (ctrl) ctrl.abort(); }, 2500);
     return fetch(url + (url.indexOf('?') < 0 ? '?' : '&') + '_t=' + Date.now(), { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined })
       .then(function (r) { clearTimeout(t); if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
       .catch(function (e) { clearTimeout(t); throw e; });
@@ -249,8 +249,23 @@
     if (d) d();
   }
 
-  /* ---------------- 公告按钮 ---------------- */
-  function mountAnnButton() {
+  /* 秒开公告：有缓存先把缓存摊开，云端结果到了再就地换内容；没缓存直接拉，拉不到用内置 */
+  function openAnnounceFast() {
+    var cached = readCache();
+    if (cached) {
+      openAnnounce(cached);
+      loadAnnounce(true).then(function (d) {
+        if (!d || !annEl || annEl.hidden) return;
+        var changed = JSON.stringify(d.items) !== JSON.stringify(cached.items);
+        if (changed) { renderAnnounce(d); markRead(d); }
+        refreshAnnDot();
+      });
+      return;
+    }
+    loadAnnounce(true).then(function (d) { openAnnounce(d || BUILTIN); });
+  }
+
+  /* ---------------- 公告按钮 ---------------- */  function mountAnnButton() {
     /* 后台侧栏已有「公告」条目（与使用帮助/关于同级），不再往页脚塞第二个入口；
        教室大屏没有侧栏、那条被隐藏时才回落到设备胶囊。 */
     var _na = document.querySelector('#navAnn');
@@ -283,11 +298,9 @@
     if (!host) return;
     var b = document.createElement('button');
     b.type = 'button'; b.id = 'annBtn'; b.className = 'ann-btn';
-    b.innerHTML = '<svg class="ic"><use href="#ic-info"/></svg><span>公告</span>';
+    b.innerHTML = '<svg class="ic"><use href="#ic-flag"/></svg><span>公告</span>';
     b.title = '查看公告';
-    b.onclick = function () {
-      loadAnnounce(true).then(function (d) { openAnnounce(d); });
-    };
+    b.onclick = function () { openAnnounceFast(); };
     host.appendChild(b);
     refreshAnnDot();
   }
@@ -318,15 +331,12 @@
       { sel: '#annBtn', title: '公告在这儿', body: '有新通知会亮一个小红点，点开就是同一条弹窗，看完红点就消失。', place: 'top' }
     ],
     classroom: [
-      { sel: '.ctabs', title: '底部这一排是玩法', body: '总览、今日展示、值日、抽签、分组、礼物、倒计时……点一下直接切过去。', place: 'top' },
-      { sel: '.kw-card, .kid-card', title: '点一下加花，长按能改', body: '点头像加一朵小红花；按住不放会转一圈红环，松开就打开这张卡片的编辑：换头像、换颜色牌。', place: 'top' },
-      { sel: '.kw-tools', title: '一页做三件事', body: '送花、点名、表扬三个胶囊随时互转，底栏不再分三格占地方。', place: 'bottom' },
-      { sel: '.ctabs button[data-r="pick"]', title: '抽签有多种玩法', body: '跑马灯、老虎机、抓娃娃、开盲盒、翻卡片、抽签筒，点上面的图标就换；一轮抽完停在结束态，按「开始新一轮」再来。', place: 'top' },
-      { sel: '.ctabs button[data-r="group"]', title: '分组能拖着改', body: '点「重新分组」看小脸飞散；不满意就把孩子从一个组拖到另一个组，松手就换过去。', place: 'top' },
-      { sel: '.ctabs button[data-r="gift"]', title: '礼物屋当场兑换', body: '点自己的头像看攒了多少花，攒够的那件礼物会亮起来，点它就让老师确认、当场扣花。', place: 'top' },
-      { sel: '.ctabs button[data-r="cd"]', title: '倒计时', body: '可以预设常用时长、给这次计时起个名字，还能配一段背景音乐。', place: 'top' },
-      { sel: '#sgStatus', title: '右上角这一条', body: '班级、时间和「后台」按钮都在这儿；进后台不需要退出大屏。', place: 'bottom' },
-      { sel: '#sgFloat', title: '返回与主页', body: '右下角这一小条是返回、主页、前进，平时不挡内容。', place: 'left' }
+      { sel: '#kidRail .kr-head', title: '侧栏顶上是谁', body: '点这里在「完整侧栏」和「只留图标」之间切换；右边的小三角能把整条侧栏收起。', place: 'right' },
+      { sel: '#kidRail .kr-search', title: '搜索小朋友', body: '输入名字，这一页的卡片就只剩匹配的孩子；点放大镜直接跳到输入框。', place: 'right' },
+      { sel: '#kidRail .kr-nav', title: '这一列是玩法', body: '总览、今日展示、值日、抽签、分组、礼物屋、倒计时……点一下直接切过去。', place: 'right' },
+      { sel: '.kw-card, .kid-card', title: '点一下送花，右键能改', body: '点卡片送一朵小红花；左上角小章点到园/请假，右下角红花看今日表扬；右键卡片可编辑或删除，按住拖动可换位置。', place: 'top' },
+      { sel: '#kidRail .kr-foot', title: '侧栏最下面是系统按钮', body: '全屏、夜间、公告、设置、关于；班级维护和后台入口都在设置里。', place: 'right' },
+      { sel: '#kidRail .kr-amb', title: '时间天气在侧栏顶上', body: '时间、日期、位置和天气都在这儿，上课抬头就能看。', place: 'right' }
     ]
   };
   var tour = null, tIdx = 0, tSteps = [], tDone = null, tRole = null;
@@ -483,41 +493,41 @@
   /* ---------------- 使用帮助页 ---------------- */
   var HELP_MAP = [
     {
-      sec: '第一次用，先做这三件', items: [
-        ['孩子名册', 'kids', '把班级名单导进来（支持粘贴一行一个名字），之后所有功能都用这份名单。'],
-        ['设置 → 园所与班级名片', 'setting', '填园所、班级、城市（城市决定天气），换主题色也在这里。'],
-        ['大屏展示', 'showcase', '配一日流程、班级目标、离园清单，教室大屏会照着显示。']
+      sec: '刚装好，先做这几步', items: [
+        ['把孩子名单录进来', 'kids', '逐个添加，或者把名单整段粘贴进来（一行一个名字）。后面的点名、送花、值日都从这份名单取人。'],
+        ['填园所和班级信息', 'setting', '在设置里填园所、班级和所在城市。城市用来查天气，班级名会显示在大屏和侧栏上。'],
+        ['布置大屏展示', 'showcase', '把一日生活流程、班级目标、离园清单按班里的习惯调好，教室大屏会照着显示。']
       ]
     },
     {
-      sec: '后台只做维护和配置', items: [
-        ['后台不重复大屏的玩法', 'data', '表扬、点名、抽签、分组、礼物、倒计时都在教室大屏一页里互转，后台不再挂一遍。'],
-        ['孩子名册', 'kids', '改名、换头像、调分组、转班，导名单也在这里。'],
-        ['班级值日', 'duty', '只排周值日表：可选人、可拖动、每项不限人数、可随机分配、可设轮换周期。']
+      sec: '后台管什么', items: [
+        ['核对和修改孩子名册', 'kids', '改名、换头像、调分组或转班都在这里。班里来了新同学或有人转走，先来这页改名单。'],
+        ['安排值日', 'duty', '按周排值日。可以点选、拖动，也能随机分配，每项要几个人由你定。'],
+        ['看班级数据', 'data', '这里能查小红花和兑换记录，也能把整班数据导出备份。换电脑前记得先导一份。']
       ]
     },
     {
       sec: '教室里的大屏', items: [
-        ['切到教室大屏', 'data', '标题栏右上角的切换按钮，界面会变成孩子看的版本。'],
-        ['一页做三件事', 'data', '总览里送花、点名、表扬三个胶囊互转，底栏不再分三格。'],
-        ['抽签有多种玩法', 'data', '跑马灯、老虎机、抓娃娃、开盲盒、翻卡片、抽签筒，抽到谁只播一句「抽到某某啦」。'],
-        ['礼物屋', 'data', '大屏上直接点小朋友兑换礼物，记录自动记账。']
+        ['总览页里直接操作', '', '点小朋友的卡片就能送花、点名或记表扬；今天收到的花和表扬会同步出现在今日展示里。'],
+        ['抽签和分组', '', '抽签有跑马灯、老虎机、抓娃娃三种，抽到谁就念一句「抽到某某啦」。分组可以按人数或组数随机分，分组结果还能拖动调整。'],
+        ['礼物屋和计时器', '', '礼物屋用小红花兑换，礼物图片和库存可以在后台改。计时器上课、午睡、活动都能用，时间到了会提醒。'],
+        ['值日表和侧栏', '', '值日按周排成表格，点格子就能安排小朋友。侧栏可以拖动调宽，拖窄后自动变成只留图标和圆形时钟。']
       ]
     },
     {
-      sec: '数据与维护', items: [
-        ['周计划导入', 'setting', '后台 →「周计划导入」上传 Word 表格，今日展示会自动按当天那一列排流程。'],
-        ['班级数据', 'data', '导出备份、查看流水，换电脑前先导一份。'],
-        ['切换班级', 'setting', '后台「园所与班级名片」右上角，换班不会迁移积分。']
+      sec: '数据与设置', items: [
+        ['周计划导入', 'setting', '如果班里有现成的周计划表，可以在设置里导入；今日展示会自动按当天安排排流程。'],
+        ['公告', 'setting', '公告地址和自动弹出开关都在设置里。云端公告文件改完后，软件会定时检查并更新。'],
+        ['备份和换电脑', 'data', '在班级数据里导出整份备份，到新电脑再导入。换电脑前先把备份文件收好。']
       ]
     }
   ];
   var FAQ = [
-    ['数据存在哪里？会上传吗？', '全部存在这台电脑本地（浏览器存储 + 应用数据目录），不会上传。换设备请先在「班级数据」里导出备份。'],
-    ['周计划解析不准怎么办？', '目前按「从左到右第几个有内容的格子」对应星期一到星期五，遇到特殊合并的表格可能错位。可以只导入、手工在「大屏展示」里微调。'],
-    ['公告怎么更新？', '后台「公告与引导」里填一个 JSON 地址，改完云端文件后，软件每分钟自动检查一次，有变化会即时弹出。'],
-    ['语音能不能关？', '能。默认就是关闭的；要开在后台「语音」里选音色，抽签和加花只播报简短一句。'],
-    ['不小心点了跳过引导？', '在本页底部点「重新播放引导」随时再看一遍。']
+    ['数据存在哪里？会上传吗？', '都在这台电脑上。名单、小红花、礼物兑换、值日和设置都写在本机数据里，不会上传到网上。要换电脑，先在「班级数据」里导出备份。'],
+    ['周计划解析不准怎么办？', '解析按表格里每行从左到右有内容的格子来对应周一到周五。如果表格有合并单元格或空白列，可能会错位；导入后到「大屏展示」里核对、改一下就行。'],
+    ['公告多久更新一次？', '软件每分钟检查一次公告地址。管理员把云端文件改好后，下一分钟就会更新；有新的未读公告会弹出来。'],
+    ['说话声音能关吗？', '能。默认是关着的；需要时在设置里挑一个音色。抽签只念一句「抽到某某啦」，加花只报简短结果。'],
+    ['不小心跳过了引导怎么办？', '点页面上方的「重新播放引导」就行，随时能再看一遍。']
   ];
 
   function helpPage(root) {
@@ -525,7 +535,7 @@
     root.innerHTML = '<div class="help-wrap">' +
       '<section class="help-hero">' +
       '<div class="help-hero-main"><h1>使用帮助</h1>' +
-      '<p>拾光把班里每天要干的事收在几个页面里。第一次用，跟着下面的顺序走一遍就够了。</p>' +
+      '<p>这里按平时用软件的先后顺序整理了一遍。哪一步忘了，点对应的卡片直接过去。</p>' +
       '<div class="help-hero-acts">' +
       '<button type="button" class="btn primary" id="helpTour"><svg class="ic"><use href="#ic-play"/></svg>重新播放引导</button>' +
       '<button type="button" class="btn" id="helpAnn"><svg class="ic"><use href="#ic-info"/></svg>查看公告</button>' +
@@ -537,6 +547,9 @@
         return '<section class="panel help-sec"><div class="p-h"><span class="ic"><svg><use href="#ic-book"/></svg></span>' +
           '<h3>' + esc(g.sec) + '</h3></div><div class="p-b"><div class="help-grid">' +
           g.items.map(function (it) {
+            if (!it[1]) {
+              return '<div class="help-item is-text"><b>' + esc(it[0]) + '</b><span>' + esc(it[2]) + '</span></div>';
+            }
             return '<button type="button" class="help-item" data-go="' + it[1] + '">' +
               '<b>' + esc(it[0]) + '</b><span>' + esc(it[2]) + '</span></button>';
           }).join('') + '</div></div></section>';
@@ -581,7 +594,7 @@
         enqueue(function (next) { startTour(next, false); });
       }
     }
-    var t = setTimeout(function () { go(fallback); }, 1500);
+    var t = setTimeout(function () { go(fallback); }, 350);
     loadAnnounce(false).then(function (d) {
       clearTimeout(t);
       /* 兜底已经用缓存弹出来了：云端结果这时才到，如果内容变了就地把这张公告换掉，
@@ -617,7 +630,7 @@
     setTimeout(function () {
       mountAnnButton();
       if (!document.body.classList.contains('sg-tour-open') && !isBusy()) bootAnnounceThenTour();
-    }, 1600);
+    }, 450);
     setInterval(function () {
       loadAnnounce(true).then(function (d) {
         mountAnnButton();
@@ -633,7 +646,7 @@
   A.pages.help = helpPage;
 
   window.Guide = {
-    cfg: cfg, init: init, loadAnnounce: loadAnnounce, openAnnounce: openAnnounce, closeAnnounce: closeAnnounce,
+    cfg: cfg, init: init, loadAnnounce: loadAnnounce, openAnnounce: openAnnounce, openAnnounceFast: openAnnounceFast, closeAnnounce: closeAnnounce,
     startTour: startTour, endTour: endTour, clearQueue: clearQueue, isBusy: isBusy,
     resetTour: function () { ls(TOUR_KEY, ''); },
     STEPS: STEPS, HELP_MAP: HELP_MAP

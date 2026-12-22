@@ -330,73 +330,39 @@ body.role-classroom.kids-mode .main { padding: 82px 26px 142px; }
 body.role-classroom.show-mode .main { padding: 82px 26px 132px; }
 
 /* 顶栏：右上角班级与工具，装进奶油白胶囊 */
-.cdevtag {
-  position: fixed; right: 16px; top: 12px; z-index: 61;
-  padding: 7px 10px 7px 14px; gap: 7px;
-  border: 2px solid #fff; border-radius: 22px;
-  background: rgba(255, 255, 255, .92);
-  color: #5C5474; font-size: 13px; font-weight: 600;
-  box-shadow: 0 4px 0 rgba(116, 158, 190, .20), 0 10px 24px rgba(60, 104, 146, .16);
-  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
-}
-.cdevtag > .ic { color: #F0A93B; font-size: 17px; }
-.cdev-label { max-width: 170px; color: #4E4668; }
-.cdev-act {
-  min-height: 32px; padding: 4px 11px; border: 0; border-radius: 999px;
-  background: #FFF2DC; color: #8B6A3C; font-weight: 700; font-size: 12px;
-  box-shadow: 0 2px 0 rgba(206, 170, 118, .35);
-  transition: transform .12s ease, background .16s ease;
-}
-.cdev-act:hover { background: #FFE8C8; color: #6E4E20; transform: translateY(-1px); }
-.cdev-act:active { transform: translateY(1px); box-shadow: none; }
-.cdev-act .ic { width: 14px; height: 14px; }
-#toTeacher { background: #FFE9E6; color: #D4555E; box-shadow: 0 2px 0 rgba(226, 130, 130, .32); }
-#toTeacher:hover { background: #FFDAD6; color: #C0454F; }
-#fullToggle { background: #E7F4FF; color: #2F86C4; box-shadow: 0 2px 0 rgba(110, 168, 212, .3); }
-body.kids-mode .cdevtag #unbind { display: none; }
+
+
+
+
+
+
+
+
+
+
+
 
 /* 底部糖果玩具 dock（原页签） */
-.ctabs {
-  position: fixed; left: 50%; right: auto; bottom: 14px; transform: translateX(-50%);
-  width: min(1580px, calc(100% - 24px));
-  display: flex; gap: 6px; padding: 10px 12px; z-index: 60;
-  border: 3px solid #fff; border-radius: 34px;
-  background: rgba(255, 255, 255, .94);
-  box-shadow: 0 8px 0 rgba(98, 144, 180, .22), 0 18px 40px rgba(58, 104, 142, .22);
-  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
-}
-.ctabs button {
-  flex: 1 1 0; min-width: 0; min-height: 76px; border: 0; border-radius: 24px;
-  background: transparent; color: #6D6684; font-size: 15px; font-weight: 700;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
-  transition: background .18s ease, transform .18s ease, color .18s ease;
-}
-.ctabs button .ic {
-  width: 42px; height: 42px; padding: 9px; border-radius: 50%;
-  background: var(--tab-bg, #A9B4C8); color: #fff;
-  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .12), 0 3px 0 rgba(0, 0, 0, .08);
-  transition: transform .2s ease, box-shadow .2s ease;
-}
-.ctabs button[data-r="kidwall"] { --tab-bg: #FF8B84; --tab-soft: #FFEEEB; --tab-ink: #D8565B; }
-.ctabs button[data-r="attend"]  { --tab-bg: #62C98F; --tab-soft: #E6F9EE; --tab-ink: #2C8558; }
-.ctabs button[data-r="duty"]    { --tab-bg: #FFA94F; --tab-soft: #FFF2E0; --tab-ink: #B56B1B; }
-.ctabs button[data-r="water"]   { --tab-bg: #5AB9F2; --tab-soft: #E6F4FF; --tab-ink: #267BB4; }
-.ctabs button[data-r="pick"]    { --tab-bg: #A78CF0; --tab-soft: #EFEAFF; --tab-ink: #6B50C2; }
-.ctabs button[data-r="group"]   { --tab-bg: #F48FB8; --tab-soft: #FFECF3; --tab-ink: #C24E7D; }
-.ctabs button[data-r="gift"]    { --tab-bg: #F4B63F; --tab-soft: #FFF4DA; --tab-ink: #A97312; }
-.ctabs button[data-r="praise"]  { --tab-bg: #FF7088; --tab-soft: #FFECEF; --tab-ink: #D44662; }
-.ctabs button[data-r="cd"]      { --tab-bg: #49C4B9; --tab-soft: #E5F8F6; --tab-ink: #218B82; }
-.ctabs button:hover { background: var(--tab-soft); transform: translateY(-2px); }
-.ctabs button.on { background: var(--tab-soft); color: var(--tab-ink); transform: translateY(-4px); }
-.ctabs button.on .ic {
-  transform: scale(1.08);
-  box-shadow: 0 0 0 4px #fff, 0 4px 0 rgba(0, 0, 0, .12), 0 8px 14px rgba(0, 0, 0, .14);
-}
-body.kids-mode .ctabs { padding: 12px 14px; gap: 8px; }
-body.kids-mode .ctabs button { min-height: 82px; font-size: 16px; border-radius: 24px; border: 0; }
-body.kids-mode .ctabs button .ic { width: 44px; height: 44px; font-size: 0; }
-body.show-mode .ctabs { transform: translate(-50%, 130%); opacity: 0; pointer-events: none; }
-body.show-mode .ctabs.open { transform: translate(-50%, 0); opacity: 1; pointer-events: auto; }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 /* ---------- 5. 大屏总览（零文字脸墙）：花园成长牌 ---------- */
 body.role-classroom .kw-shell { min-height: calc(100vh - 82px - 132px); display: flex; flex-direction: column; justify-content: center; gap: 10px; }
@@ -656,8 +622,9 @@ body[data-route="kidPraise"] .kp-title { color: #D64E63; }
 .kpr-tag { background: #fff; color: #8A6530; font-weight: 600; padding: 3px 9px; border: 1.5px solid #FFE6BA; }
 .kpr-tag.more { background: #F6EEE2; color: #93826C; border-color: transparent; }
 
-/* 小红花等级图标：戴一圈奶油白描边 */
-.flv-big, .flv-s { filter: drop-shadow(0 1px 0 rgba(255, 255, 255, .9)); }
+/* 小红花等级图标：白描边由 SVG stroke 统一提供；整组只在外层补一层浅影，
+   不再让每一朵花单独 filter（上百个合成层会让缩放窗口严重滞后） */
+.flv { filter: drop-shadow(0 1px 0 rgba(255, 255, 255, .9)); }
 .flv-big .ic { font-size: 24px; }
 .kpr-n .flv-big .ic { font-size: 28px; }
 .kgift-price .flv-big .ic { font-size: 20px; }
@@ -740,8 +707,8 @@ body.role-classroom .chip { font-size: 13px; }
   .d-balloons { display: none; }
   .d-rainbow { width: 220px; }
   body.role-classroom .main { padding: 76px 18px 124px; }
-  .ctabs button { min-height: 70px; font-size: 14px; }
-  .ctabs button .ic { width: 38px; height: 38px; padding: 8px; }
+  
+  
 }
 @media (max-width: 1100px) {
   body.role-teacher .app { padding: 8px; gap: 8px; }
@@ -764,17 +731,17 @@ body.role-classroom .chip { font-size: 13px; }
   body.role-classroom .kw-card .kw-face-wrap, body.role-classroom .kw-card .kw-face { width: 82px; height: 82px; }
   .kw-name, body.role-classroom .kw-name { font-size: 16px; padding: 1px 8px; }
   .kw-card::before { height: 42px; }
-  .cdevtag { left: 8px; right: 8px; justify-content: center; flex-wrap: wrap; border-radius: 18px; top: 8px; }
-  .cdev-label { max-width: 110px; }
+  
+  
   .d-sun { width: 68px; left: 8px; top: 8px; }
   .d-c1 { display: none; }
   .d-rainbow { width: 190px; top: -18px; }
   .d-grass { height: 130px; bottom: 96px; }
-  .ctabs { width: calc(100% - 12px); bottom: 8px; border-radius: 24px; padding: 8px; gap: 4px; flex-wrap: wrap; }
-  .ctabs button { flex: 1 1 18%; min-height: 62px; font-size: 12px; border-radius: 18px; gap: 3px; }
-  .ctabs button .ic { width: 32px; height: 32px; padding: 7px; }
-  body.kids-mode .ctabs button { min-height: 68px; font-size: 13px; }
-  body.kids-mode .ctabs button .ic { width: 34px; height: 34px; }
+  
+  
+  
+  
+  
   body.role-classroom .kp-shell, body.role-classroom .kg-shell,
   body.role-classroom .kgift-shell, body.role-classroom .kpr-shell { min-height: calc(100vh - 68px - 138px); }
   .kp-top { padding: 8px 16px 10px; border-radius: 22px; }
@@ -858,68 +825,72 @@ body.role-classroom .kid-layer {
     url('decor/balloons.png') right 22px top 14px / 78px auto no-repeat,
     url('decor/bunny.png') right 26px bottom 20px / 110px auto no-repeat !important;
 }
+/* 草地：decor/grass.png 是 1200×600，真正不透明的草带在 212..487 行，上下都有透明留白。
+   以前把图整张 bottom 对齐再截 150px 高，露出来的只有草带下半截，草尖被齐刷刷切掉。
+   这里按「草带实际像素」开盒子：盒子高 = 草带高（275/600 × 图高），背景图整体上移
+   212/600 的位置，正好让整条草带落在盒子里，不再裁断。 */
 .kid-layer::after {
-  content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 150px; z-index: 0;
-  pointer-events: none; opacity: .55;
-  background: url('decor/grass.png') bottom center / min(920px, 72vw) auto no-repeat;
+  content: ''; position: absolute; left: 0; right: 0; bottom: 0; z-index: 0;
+  pointer-events: none; opacity: .9;
+  height: calc(min(920px, 72vw) * 0.2292);
+  background: url('decor/grass.png') center calc(min(920px, 72vw) * -0.1767) / min(920px, 72vw) auto no-repeat;
 }
 .kid-layer > * { position: relative; z-index: 2; }
-.kid-layer .khd { margin-bottom: 20px; }
+.kid-layer .khd { margin-bottom: 0; }
 .kid-layer .ktitle {
-  font-size: clamp(36px, 3.6vw, 58px) !important; font-weight: 600 !important;
-  color: #453A78 !important; line-height: 1.18;
-  text-shadow: 0 3px 0 #fff, 0 7px 0 rgba(110, 146, 190, .22), 0 12px 24px rgba(80, 120, 160, .14) !important;
+  font-size: 38px; font-weight: 600;
+  color: #453C66; line-height: 1.15;
+  text-shadow: 0 2px 0 #fff, 0 5px 0 rgba(92, 126, 166, .16);
 }
 .kid-layer .ksub {
-  display: inline-block; margin-top: 10px; padding: 5px 20px; border-radius: 999px;
-  background: rgba(255, 255, 255, .8); border: 2px dashed #FFD59A;
-  color: #8A6B3E !important; font-weight: 700;
+  display: block; margin-top: 2px; padding: 0; border: 0; border-radius: 0;
+  background: none; color: #7C7394; font-weight: 500; font-size: 15px;
 }
 .kid-layer .kback {
-  background: linear-gradient(180deg, #FFFFFF, #FFF6E3) !important;
-  border: 3px solid #FFE0B2 !important; border-radius: 999px !important;
-  color: #7A5A28 !important; box-shadow: 0 4px 0 #EFC98B !important;
-  font-family: var(--title) !important; font-weight: 600 !important;
-  padding: 0 20px !important;
+  background: rgba(255, 255, 255, .92) !important;
+  border: 2px solid #fff !important; border-radius: 999px !important;
+  color: #6A5F84 !important; box-shadow: 0 5px 0 rgba(110, 150, 182, .14), 0 10px 22px rgba(70, 110, 150, .10) !important;
+  font-family: var(--sans) !important; font-weight: 700 !important;
+  padding: 0 18px !important;
   transition: transform .14s var(--spring, cubic-bezier(.34, 1.56, .64, 1)), box-shadow .14s ease;
 }
-.kid-layer .kback:hover { transform: translateY(-2px) rotate(-1.5deg); }
-.kid-layer .kback:active { transform: translateY(2px); box-shadow: 0 1px 0 #EFC98B !important; }
+.kid-layer .kback:hover { transform: translateY(-2px); }
+.kid-layer .kback:active { transform: translateY(2px); box-shadow: 0 2px 0 rgba(110, 150, 182, .14) !important; }
 
-/* 卡池：彩色糖纸卡片 + 贴纸描边 */
+/* 卡池：沿用大屏统一的 18px 圆角 / 2px 描边 / 同一投影，保留四色柔和底 */
 body.role-classroom .kid-layer .kcell {
   position: relative;
-  border: 4px solid #fff !important; border-radius: 30px !important;
+  border: 2px solid #fff !important; border-radius: 18px !important;
   background: linear-gradient(180deg, #FFFEF9 0%, #FFF4DE 100%) !important;
-  box-shadow: 0 7px 0 #EBD1A4, 0 14px 26px rgba(86, 110, 140, .14), inset 0 0 0 3px #FFE9C4 !important;
+  box-shadow: var(--k-card-shadow, 0 5px 0 rgba(210, 190, 160, .45), 0 8px 16px rgba(80, 104, 132, .08)) !important;
   transition: transform .16s var(--spring, cubic-bezier(.34, 1.56, .64, 1)), box-shadow .16s ease, background .16s ease !important;
 }
 body.role-classroom .kid-layer .kcell:nth-child(4n+1) {
   background: linear-gradient(180deg, #FFFEFB 0%, #FFEFEA 100%) !important;
-  box-shadow: 0 7px 0 #F1C4B8, 0 14px 26px rgba(140, 100, 100, .12), inset 0 0 0 3px #FFDCD4 !important;
+  box-shadow: var(--k-card-shadow, 0 5px 0 rgba(210, 190, 160, .45), 0 8px 16px rgba(80, 104, 132, .08)) !important;
 }
 body.role-classroom .kid-layer .kcell:nth-child(4n+2) {
   background: linear-gradient(180deg, #FFFEF7 0%, #FFF5D4 100%) !important;
-  box-shadow: 0 7px 0 #EBD08A, 0 14px 26px rgba(140, 110, 60, .12), inset 0 0 0 3px #FFEAB4 !important;
+  box-shadow: var(--k-card-shadow, 0 5px 0 rgba(210, 190, 160, .45), 0 8px 16px rgba(80, 104, 132, .08)) !important;
 }
 body.role-classroom .kid-layer .kcell:nth-child(4n+3) {
   background: linear-gradient(180deg, #FBFFFA 0%, #E8F9EE 100%) !important;
-  box-shadow: 0 7px 0 #A9DDBD, 0 14px 26px rgba(80, 130, 100, .12), inset 0 0 0 3px #D3F1DD !important;
+  box-shadow: var(--k-card-shadow, 0 5px 0 rgba(210, 190, 160, .45), 0 8px 16px rgba(80, 104, 132, .08)) !important;
 }
 body.role-classroom .kid-layer .kcell:nth-child(4n+4) {
   background: linear-gradient(180deg, #FAFDFF 0%, #E6F4FF 100%) !important;
-  box-shadow: 0 7px 0 #A9D3EE, 0 14px 26px rgba(80, 110, 140, .12), inset 0 0 0 3px #D3EAFA !important;
+  box-shadow: var(--k-card-shadow, 0 5px 0 rgba(210, 190, 160, .45), 0 8px 16px rgba(80, 104, 132, .08)) !important;
 }
 body.role-classroom .kid-layer .kcell:hover {
-  transform: translateY(-5px) rotate(-1.2deg) scale(1.02) !important;
+  transform: translateY(-3px) !important;
   border-color: #FFD45E !important;
 }
 body.role-classroom .kid-layer .kcell:active {
-  transform: translateY(3px) scale(.97) !important;
-  box-shadow: 0 2px 0 #EBD1A4 !important;
+  transform: translateY(1px) scale(.99) !important;
+  box-shadow: 0 2px 0 rgba(210, 190, 160, .45) !important;
 }
 body.role-classroom .kid-layer .kcell .kav {
-  border: 5px solid #fff; box-shadow: 0 0 0 4px #FFE3A8, 0 6px 0 rgba(90, 110, 130, .14);
+  border: 2px solid #fff; box-shadow: 0 2px 0 rgba(90, 110, 130, .12);
   transition: transform .2s var(--spring, cubic-bezier(.34, 1.56, .64, 1));
 }
 body.role-classroom .kid-layer .kcell:hover .kav { transform: rotate(-4deg) scale(1.05); }
@@ -929,14 +900,14 @@ body.role-classroom .kid-layer .ktag { box-shadow: 0 2px 0 rgba(214, 170, 100, .
 body.role-classroom .kid-layer .kcell.done {
   background: linear-gradient(180deg, #F4FFF8 0%, #D9F6E4 100%) !important;
   border-color: #8ADCA9 !important;
-  box-shadow: 0 7px 0 #8CCFA4, 0 14px 26px rgba(80, 150, 110, .16), inset 0 0 0 3px #BFF0D1 !important;
+  box-shadow: var(--k-card-shadow, 0 5px 0 rgba(210, 190, 160, .45), 0 8px 16px rgba(80, 104, 132, .08)) !important;
 }
 body.role-classroom .kid-layer .kcell.done::after {
-  content: '✓'; position: absolute; top: -10px; right: -8px; z-index: 4;
-  width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center;
+  content: '✓'; position: absolute; top: -8px; right: -6px; z-index: 4;
+  width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center;
   background: radial-gradient(circle at 34% 30%, #7FE3A8, #3FB878); color: #fff;
-  border: 3px solid #fff; font-family: var(--title); font-size: 28px; font-weight: 700; line-height: 1;
-  box-shadow: 0 4px 0 #2E945A, 0 6px 12px rgba(40, 120, 80, .25);
+  border: 2px solid #fff; font-family: var(--title); font-size: 19px; font-weight: 700; line-height: 1;
+  box-shadow: 0 3px 0 #2E945A, 0 5px 10px rgba(40, 120, 80, .22);
   transform: rotate(10deg);
 }
 body.role-classroom .kid-layer .kcell.done.just::after {
@@ -956,8 +927,8 @@ body.role-classroom .kid-layer .kcell.just { animation: kidJust .72s var(--sprin
   100% { transform: scale(1) rotate(0); }
 }
 body.role-classroom .kid-layer .kcell.just::before {
-  content: ''; position: absolute; inset: -12px; border-radius: 38px; pointer-events: none;
-  border: 4px dashed #FFD45E; opacity: 0;
+  content: ''; position: absolute; inset: -8px; border-radius: 24px; pointer-events: none;
+  border: 3px dashed #FFD45E; opacity: 0;
   animation: kidRing .9s ease-out .05s both;
 }
 @keyframes kidRing {
@@ -965,19 +936,19 @@ body.role-classroom .kid-layer .kcell.just::before {
   100% { transform: scale(1.14) rotate(10deg); opacity: 0; }
 }
 
-/* 值日步骤：三个大图标各配糖果色，像三枚贴纸 */
+/* 值日步骤：三个小图标各配糖果色，像三枚贴纸（与其它页卡片同一档尺寸） */
 body.role-classroom .kid-layer[data-kstep] .kcell .kic {
-  width: clamp(120px, 9vw, 156px) !important; height: clamp(120px, 9vw, 156px) !important;
-  border-radius: 48px; background: #FFF0D2; color: #E0A225;
-  border: 4px solid #fff; box-shadow: 0 6px 0 #F0CD92, inset 0 0 0 4px #FFE7B8;
-  transform: rotate(-4deg);
+  width: 48px !important; height: 48px !important;
+  border-radius: 14px; background: #FFF0D2; color: #E0A225;
+  border: 2px solid #fff; box-shadow: 0 2px 0 #F0CD92;
+  transform: rotate(-3deg);
   transition: transform .2s var(--spring, cubic-bezier(.34, 1.56, .64, 1));
 }
-body.role-classroom .kid-layer[data-kstep] .kcell:hover .kic { transform: rotate(4deg) scale(1.06); }
-body.role-classroom .kid-layer[data-kstep] .kcell .kic .ic { font-size: clamp(72px, 5.4vw, 96px) !important; }
-body.role-classroom .kid-layer[data-kstep="1"] .kcell .kic { background: #E6F4FF; color: #368FD8; box-shadow: 0 6px 0 #A9D5F5, inset 0 0 0 4px #D3EAFC; }
-body.role-classroom .kid-layer[data-kstep="2"] .kcell .kic { background: #FFF0E3; color: #E27B46; box-shadow: 0 6px 0 #F3C7A6, inset 0 0 0 4px #FFE0C8; }
-body.role-classroom .kid-layer[data-kstep="3"] .kcell .kic { background: #FFEAF5; color: #D466A4; box-shadow: 0 6px 0 #F1BFDC, inset 0 0 0 4px #FFD8EC; }
+body.role-classroom .kid-layer[data-kstep] .kcell:hover .kic { transform: rotate(3deg) scale(1.04); }
+body.role-classroom .kid-layer[data-kstep] .kcell .kic .ic { font-size: 36px !important; }
+body.role-classroom .kid-layer[data-kstep="1"] .kcell .kic { background: #E6F4FF; color: #368FD8; box-shadow: 0 2px 0 #A9D5F5; }
+body.role-classroom .kid-layer[data-kstep="2"] .kcell .kic { background: #FFF0E3; color: #E27B46; box-shadow: 0 2px 0 #F3C7A6; }
+body.role-classroom .kid-layer[data-kstep="3"] .kcell .kic { background: #FFEAF5; color: #D466A4; box-shadow: 0 2px 0 #F1BFDC; }
 body.role-classroom .kid-layer .kcell .kday { color: #453A78 !important; text-shadow: 0 2px 0 #fff; }
 body.role-classroom .kid-layer .kcell .kdesc { color: #8B7FA6 !important; font-weight: 600; }
 
@@ -1345,20 +1316,20 @@ body.role-classroom .att-stat.s-late b { color: #D99A1E; }
 body.role-classroom .att-stat.s-leave b { color: #8E7E68; }
 body.role-classroom .att-stat span { font-weight: 600; }
 
-body.role-classroom .kgrid-day .kcell { justify-content: center; gap: 14px; }
+body.role-classroom .kgrid-day .kcell { justify-content: center; gap: 4px; }
 body.role-classroom .kgrid-day .kday {
-  display: inline-grid; place-items: center; min-width: 172px; padding: 10px 26px 12px;
-  font-size: clamp(44px, 4vw, 66px) !important; font-weight: 600 !important; line-height: 1.1;
-  color: #453A78 !important; background: #fff; border-radius: 26px;
-  border: 4px dashed #FFD59A; box-shadow: 0 5px 0 #EBD1A4, inset 0 -4px 0 rgba(255, 214, 150, .28);
+  display: inline-grid; place-items: center; min-width: 104px; padding: 4px 16px 6px;
+  font-size: 32px !important; font-weight: 600 !important; line-height: 1.1;
+  color: #453A78 !important; background: #fff; border-radius: 14px;
+  border: 2px dashed #FFD59A; box-shadow: 0 3px 0 #EBD1A4;
   text-shadow: 0 2px 0 #fff;
 }
-body.role-classroom .kgrid-day .kcell:nth-child(1) .kday { color: #E0606B !important; border-color: #FFC5C0; box-shadow: 0 5px 0 #F0B4AE; }
-body.role-classroom .kgrid-day .kcell:nth-child(2) .kday { color: #D99216 !important; border-color: #FFE0A0; box-shadow: 0 5px 0 #EBCF8C; }
-body.role-classroom .kgrid-day .kcell:nth-child(3) .kday { color: #359468 !important; border-color: #A9E2C0; box-shadow: 0 5px 0 #93D3AC; }
-body.role-classroom .kgrid-day .kcell:nth-child(4) .kday { color: #3A88C8 !important; border-color: #B3D8F2; box-shadow: 0 5px 0 #9BC7E7; }
-body.role-classroom .kgrid-day .kcell:nth-child(5) .kday { color: #8A66C4 !important; border-color: #D5C2F0; box-shadow: 0 5px 0 #BEA8E0; }
-body.role-classroom .kgrid-day .kcell .knm { font-size: clamp(18px, 1.6vw, 24px); color: #6E6389 !important; }
+body.role-classroom .kgrid-day .kcell:nth-child(1) .kday { color: #E0606B !important; border-color: #FFC5C0; box-shadow: 0 3px 0 #F0B4AE; }
+body.role-classroom .kgrid-day .kcell:nth-child(2) .kday { color: #D99216 !important; border-color: #FFE0A0; box-shadow: 0 3px 0 #EBCF8C; }
+body.role-classroom .kgrid-day .kcell:nth-child(3) .kday { color: #359468 !important; border-color: #A9E2C0; box-shadow: 0 3px 0 #93D3AC; }
+body.role-classroom .kgrid-day .kcell:nth-child(4) .kday { color: #3A88C8 !important; border-color: #B3D8F2; box-shadow: 0 3px 0 #9BC7E7; }
+body.role-classroom .kgrid-day .kcell:nth-child(5) .kday { color: #8A66C4 !important; border-color: #D5C2F0; box-shadow: 0 3px 0 #BEA8E0; }
+body.role-classroom .kgrid-day .kcell .knm { font-size: 14px !important; color: #6E6389 !important; }
 body.role-classroom .kgrid-day .kcell.busy .kday { filter: grayscale(.55); opacity: .7; }
 
 .fsd:not(.dark) .fsd-num {
@@ -1399,16 +1370,17 @@ body.role-classroom .water-card.full::before { background: #7FD9A4 !important; }
 .kp-win-card .kw-face .kw-ico { width: 46%; height: 46%; }
 .kp-win-name { color: #453C66 !important; text-shadow: 0 3px 0 #fff, 0 6px 0 rgba(255, 200, 120, .45); }
 
-/* 今日表扬：卡面收紧，22 人也能在一屏里排成三行 */
-body.role-classroom .kpr-shell { gap: 10px !important; }
-body.role-classroom .kpr-grid { gap: 10px 14px !important; }
-body.role-classroom .kpr-card { padding: 12px 8px 9px !important; gap: 3px !important; border-radius: 24px !important; }
-body.role-classroom .kpr-card .kw-face { width: clamp(68px, 4.9vw, 92px) !important; height: clamp(68px, 4.9vw, 92px) !important; }
+/* 今日表扬：与其它大屏页同一套卡片尺寸，22 人一屏 6 列 4 行不滚动 */
+body.role-classroom .kpr-shell { gap: 12px !important; }
+body.role-classroom .kpr-grid { gap: 12px !important; }
+body.role-classroom .kpr-card { padding: 6px 6px 5px !important; gap: 2px !important; border-radius: 18px !important; overflow: hidden; }
+body.role-classroom .kpr-card .kw-face { width: 44px !important; height: 44px !important; margin-top: 2px; }
 body.role-classroom .kpr-card .kw-face .kw-ico { width: 46%; height: 46%; }
-body.role-classroom .kpr-card .kpr-n { gap: 3px !important; }
-body.role-classroom .kpr-card .kpr-nm { font-size: clamp(18px, 1.35vw, 22px) !important; }
-body.role-classroom .kpr-card .kpr-lbl { font-size: 12px !important; }
-body.role-classroom .kpr-card .flv-big .ic { font-size: 20px !important; }
-body.role-classroom .kpr-card .flv-row .flv-s .ic { font-size: 13px !important; }
-body.role-classroom .kpr-card .kpr-tag { padding: 1px 7px !important; font-size: 11px !important; }
-body.role-classroom .kpr-card .kpr-n .flv { gap: 2px !important; }
+body.role-classroom .kpr-card .kpr-n { flex-direction: row !important; flex-wrap: wrap; justify-content: center; gap: 1px 5px !important; }
+body.role-classroom .kpr-card .kpr-nm { font-size: 17px !important; line-height: 1.2; }
+body.role-classroom .kpr-card .kpr-lbl { font-size: 11px !important; }
+body.role-classroom .kpr-card .flv-big .ic { font-size: 15px !important; }
+body.role-classroom .kpr-card .flv-row .flv-s .ic { font-size: 10px !important; }
+body.role-classroom .kpr-card .kpr-tag { padding: 0 5px !important; font-size: 10px !important; line-height: 1.5; }
+body.role-classroom .kpr-card .kpr-n .flv { gap: 1px !important; }
+body.role-classroom .kpr-card .kpr-tags { gap: 2px; }

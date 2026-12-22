@@ -75,29 +75,90 @@
     return '<span class="amb-clock dot-clock" role="img" aria-label="' + esc(clockAria(t)) + '">' + out + '</span>';
   }
 
-  /** 每秒只重建发生变化的字符（最多 2 个），其余复用，避免整块重排 */
+  /* ---------------- 圆形转盘时钟：窄侧栏 / 图标档使用 ----------------
+     12 个整点刻度 + 时/分/秒三根指针；每秒钟只更新三根指针的 rotate，
+     不重建 DOM，和点阵时钟共用同一套 aria 描述。 */
+  function handAngles(d) {
+    var h = d.getHours() % 12, m = d.getMinutes(), s = d.getSeconds();
+    return {
+      h: (h + m / 60 + s / 3600) * 30,
+      m: (m + s / 60) * 6,
+      s: s * 6
+    };
+  }
+  function analogTicksSVG() {
+    var out = '';
+    for (var i = 0; i < 12; i++) {
+      var a = i * 30 * Math.PI / 180;
+      var long = i % 3 === 0;
+      var r1 = long ? 16.4 : 18.2, r2 = 21;
+      var x1 = (24 + Math.sin(a) * r1).toFixed(2), y1 = (24 - Math.cos(a) * r1).toFixed(2);
+      var x2 = (24 + Math.sin(a) * r2).toFixed(2), y2 = (24 - Math.cos(a) * r2).toFixed(2);
+      out += '<line class="ac-tick' + (long ? ' big' : '') + '" x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '"/>';
+    }
+    return out;
+  }
+  function analogClockHTML(d) {
+    var t = clockStr(d), a = handAngles(d);
+    return '<span class="amb-clock analog-clock" role="img" aria-label="' + esc(clockAria(t)) + '">' +
+      '<svg class="ac-svg" viewBox="0 0 48 48" aria-hidden="true">' +
+        '<circle class="ac-face" cx="24" cy="24" r="22"/>' +
+        analogTicksSVG() +
+        '<line class="ac-hand ac-h" x1="24" y1="26.5" x2="24" y2="13.6" transform="rotate(' + a.h.toFixed(2) + ' 24 24)"/>' +
+        '<line class="ac-hand ac-m" x1="24" y1="27" x2="24" y2="9.5" transform="rotate(' + a.m.toFixed(2) + ' 24 24)"/>' +
+        '<line class="ac-hand ac-s" x1="24" y1="29.5" x2="24" y2="8.8" transform="rotate(' + a.s.toFixed(2) + ' 24 24)"/>' +
+        '<circle class="ac-pin" cx="24" cy="24" r="2.1"/>' +
+      '</svg></span>';
+  }
+  function setRotate(el, deg) {
+    if (el) el.setAttribute('transform', 'rotate(' + deg.toFixed(2) + ' 24 24)');
+  }
+  function tickAnalog(host, d) {
+    var el = host.querySelector('.analog-clock');
+    if (!el) return false;
+    var a = handAngles(d);
+    setRotate(el.querySelector('.ac-h'), a.h);
+    setRotate(el.querySelector('.ac-m'), a.m);
+    setRotate(el.querySelector('.ac-s'), a.s);
+    el.setAttribute('aria-label', clockAria(clockStr(d)));
+    return true;
+  }
+
+  /** 每秒只重建发生变化的字符（最多 2 个），其余复用，避免整块重排。
+      同时更新教室侧栏 #sgAmbient 与后台侧栏 #navAmbient，前后台共用同一套点阵时钟。 */
   function tickClock() {
-    var host = document.getElementById('sgAmbient');
-    if (!host) return false;
-    var el = host.querySelector('.amb-clock.dot-clock');
+    var hosts = [];
+    var h1 = document.getElementById('sgAmbient');
+    var h2 = document.getElementById('navAmbient');
+    if (h1) hosts.push(h1);
+    if (h2 && h2 !== h1) hosts.push(h2);
+    if (!hosts.length) return false;
     var d = new Date();
     var t = clockStr(d);
-    if (!el) return false;
-    var spans = el.querySelectorAll('.dc');
-    if (spans.length !== t.length) {
-      el.outerHTML = dotClockHTML(d);
-      return true;
-    }
-    var seq = 0;
-    for (var i = 0; i < t.length; i++) {
-      if (t.charAt(i) !== lastClockStr.charAt(i)) {
-        spans[i].outerHTML = dotCharHTML(t.charAt(i), true, seq);
-        seq++;
+    var prev = lastClockStr;
+    var did = false;
+    hosts.forEach(function (host) {
+      if (tickAnalog(host, d)) did = true;
+      var el = host.querySelector('.amb-clock.dot-clock');
+      if (!el) return;
+      var spans = el.querySelectorAll('.dc');
+      if (spans.length !== t.length) {
+        el.outerHTML = dotClockHTML(d);
+        did = true;
+        return;
       }
-    }
-    lastClockStr = t;
-    el.setAttribute('aria-label', clockAria(t));
-    return true;
+      var seq = 0;
+      for (var i = 0; i < t.length; i++) {
+        if (t.charAt(i) !== prev.charAt(i)) {
+          spans[i].outerHTML = dotCharHTML(t.charAt(i), true, seq);
+          seq++;
+        }
+      }
+      el.setAttribute('aria-label', clockAria(t));
+      did = true;
+    });
+    if (did) lastClockStr = t;
+    return did;
   }
   function dateText(d) {
     var wk = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][d.getDay()];
@@ -151,13 +212,20 @@
     var isClassroom = /\brole-classroom\b/.test(role);
     var host = document.getElementById('sgAmbient');
     if (isClassroom) {
+      host = document.getElementById('sgAmbient');
       if (!host) {
-        host = document.createElement('div'); host.id = 'sgAmbient'; host.className = 'sg-ambient';
-        document.body.appendChild(host);
+        host = document.createElement('div'); host.id = 'sgAmbient';
+        var slot = document.querySelector('#kidRail .kr-amb');
+        (slot || document.body).appendChild(host);
       }
-      host.classList.add('sg-ambient-big');
+      host.className = 'sg-ambient sg-ambient-big';
+      var railSlot = document.querySelector('#kidRail .kr-amb');
+      if (railSlot && host.parentNode !== railSlot) railSlot.appendChild(host);
     } else {
-      if (host && host.parentNode === document.body) { host.parentNode.removeChild(host); host = null; }
+      /* 切到后台时撤掉教室侧栏的环境条，避免两条时钟同时跑 */
+      var oldHost = document.getElementById('sgAmbient');
+      if (oldHost && oldHost.parentNode) oldHost.parentNode.removeChild(oldHost);
+      host = null;
       var navHost = document.getElementById('navAmbient');
       if (!navHost) {
         var nav = document.getElementById('nav');
@@ -179,13 +247,15 @@
     var need = !wx;
     var shownCity = (cached && cached.city) ? cached.city : city;
     var d = new Date();
-    var clockHTML = isClassroom ? dotClockHTML(d) : '<span class="amb-clock">' + timeText(d) + '</span>';
+    /* 宽侧栏用点阵时钟；窄侧栏 / 图标档由 CSS 切换成同一份 DOM 里的圆形转盘时钟 */
+    var clockHTML = '<span class="amb-dig">' + dotClockHTML(d) + '</span>' + analogClockHTML(d);
     host.innerHTML =
-      clockHTML +
-      '<span class="amb-date">' + dateText(d) + '</span>' +
-      '<span class="amb-sep"></span>' +
-      '<span class="amb-place"><svg class="ic"><use href="#ic-home"/></svg><b>' + esc(shownCity) + '</b></span>' +
-      weatherHtml(shownCity, wx, need && !wx, false);
+      '<div class="amb-row amb-row-time">' + clockHTML + '</div>' +
+      '<div class="amb-row amb-row-date"><span class="amb-date">' + dateText(d) + '</span></div>' +
+      '<div class="amb-row amb-row-meta">' +
+        '<span class="amb-place"><svg class="ic"><use href="#ic-home"/></svg><b>' + esc(shownCity) + '</b></span>' +
+        weatherHtml(shownCity, wx, need && !wx, false) +
+      '</div>';
     paintWeatherBg(shownCity, wx);
     if (need && !wxLoading && Date.now() - lastFailAt > 300000) fetchWeather(city);
   }
@@ -210,7 +280,7 @@
       if (!navigator.geolocation) return resolve(null);
       /* 首次打开不主动要权限：WebView2 会顶出「想了解你的位置」的系统框，老师会以为是广告弹窗。
          默认用 IP 粗定位（城市级足够配天气），只有用户主动点过「定位」按钮才走设备定位。 */
-      var allowed = force === true || (function () { try { return localStorage.getItem('sg_geo_allow') === '1'; } catch (e) { return false; } })();
+      var allowed = force === true;
       if (!allowed) return resolve(null);
       var done = false;
       var t = setTimeout(function () { if (!done) { done = true; resolve(null); } }, 6000);
@@ -295,21 +365,19 @@
     paint();
     var lastMin = timeText(new Date());
     timer = setInterval(function () {
-      // 教室大屏：点阵时钟带秒，每秒只补变化的字符
-      if (document.body && /\brole-classroom\b/.test(document.body.className)) {
-        if (!tickClock()) paint();
-        return;
-      }
-      // 教师端侧栏只到分钟，分钟变了才重绘
+      // 前后台都用点阵时钟（带秒），每秒只补变化的字符；宿主还没挂上时退回分钟级重绘
+      if (tickClock()) return;
       var now = timeText(new Date());
       if (now !== lastMin) { lastMin = now; paint(); }
     }, 1000);
   }
   function refresh() { lastCity = ''; paint(); }
 
-  /* 设置页「定位」按钮：用户明确要用设备位置时再申请一次权限 */
+  /* 设置页「定位」按钮：用户明确要用设备位置时再申请一次权限。
+     注意：不再往 localStorage 写「已同意」，否则下次启动又会向 WebView2 要定位，
+     系统那个「想了解你的位置」的框就会每次开机都冒出来。 */
   function enableDeviceGeo() {
-    try { localStorage.setItem('sg_geo_allow', '1'); localStorage.removeItem('sg_geo_v1'); } catch (e) { }
+    try { localStorage.removeItem('sg_geo_v1'); } catch (e) { }
     return geoFromBrowser(true).then(function (g) {
       if (!g) return null;
       writeGeo({ lat: g.lat, lon: g.lon, at: Date.now() });
@@ -317,6 +385,9 @@
       return g;
     });
   }
+  /* 老版本会把「已同意定位」写进 localStorage，升级后每次启动仍会向系统要权限，
+     这里在启动时清掉一次，避免遗留弹框。 */
+  try { localStorage.removeItem('sg_geo_allow'); } catch (e) { }
   document.addEventListener('click', function (e) {
     var b = e.target && e.target.closest ? e.target.closest('#m_geoBtn') : null;
     if (!b) return;

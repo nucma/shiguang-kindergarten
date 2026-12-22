@@ -524,96 +524,100 @@
      ========================================================= */
   A.pages.duty = function (root) {
     var date = A.state.date || S.today();
-    var kids = S.activeChildren(A.grade);
     var duties = S.db.duties.slice().sort(function (a, b) { return (a.order || 0) - (b.order || 0); });
-    var log = {};
-    S.dutyLogOf(date).forEach(function (d) { log[d.dutyId] = d; });
+    var weekDays = weekDaysOf(date);
     var cfg = S.db.config.duty;
 
     function paint() { A.go('duty'); }
+    function recOf(ds, did) {
+      return S.dutyLogOf(ds).filter(function (x) { return x.dutyId === did; })[0] || null;
+    }
+    function kidsForDuty(d) {
+      return S.activeChildren(A.grade);
+    }
+    function allDoneOn(ds) {
+      return S.db.duties.length > 0 && S.db.duties.every(function (x) {
+        var r = recOf(ds, x.id);
+        return r && r.status === 'done';
+      });
+    }
 
-    var cards = duties.map(function (d) {
-      var rec = log[d.id];
-      var c = rec ? S.child(rec.childId) : null;
-      var done = rec && rec.status === 'done';
-      var can = kids.filter(function (k) { return (d.grades || []).indexOf(S.curLevel()) >= 0; });
-      return '<div class="duty-card' + (done ? ' done' : '') + '" data-did="' + d.id + '">' +
-        '<div class="lanyard"></div>' +
-        '<div class="top"><span class="ico"><svg class="ic"><use href="#ic-' + d.icon + '"/></svg></span>' +
-        '<div style="min-width:0"><div class="nm">' + esc(d.name) + '</div>' +
-        '<div class="ds">' + esc(d.desc || '') + '</div></div></div>' +
-        '<div class="body">' +
-        (c ? '<div class="row tight" style="flex:1;min-width:0">' + av(c, 'sm') +
-          '<span style="font-size:13px">' + esc(c.name) + '</span>' +
-          (done ? '<span class="chip ok"><svg class="ic"><use href="#ic-check"/></svg>已确认</span>' : '') +
-          '</div>' : '<div class="small muted" style="flex:1">今天还没安排</div>') +
-        '<div class="row tight">' +
-        '<button class="btn sm ghost" data-act="pick">换人</button>' +
-        (c && !done ? '<button class="btn sm primary" data-act="ok">确认</button>' : '') +
-        (done ? '<button class="btn sm ghost" data-act="undo"><svg class="ic"><use href="#ic-undo"/></svg>撤销</button>' : '') +
-        '</div></div>' +
-        '<div class="p-b tight small muted" style="border-top:1px solid var(--line2)">' +
-        (d.grades || []).map(function (g) { return (S.db.config.grades[g] || {}).label || g; }).join(' · ') +
-        ' · 确认后 +' + cfg.perTask + '</div>' +
-        '</div>';
-    }).join('');
-
-    // 本周轮值
-    var wk = S.weekKey(date);
-    var weekDays = [];
-    for (var i = 0; i < 5; i++) weekDays.push(S.today(S.dateAdd(i, new Date(wk + 'T00:00:00'))));
+    /* 一行 = 值日项目，一列 = 周一至周五；每个格子直接安排 / 换人 / 确认 / 撤销 / 清除 */
+    var weekDone = 0, totalSlots = 0;
     var wrows = duties.map(function (d) {
-      return '<tr><td class="dwk-name">' + esc(d.name) + '</td>' + weekDays.map(function (ds) {
-        var rec = S.dutyLogOf(ds).filter(function (x) { return x.dutyId === d.id; })[0];
-        var c = rec ? S.child(rec.childId) : null;
-        return '<td>' + (c
-          ? '<span class="dwk-who' + (rec.status === 'done' ? ' done' : '') + '">' + av(c, 'sm') + '<b>' + esc(c.name) + '</b></span>'
-          : '<span class="muted">—</span>') + '</td>';
-      }).join('') + '</tr>';
+      var open = (d.grades || []).indexOf(S.curLevel()) >= 0;
+      return '<tr' + (open ? '' : ' class="dwk-row-off"') + '><td class="dwk-name">' +
+        '<span class="dwk-ico"><svg class="ic"><use href="#ic-' + esc(d.icon || 'broom') + '"/></svg></span>' +
+        '<div><b>' + esc(d.name) + '</b><small>+' + cfg.perTask + ' 朵</small></div></td>' +
+        weekDays.map(function (ds) {
+          var isToday = ds === S.today();
+          if (!open) {
+            return '<td class="dwk-td' + (isToday ? ' is-today' : '') + '"><span class="dwk-off">未开放</span></td>';
+          }
+          totalSlots++;
+          var rec = recOf(ds, d.id);
+          var c = rec ? S.child(rec.childId) : null;
+          if (!c) {
+            return '<td class="dwk-td' + (isToday ? ' is-today' : '') + '">' +
+              '<button type="button" class="dwk-add" data-wact="add" data-did="' + d.id + '" data-ds="' + ds + '" title="安排「' + esc(d.name) + '」">' +
+              '<svg class="ic"><use href="#ic-plus"/></svg>安排</button></td>';
+          }
+          var done = rec.status === 'done';
+          if (done) weekDone++;
+          return '<td class="dwk-td' + (isToday ? ' is-today' : '') + '">' +
+            '<div class="dwk-cell' + (done ? ' done' : '') + '">' +
+            '<div class="dwk-who">' + av(c, 'sm') + '<b title="' + esc(c.name) + '">' + esc(c.name) + '</b></div>' +
+            '<div class="dwk-acts">' +
+            (done
+              ? '<span class="dwk-chip"><svg class="ic"><use href="#ic-check"/></svg>已完成</span>' +
+                '<button type="button" class="dwk-btn ghost" data-wact="undo" data-did="' + d.id + '" data-ds="' + ds + '">撤销</button>'
+              : '<button type="button" class="dwk-btn primary" data-wact="ok" data-did="' + d.id + '" data-ds="' + ds + '">确认</button>' +
+                '<button type="button" class="dwk-btn" data-wact="pick" data-did="' + d.id + '" data-ds="' + ds + '">换人</button>' +
+                '<button type="button" class="dwk-btn ghost" data-wact="clear" data-did="' + d.id + '" data-ds="' + ds + '">清除</button>') +
+            '</div></div></td>';
+        }).join('') + '</tr>';
     }).join('');
 
-    var doneN = Object.keys(log).filter(function (k) { return log[k].status === 'done'; }).length;
-
-    // 本周排班概览：岗位不足时明确告诉老师还剩几个孩子下周优先
     var st = rosterStats(date);
     var hint = st.slots < st.total
-      ? '<div class="small muted mt8">本周岗位 ' + st.slots + ' 个（' + st.duties + ' 项 × 5 天），' +
-        st.missing + ' 名小朋友下周优先；想全员轮到，可在设置里开放更多项目或年级。</div>'
+      ? '<span class="small muted">本周岗位 ' + st.slots + ' 个（' + st.duties + ' 项 × 5 天），' +
+        st.missing + ' 名小朋友下周优先；想全员轮到，可在设置里开放更多项目或年级。</span>'
       : st.leave
-        ? '<div class="small muted mt8">本周 ' + st.leave + ' 名小朋友请假，不占位、不补排；已排 ' +
-          st.covered + '/' + st.total + ' 人。</div>'
-        : '<div class="small muted mt8">本周 ' + st.slots + ' 个岗位 / ' + st.total +
-          ' 人，每人轮一次，下周自动换岗。</div>';
+        ? '<span class="small muted">本周 ' + st.leave + ' 名小朋友请假，不占位、不补排；已排 ' +
+          st.covered + '/' + st.total + ' 人。</span>'
+        : '<span class="small muted">本周 ' + st.slots + ' 个岗位 / ' + st.total +
+          ' 人，每人轮一次，下周自动换岗。</span>';
 
-    root.innerHTML = head('班级值日', U.cnDate(date) + ' ' + U.weekday(date) + ' · 完成 ' + doneN + '/' + duties.length + ' 项',
-      '<button class="btn ghost icon" id="dPrev"><svg class="ic"><use href="#ic-sort"/></svg></button>' +
-      '<button class="btn ghost sm" id="dToday">今天</button>' +
-      '<button class="btn ghost icon" id="dNext"><svg class="ic" style="transform:rotate(180deg)"><use href="#ic-sort"/></svg></button>' +
+    root.innerHTML = head('班级值日',
+      U.cnDate(weekDays[0]) + ' – ' + U.cnDate(weekDays[4]) + ' · 本周已确认 ' + weekDone + '/' + totalSlots + ' 项',
+      '<button class="btn ghost icon" id="dPrev" title="上一周" aria-label="上一周"><svg class="ic"><use href="#ic-sort"/></svg></button>' +
+      '<button class="btn ghost sm" id="dToday">本周</button>' +
+      '<button class="btn ghost icon" id="dNext" title="下一周" aria-label="下一周"><svg class="ic" style="transform:rotate(180deg)"><use href="#ic-sort"/></svg></button>' +
       gseg(A.grade) +
       '<button class="btn" id="dAuto"><svg class="ic"><use href="#ic-refresh"/></svg>自动排班</button>' +
       '<button class="btn" id="dAdd"><svg class="ic"><use href="#ic-plus"/></svg>加项目</button>');
 
-    root.innerHTML += '<div class="panel duty-week-panel"><div class="p-h"><span class="ic"><svg><use href="#ic-calendar"/></svg></span><h3>本周轮值</h3>' +
-      '<div class="right"><span class="small muted">换人、重排都会即时更新在这张表里 · 每周轮换</span>' +
+    root.innerHTML += '<div class="panel duty-week-panel"><div class="p-h"><span class="ic"><svg><use href="#ic-calendar"/></svg></span><h3>本周值日表</h3>' +
+      '<div class="right"><span class="small muted">点格子直接安排、换人、确认或撤销</span>' +
       '<button class="btn sm ghost" id="dAuto2" style="margin-left:8px"><svg class="ic"><use href="#ic-refresh"/></svg>重新排本周</button></div></div>' +
-      '<div class="p-b" style="padding:10px 12px"><div class="duty-week-scroll"><table class="tbl duty-week-tbl"><thead><tr><th>项目</th>' +
+      '<div class="p-b" style="padding:10px 12px"><div class="duty-week-scroll">' +
+      '<table class="tbl duty-week-tbl duty-week-edit"><thead><tr><th class="dwk-th-name">值日项目</th>' +
       weekDays.map(function (d) {
         return '<th' + (d === S.today() ? ' class="is-today"' : '') + '>' + U.weekday(d) + '<small>' + d.slice(5).replace('-', '/') + '</small></th>';
-      }).join('') + '</tr></thead>' +
-      '<tbody>' + wrows + '</tbody></table></div>' + hint + '</div></div>' +
-      '<div class="duty-cards mt16">' + cards + '</div>' +
-      '<div class="panel mt16"><div class="p-h"><span class="ic"><svg><use href="#ic-flower"/></svg></span><h3>红花规则</h3></div>' +
+      }).join('') + '</tr></thead><tbody>' + wrows + '</tbody></table></div>' +
+      '<div class="mt8">' + hint + '</div></div></div>' +
+      '<div class="panel duty-rules-panel"><div class="p-h"><span class="ic"><svg><use href="#ic-flower"/></svg></span><h3>红花规则</h3></div>' +
       '<div class="p-b small" style="line-height:1.85">' +
       '<div class="row"><span class="chip">每项确认 +' + cfg.perTask + '</span><span class="chip">全部完成再 +' + cfg.allDoneBonus + '</span></div>' +
-      '<div class="muted mt8">今天的值日项目全做完的孩子，系统自动再加 ' + cfg.allDoneBonus + ' 朵。' +
+      '<div class="duty-rules-extra"><div class="muted mt8">本周表里点「确认」即记为完成并加花；只安排未确认的格子可以「换人 / 清除」。' +
       '值日不给「表现分」，给的是「为班级做过事」——期末报告里会单独列出来，这是可以写进成长档案的一栏。</div>' +
       '<div class="mt12"><b>为什么扫地没给小班</b><br><span class="muted">小班开放 ' +
       duties.filter(function (d) { return (d.grades || []).indexOf('small') >= 0; }).map(function (d) { return d.name; }).join('、') +
-      '，其余从中班开始。项目开放年级在设置里能改。</span></div>' +
+      '，其余从中班开始。项目开放年级在设置里能改。</span></div></div>' +
       '</div></div>';
 
-    $('#dPrev').onclick = function () { A.state.date = shift(date, -1); paint(); };
-    $('#dNext').onclick = function () { A.state.date = shift(date, 1); paint(); };
+    $('#dPrev').onclick = function () { A.state.date = shift(date, -7); paint(); };
+    $('#dNext').onclick = function () { A.state.date = shift(date, 7); paint(); };
     $('#dToday').onclick = function () { A.state.date = S.today(); paint(); };
     $('#dAdd').onclick = function () { editDuty(null, paint); };
     var autoBtn = $('#dAuto2');
@@ -627,47 +631,50 @@
     };
     bseg(root, null, function (g) { A.grade = g; paint(); });
 
-    $$('.duty-card', root).forEach(function (cd) {
-      var did = cd.dataset.did;
-      $$('[data-act]', cd).forEach(function (b) {
-        b.onclick = function () {
-          var act = b.dataset.act;
-          var d = S.duty(did);
-          if (act === 'pick') {
-            var can = S.activeChildren(A.grade).filter(function (k) { return (d.grades || []).indexOf(S.curLevel()) >= 0; });
-            pickOne('选谁做「' + d.name + '」', can, function (c) {
-              S.setDuty(c.id, did, date);
-              S.logOp('安排值日 · ' + c.name + ' 做「' + d.name + '」（' + date + '）');
-              paint();
-            });
-          } else if (act === 'ok') {
-            var rec = S.dutyLogOf(date).filter(function (x) { return x.dutyId === did; })[0];
-            if (!rec) return;
-            S.confirmDuty(rec.id, true);
-            S.logOp('确认值日 · ' + ((S.child(rec.childId) || {}).name || '幼儿') + '「' + d.name + '」完成');
-            A.give(rec.childId, cfg.perTask, '值日：' + d.name, [], function () {
-              // 全部完成奖
-              var all = S.db.duties.every(function (x) {
-                var r = S.dutyLogOf(date).filter(function (y) { return y.dutyId === x.id; })[0];
-                return r && r.status === 'done';
-              });
-              if (all && S.db.duties.length) {
-                var rs = S.dutyLogOf(date);
-                A.give(rs[0].childId, cfg.allDoneBonus, '今天的值日全部完成', [], paint);
-              } else paint();
-            });
-          } else if (act === 'undo') {
-            var r2 = S.dutyLogOf(date).filter(function (x) { return x.dutyId === did; })[0];
-            if (r2) {
-              S.confirmDuty(r2.id, false);
-              S.logOp('撤销值日 · ' + ((S.child(r2.childId) || {}).name || '幼儿') + '「' +
-                ((S.duty(r2.dutyId) || {}).name || '值日') + '」');
-            }
-            paint();
+    var tbl = $('.duty-week-edit', root);
+    if (tbl) tbl.onclick = function (e) {
+      var btn = e.target && e.target.closest ? e.target.closest('[data-wact]') : null;
+      if (!btn) return;
+      var act = btn.dataset.wact, did = btn.dataset.did, ds = btn.dataset.ds;
+      var d = S.duty(did);
+      if (!d || !ds) return;
+      if (act === 'add' || act === 'pick') {
+        var dlabel = U.weekday(ds) + ' · ' + d.name;
+        pickOne((act === 'add' ? '安排' : '换人') + '「' + dlabel + '」', kidsForDuty(d), function (c) {
+          S.setDuty(c.id, did, ds);
+          S.logOp((act === 'add' ? '安排值日 · ' : '更换值日 · ') + c.name + ' 做「' + d.name + '」（' + ds + '）');
+          paint();
+        });
+      } else if (act === 'ok') {
+        var rec = recOf(ds, did);
+        if (!rec) return;
+        var who = S.child(rec.childId);
+        S.confirmDuty(rec.id, true);
+        S.logOp('确认值日 · ' + ((who && who.name) || '幼儿') + '「' + d.name + '」完成');
+        A.give(rec.childId, cfg.perTask, '值日：' + d.name, [], function () {
+          if (allDoneOn(ds)) {
+            var rs = S.dutyLogOf(ds);
+            A.give(rs[0].childId, cfg.allDoneBonus, '今天的值日全部完成', [], paint);
+          } else paint();
+        });
+      } else if (act === 'undo') {
+        var r2 = recOf(ds, did);
+        if (r2) {
+          S.confirmDuty(r2.id, false);
+          S.logOp('撤销值日 · ' + ((S.child(r2.childId) || {}).name || '幼儿') + '「' + d.name + '」');
+        }
+        paint();
+      } else if (act === 'clear') {
+        var r3 = recOf(ds, did);
+        if (r3) {
+          if (r3.status !== 'done') {
+            S.clearDuty(did, ds);
+            S.logOp('清除值日安排 · ' + U.weekday(ds) + '「' + d.name + '」');
           }
-        };
-      });
-    });
+        }
+        paint();
+      }
+    };
   };
 
   function pickOne(title, list, cb) {
@@ -1219,7 +1226,7 @@
       return '<button type="button" class="chip cd-mus' + (music === x[0] ? ' on' : '') + '" data-music="' + x[0] + '">' + x[1] + '</button>';
     }).join('');
 
-    root.innerHTML = '<div class="phead"><div><h1>倒计时</h1>' +
+    root.innerHTML = '<div class="phead"><div><h1>计时工具</h1>' +
       '<div class="sub">选时长、给它起个名字，小动物会沿着跑道陪小朋友一起跑</div></div>' +
       '<div class="right"><span class="chip"><svg class="ic"><use href="#ic-timer"/></svg>全屏投影 · 最后 10 秒响铃</span></div></div>' +
       '<div class="panel"><div class="p-b cd-setup">' +

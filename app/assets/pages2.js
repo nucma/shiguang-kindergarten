@@ -49,8 +49,8 @@
       var t = TYPE[g.type] || TYPE.item;
       var honorCut = g.type === 'honor' && g0.honorRatio < 1;
       return '<div class="gift-card' + (can ? '' : ' off') + '" data-gid="' + g.id + '">' +
-        '<div class="row"><span class="ico" style="background:' + t.bg + ';color:' + t.c + '">' +
-        '<svg class="ic"><use href="#ic-' + g.icon + '"/></svg></span>' +
+        '<div class="row"><span class="ico has-pic">' +
+        '<img class="gift-thumb" src="' + esc(S.giftPic(g).src) + '" alt="" loading="lazy" decoding="async"></span>' +
         '<span class="chip" style="background:' + t.bg + ';color:' + t.c + '">' + t.n + '</span>' +
         (!open ? '<span class="chip bad">' + g0.label + '未开放</span>' : '') +
         (stockOut ? '<span class="chip bad">缺货</span>' : '') +
@@ -60,7 +60,7 @@
         '<div class="price"><b>' + g.costBig + '</b> 朵大红花' +
         (honorCut ? '<span class="chip warn" style="margin-left:4px">' + g0.label + '折扣</span>' : '') + '</div>' +
         '<div class="small muted">= ' + cost + ' 朵小红花' + (g.weeklyLimit ? ' · 每周 ' + g.weeklyLimit + ' 个名额' : '') +
-        (g.type === 'item' ? ' · 库存 ' + g.stock : '') + '</div></div>' +
+        (g.type === 'item' ? ' · 库存 ' + g.stock + ' 份' : ' · ' + (g.stock > 0 ? '库存 ' + g.stock + ' 份' : '不限库存')) + '</div></div>' +
         '<div class="bar"><i style="width:' + pct + '%"></i></div>' +
         '<div class="small muted">' + (bal >= cost ? '可以换了' : '还差 ' + (cost - bal) + ' 朵') + '</div>' +
         '<div class="gift-ops"><button class="btn sm primary" data-go' + (can ? '' : ' disabled') + '>兑换</button>' +
@@ -152,7 +152,7 @@
       title: '兑换礼物 · 第二步 确认', icon: 'gift', wide: true, className: 'gift-confirm-dlg',
       body: '<div class="gf-step"><span class="on">1 选礼物</span><i></i><span class="on">2 确认扣花</span><i></i><span>3 领取礼物</span></div>' +
         '<div class="gf-confirm">' +
-        '<span class="gf-gift-ico" style="background:' + t.bg + ';color:' + t.c + '"><svg class="ic"><use href="#ic-' + g.icon + '"/></svg></span>' +
+        '<span class="gf-gift-ico has-pic"><img class="gift-thumb" src="' + esc(S.giftPic(g).src) + '" alt="" loading="lazy" decoding="async"></span>' +
         '<div class="gf-info"><b>' + esc(g.name) + '</b>' +
         '<div class="small muted">' + esc(c.name) + ' 用 <b>' + cost + '</b> 朵小红花（' + g.costBig + ' 朵大红花）兑换</div>' +
         '<div class="gf-bal"><span>兑换前 <b>' + bal + '</b> 朵</span><span class="gf-arrow">→</span><span>兑换后 <b>' + left + '</b> 朵</span>' +
@@ -185,7 +185,7 @@
     b.className = 'gift-fx';
     var bits = '';
     for (var i = 0; i < 20; i++) bits += '<i class="gfx-bit gfx-b' + (i % 5 + 1) + '" data-css="--x=' + ((i % 10) - 5) * 34 + 'px;--y=' + (-80 - (i % 5) * 30) + 'px;--dl=' + ((i % 4) * 0.07) + 's"></i>';
-    b.innerHTML = '<div class="gift-fx-box"><div class="gfx-box"><svg class="ic"><use href="#ic-gift"/></svg></div>' +
+    b.innerHTML = '<div class="gift-fx-box"><div class="gfx-box"><img class="gfx-pic" src="' + esc(S.giftPic(g).src) + '" alt=""></div>' +
       '<div class="gfx-bits">' + bits + '</div>' +
       '<div class="gfx-txt">兑换成功！<small>' + esc(c.name) + ' 的 ' + esc(g.name) + '</small></div></div>';
     document.body.appendChild(b);
@@ -206,7 +206,7 @@
   function couponFlower(size) {
     var p = (window.ICONS && window.ICONS.flowerBig) || '';
     var open = '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" aria-hidden="true" style="display:block;overflow:visible">';
-    if (!p) return open + '<use href="#ic-flowerBig"/></svg>';
+    if (!p) return open + '<use href="#ic-redflowerBig"/></svg>';
     return open + p + '</svg>';
   }
 
@@ -233,15 +233,15 @@
   function editGift(g, done) {
     U.form({
       title: g ? '编辑礼品' : '新增礼品', icon: 'gift', wide: true,
-      values: g || { type: 'item', costBig: 3, stock: 10, weeklyLimit: 0, fulfill: 'now', grades: ['tuo', 'small', 'mid', 'big'], icon: 'gift' },
+      values: g || { type: 'item', costBig: 3, stock: 10, weeklyLimit: 0, fulfill: 'now', pic: 'auto', grades: ['tuo', 'small', 'mid', 'big'] },
       fields: [
         { k: 'name', label: '名称', req: true, ph: '例：当小班长一天' },
         { k: 'type', label: '类型', type: 'select', options: [{ v: 'item', l: '实物（有库存）' }, { v: 'honor', l: '荣誉（成本 0）' }, { v: 'activity', l: '活动' }] },
         { k: 'costBig', label: '价格（朵大红花）', type: 'number', min: 1, req: true, help: '各班按合成比自动折算成小红花' },
-        { k: 'stock', label: '库存', type: 'number', help: '荣誉类填 0 表示不限' },
+        { k: 'stock', label: '库存（份）', type: 'number', help: '实物：剩余份数，0 表示缺货；荣誉/活动：填 0 表示不限量，填数字则同步扣减库存' },
         { k: 'weeklyLimit', label: '每周名额', type: 'number', help: '0 = 不限。荣誉类一定要限额' },
         { k: 'fulfill', label: '兑现方式', type: 'select', options: [{ v: 'now', l: '当场给' }, { v: 'later', l: '预约券（延后兑现）' }] },
-        { k: 'icon', label: '图标', type: 'icon', full: true },
+        { k: 'pic', label: '礼物图片', type: 'giftpic', full: true, help: '礼物屋卡片上显示的插画；选「自动」会按原来的图标匹配，没有对应图时用通用礼盒' },
         { k: 'grades', label: '对哪些年级开放', type: 'grades', full: true }
       ],
       note: '荣誉类奖励成本为 0，靠「每周名额」维持稀缺性。小班荣誉折扣在设置里调，默认 6 折——小班孩子更需要实物反馈。',
@@ -305,15 +305,15 @@
       '<div class="panel"><div class="p-h"><span class="ic"><svg><use href="#ic-users"/></svg></span><h3>明细</h3>' +
       '<div class="right"><span class="small muted">' + kids.length + ' 人</span></div></div>' +
       '<div class="p-b" style="padding:8px 8px;max-height:420px;overflow:auto">' +
-      '<table class="tbl"><thead><tr><th>孩子</th><th>年级</th><th class="num">小红花</th><th class="num">大红花</th>' +
-      '<th class="num">今日</th><th>最近一次</th></tr></thead><tbody>' +
+      '<table class="tbl"><thead><tr><th style="width:26%">孩子</th><th class="num" style="width:10%">小红花</th><th class="num" style="width:10%">大红花</th>' +
+      '<th class="num" style="width:10%">今日</th><th style="width:44%">最近一次</th></tr></thead><tbody>' +
       kids.slice().sort(function (a, b) { return S.balance(b.id) - S.balance(a.id); }).map(function (c) {
         var last = S.lastGain(c.id);
+        var lastTxt = last ? U.relTime(last.at) + ' · ' + (last.reason || '') : '—';
         return '<tr data-k="' + c.id + '"><td><div class="row tight">' + av(c, 'sm') + '<span>' + esc(c.name) + '</span></div></td>' +
-          '<td><span class="chip">' + S.curGrade().label + '</span></td>' +
           '<td class="num">' + S.balance(c.id) + '</td><td class="num">' + S.bigOf(c.id) + '</td>' +
           '<td class="num">' + S.todayCount(c.id) + '</td>' +
-          '<td class="small muted">' + (last ? U.relTime(last.at) + ' · ' + esc(last.reason || '') : '—') + '</td></tr>';
+          '<td class="small muted nowrap-cell" title="' + esc(lastTxt) + '">' + esc(lastTxt) + '</td></tr>';
       }).join('') + '</tbody></table></div></div>' +
       '</div>';
 
@@ -585,86 +585,144 @@
      设置
      ========================================================= */
   A.pages.setting = function (root) {
-    var tab = A.state.stab || 'class';
-    var groups = [
-      ['班级与外观', [['class', '班级信息'], ['theme', '主题与外观'], ['font', '字体']]],
-      ['内容与规则', [['grade', '分年龄规则'], ['tag', '理由标签'], ['duty', '值日项目'], ['rule', '签到与值日']]],
-      ['系统与数据', [['guide', '公告与引导'], ['launch', '启动与窗口'], ['safe', '安全与找回'], ['store', '存储'], ['data', '导出与恢复'], ['icon', '自定义图标']]]
+    /* 设置中心导航（v2.0.9 重排）：6 个分类按「带班 → 积分 → 保育 → 外观 → 系统 → 帮助」排列，
+       每类下再按使用顺序排子项；全是独立页面的分类（保育与记录 / 帮助与关于）先显示卡片总览。 */
+    var cats = [
+      { k: 'class', n: '班级与成员', d: '班级名片 · 名册 · 大屏日常', ic: 'users', tabs: [
+        ['class', '班级信息', '园所名片、学期年级与班级教师'],
+        ['@kids', '孩子名册', '孩子资料、头像与停用管理'],
+        ['@showcase', '大屏展示', '一日流程、合作目标与周计划导入'],
+        ['@duty', '值日排班', '每周值日安排与人员轮换']
+      ] },
+      { k: 'score', n: '积分与规则', d: '红花规则 · 值日签到 · 数据', ic: 'star', tabs: [
+        ['grade', '分年龄规则', '各年龄段的合成比、上限与兑现规则'],
+        ['tag', '理由标签', '给小红花时可选的表扬理由'],
+        ['duty', '值日项目', '值日任务清单与开放年级'],
+        ['rule', '签到与值日', '签到奖励、值日确认与顺延规则'],
+        ['@score', '小红花明细', '全部小红花流水与撤销记录'],
+        ['@data', '班级数据', '近 7 天趋势、标签分布与关注提醒']
+      ] },
+      { k: 'care', n: '保育与记录', d: '晨检服药 · 缺勤 · 在园观察', ic: 'heart', tabs: [
+        ['@careBoard', '保育看板', '全班健康、用药与缺勤一屏总览', 'chart'],
+        ['@health', '晨检与体温', '每日晨检、体温与异常处理记录', 'heart'],
+        ['@medicine', '服药委托', '家长委托、到园核对与喂药留痕', 'save'],
+        ['@absence', '缺勤追踪', '病假症状细分与连续缺勤提醒', 'users'],
+        ['@daily', '在园动态', '吃饭、午睡与备注，提交后家长可见', 'sun'],
+        ['@observe', '观察速记', '一句话、照片与标签，汇总期末评语素材', 'edit']
+      ] },
+      { k: 'look', n: '外观与体验', d: '明暗主题 · 字体 · 自定义图标', ic: 'sun', tabs: [
+        ['theme', '主题与外观', '明暗模式、主题风格、吉祥物与幸运元素'],
+        ['font', '字体与字号', '界面字体与全站字号缩放'],
+        ['icon', '自定义图标', '替换界面里显示的图标']
+      ] },
+      { k: 'system', n: '系统与数据', d: '启动公告 · 安全授权 · 存储备份', ic: 'shield', tabs: [
+        ['launch', '启动与全屏', '开机自启、启动全屏与立即全屏'],
+        ['guide', '公告与引导', '云端公告地址、自动公告与新手引导'],
+        ['safe', '安全与授权', '管理密码、密保问题与教室端授权码'],
+        ['store', '存储', '本地空间用量、照片保留与清理'],
+        ['data', '备份与恢复', '导出备份、恢复数据与危险操作']
+      ] },
+      { k: 'help', n: '帮助与关于', d: '使用帮助与版本信息', ic: 'book', tabs: [
+        ['@help', '使用帮助', '功能说明、常见问题与操作指引', 'book'],
+        ['@about', '关于拾光', '版本信息、更新记录与操作日志', 'info']
+      ] }
     ];
+    function catByKey(k) {
+      for (var i = 0; i < cats.length; i++) if (cats[i].k === k) return cats[i];
+      return null;
+    }
+    function isPage(k) { return String(k || '').charAt(0) === '@'; }
+    function internalOf(c) { return c.tabs.filter(function (t) { return !isPage(t[0]); }); }
+    function findInternal(k) {
+      if (!k || isPage(k)) return null;
+      for (var i = 0; i < cats.length; i++) {
+        for (var j = 0; j < cats[i].tabs.length; j++) {
+          if (cats[i].tabs[j][0] === k) return { cat: cats[i], tab: cats[i].tabs[j] };
+        }
+      }
+      return null;
+    }
+    function landingTab(c) {
+      var ins = internalOf(c);
+      if (!ins.length) return '';
+      var last = (A.state.scatLast || {})[c.k];
+      for (var i = 0; i < ins.length; i++) if (ins[i][0] === last) return last;
+      return ins[0][0];
+    }
     /* 礼品管理统一收口到「礼物屋」页（唯一入口），设置里不再重复一份礼品库 */
-    if (tab === 'gift' || tab === 'parent') { tab = 'class'; A.state.stab = 'class'; }
-    var valid = groups.some(function (g) { return g[1].some(function (t) { return t[0] === tab; }); });
-    if (!valid) tab = 'class';
+    var tab = A.state.stab || '';
+    if (tab === 'gift' || tab === 'parent') tab = 'class';
+    var hit = findInternal(tab), activeCat, activeTab;
+    if (hit) { activeCat = hit.cat; activeTab = hit.tab[0]; }
+    else { activeCat = catByKey(A.state.scat) || cats[0]; activeTab = landingTab(activeCat); }
+    tab = activeTab;
+    A.state.scat = activeCat.k;
+    A.state.stab = tab;
+
+    var catHtml = cats.map(function (c) {
+      var on = c.k === activeCat.k;
+      return '<button type="button" class="sh-cat' + (on ? ' on' : '') + '" data-cat="' + c.k + '" role="tab" aria-selected="' + on + '" title="' + esc(c.d) + '">' +
+        '<span class="sh-cat-ic"><svg class="ic"><use href="#ic-' + c.ic + '"/></svg></span>' +
+        '<span class="sh-cat-name">' + c.n + '</span></button>';
+    }).join('');
+    var itemHtml = activeCat.tabs.map(function (t) {
+      var on = tab === t[0];
+      return '<button type="button" class="sh-item' + (on ? ' on' : '') + '" data-tab="' + t[0] + '" role="tab" aria-selected="' + on + '" title="' + esc(t[2] || '') + '">' + t[1] + '</button>';
+    }).join('');
 
     root.innerHTML = head('设置', '', '') +
-      '<div class="set-nav" role="tablist">' + groups.map(function (grp) {
-        return '<div class="set-group"><span class="set-group-name">' + grp[0] + '</span>' +
-          grp[1].map(function (t) {
-            return '<button class="set-tab' + (tab === t[0] ? ' on' : '') + '" data-tab="' + t[0] + '">' + t[1] + '</button>';
-          }).join('') + '</div>';
-      }).join('') + '</div>';
+      '<div class="set-hub">' +
+        '<div class="sh-cats" role="tablist" aria-label="设置分类">' + catHtml + '</div>' +
+        '<div class="sh-bar">' +
+          '<div class="sh-desc"><svg class="ic"><use href="#ic-' + activeCat.ic + '"/></svg><span>' + esc(activeCat.d) + '</span></div>' +
+          '<div class="sh-items" role="tablist" aria-label="' + esc(activeCat.n) + '">' + itemHtml + '</div>' +
+        '</div>' +
+      '</div>';
 
     var box = document.createElement('div');
     box.className = 'set-body';
     root.appendChild(box);
     var tempLogo = null;
-    $$('[data-tab]', root).forEach(function (b) {
-      b.onclick = function () { A.state.stab = b.dataset.tab; A.go('setting'); };
-    });
-    render(box);
-    styleTabs(root);
+    var tempRailLogo = null;
 
-    /* 设置页 tab 收口：去掉三层框（分组框 + 按钮框），选中态用淡底而不是整块红。
-       样式表里这些选择器被主题层的 !important 反复压回去，这里直接落到内联，
-       改一次就稳一次，避免每次换主题又被盖回红底。 */
-    function important(el, prop, val) { el.style.setProperty(prop, val, 'important'); }
-    function styleTabs(scope) {
-      var dark = document.body.getAttribute('data-theme-mode') === 'dark';
-      $$('.set-nav .set-group', scope).forEach(function (g) {
-        important(g, 'background', 'transparent');
-        important(g, 'background-image', 'none');
-        important(g, 'border', '0');
-        important(g, 'border-radius', '0');
-        important(g, 'box-shadow', 'none');
-        important(g, 'padding', '0');
-        important(g, 'margin', '0');
-        important(g, 'min-height', '0');
-        important(g, 'display', 'flex');
-        important(g, 'align-items', 'center');
-        important(g, 'gap', '8px');
-        important(g, 'flex-wrap', 'wrap');
-      });
-      $$('.set-nav .set-group-name', scope).forEach(function (n) {
-        important(n, 'flex', '0 0 100%');
-        important(n, 'margin', '0 0 4px');
-        important(n, 'font-size', '11px');
-        important(n, 'line-height', '16px');
-        important(n, 'letter-spacing', '.06em');
-        important(n, 'color', dark ? 'rgba(255,255,255,.52)' : 'rgba(90,106,136,.86)');
-      });
-      $$('.set-nav .set-tab', scope).forEach(function (b) {
-        var on = b.classList.contains('on');
-        important(b, 'height', '32px');
-        important(b, 'min-height', '32px');
-        important(b, 'padding', '0 12px');
-        important(b, 'margin', '0');
-        important(b, 'border-radius', '999px');
-        important(b, 'font-size', '13px');
-        important(b, 'line-height', '30px');
-        important(b, 'box-shadow', 'none');
-        important(b, 'background-image', 'none');
-        important(b, 'width', 'auto');
-        if (on) {
-          important(b, 'background', dark ? 'rgba(232,101,90,.24)' : '#FFF2F0');
-          important(b, 'border', '1px solid ' + (dark ? 'rgba(241,181,174,.56)' : '#F1B5AE'));
-          important(b, 'color', dark ? '#FFC9C2' : '#B8483F');
-          important(b, 'font-weight', '600');
-        } else {
-          important(b, 'background', dark ? 'rgba(255,255,255,.07)' : '#FFFDFB');
-          important(b, 'border', '1px solid ' + (dark ? 'rgba(255,255,255,.14)' : 'rgba(120,140,175,.22)'));
-          important(b, 'color', dark ? 'rgba(255,255,255,.82)' : 'rgba(58,74,102,.92)');
-          important(b, 'font-weight', '500');
+    $$('.sh-cat', root).forEach(function (b) {
+      b.onclick = function () {
+        var c = catByKey(b.dataset.cat); if (!c) return;
+        A.state.scat = c.k;
+        A.state.stab = landingTab(c);
+        A.go('setting');
+      };
+    });
+    $$('.sh-item', root).forEach(function (b) {
+      b.onclick = function () {
+        var k = b.dataset.tab;
+        A.state.scat = activeCat.k;
+        if (isPage(k)) {
+          /* 独立页面：记住本类上次停留的设置页，返回设置中心时回到同一分类 */
+          if (tab) { A.state.scatLast = A.state.scatLast || {}; A.state.scatLast[activeCat.k] = tab; }
+          A.state.stab = landingTab(activeCat);
+          A.go(k.slice(1)); return;
         }
+        A.state.scatLast = A.state.scatLast || {};
+        A.state.scatLast[activeCat.k] = k;
+        A.state.stab = k; A.go('setting');
+      };
+    });
+
+    function renderOverview(el) {
+      el.innerHTML = '<div class="sh-cards">' + activeCat.tabs.map(function (t) {
+        return '<button type="button" class="sh-card" data-go-tab="' + t[0] + '">' +
+          '<span class="sh-card-ic"><svg class="ic"><use href="#ic-' + (t[3] || activeCat.ic) + '"/></svg></span>' +
+          '<span class="sh-card-tx"><b>' + t[1] + '</b><span>' + esc(t[2] || '') + '</span></span>' +
+          '<svg class="ic sh-card-arrow"><use href="#ic-next"/></svg></button>';
+      }).join('') + '</div>';
+      $$('[data-go-tab]', el).forEach(function (b) {
+        b.onclick = function () {
+          var k = b.dataset.goTab;
+          A.state.scat = activeCat.k;
+          if (isPage(k)) A.go(k.slice(1));
+          else { A.state.stab = k; A.go('setting'); }
+        };
       });
     }
 
@@ -684,6 +742,7 @@
       else el.innerHTML = tabData();
       bind(el);
     }
+    if (tab) render(box); else renderOverview(box);
     function stay() {
       var main = document.getElementById('main'), sc = main ? main.scrollTop : 0;
       A.go('setting');
@@ -694,7 +753,8 @@
     function tabClass() {
       var m = S.db.meta, lv = S.curLevel();
       tempLogo = m.logo || '';
-      var logoInner = tempLogo ? '<img src="' + esc(tempLogo) + '" alt="班级 logo">' : '<svg class="ic"><use href="#ic-flowerBig"/></svg>';
+      tempRailLogo = S.db.config.kidRailLogo || 'app';
+      var logoInner = tempLogo ? '<img src="' + esc(tempLogo) + '" alt="班级 logo">' : '<svg class="ic"><use href="#ic-redflowerBig"/></svg>';
       return '<div class="panel id-panel"><div class="p-h"><span class="ic"><svg><use href="#ic-home"/></svg></span><h3>园所与班级名片</h3>' +
         '<div class="right"><button type="button" class="btn sm" id="clsSwitch" title="换一个班级（换班不迁移积分数据）">' +
         '<svg class="ic"><use href="#ic-users"/></svg>切换班级</button></div></div><div class="p-b">' +
@@ -705,6 +765,11 @@
         '<label class="btn sm" for="m_logoFile"><svg class="ic"><use href="#ic-camera"/></svg>上传 / 更换</label>' +
         '<input type="file" id="m_logoFile" accept="image/*" class="sr-file">' +
         '<button type="button" class="btn sm ghost" id="m_logoClr">清除 Logo</button></div></div></div>' +
+        '<div class="field mt16"><label>侧边栏顶部 Logo</label>' +
+        '<div class="row" id="railLogoPick" style="gap:8px;flex-wrap:wrap">' +
+        '<button type="button" class="btn sm' + (tempRailLogo === 'app' ? ' primary' : '') + '" data-rail-logo="app">软件 Logo（默认）</button>' +
+        '<button type="button" class="btn sm' + (tempRailLogo === 'class' ? ' primary' : '') + '" data-rail-logo="class">班级 Logo</button>' +
+        '</div><div class="small muted mt8">默认显示拾光软件 Logo；选「班级 Logo」会使用上面的班级 Logo（未上传时自动回退软件 Logo）。</div></div>' +
         '<div class="fgrid mt16">' +
         '<div class="field"><label>园所名称</label><input class="inp" id="m_sc" value="' + esc(m.school || '') + '" placeholder="例：第三实验幼儿园"></div>' +
         '<div class="field"><label>班级名</label><input class="inp" id="m_cn" value="' + esc(m.className || '') + '" placeholder="例：太阳花班"></div>' +
@@ -718,9 +783,6 @@
         '</div>' +
         '<div class="row mt12"><button class="btn primary" id="mSave"><svg class="ic"><use href="#ic-save"/></svg>保存班级名片</button></div>' +
         '</div></div>' +
-
-        '<div class="panel id-panel"><div class="p-h"><span class="ic"><svg><use href="#ic-calendar"/></svg></span><h3>周计划导入</h3>' +
-        '<div class="right"><span class="chip">.docx</span></div></div><div class="p-b" id="wpBox">' + wpBoxHtml() + '</div></div>' +
 
         '<div class="panel"><div class="p-h"><span class="ic"><svg><use href="#ic-calendar"/></svg></span><h3>学期与本班规则</h3></div><div class="p-b">' +
         '<div class="fgrid">' +
@@ -882,7 +944,7 @@
     function tabGrade() {
       var gs = S.db.config.grades;
       return '<div class="panel"><div class="p-h"><h3>三个年级各一套参数</h3></div>' +
-        '<div class="p-b"><table class="tbl"><thead><tr><th>年级</th><th>合成比</th><th>每日上限</th><th>连点确认</th><th>当场兑现</th><th>荣誉折扣</th><th></th></tr></thead><tbody>' +
+        '<div class="p-b"><table class="tbl"><thead><tr><th>年级</th><th>合成比</th><th>每日上限</th><th>连点确认</th><th>当场兑现</th><th>荣誉折扣</th><th style="width:260px">这套规则的样子</th></tr></thead><tbody>' +
         ['tuo', 'small', 'mid', 'big'].map(function (k) {
           var g = gs[k];
           return '<tr><td><b>' + g.label + '</b><div class="small muted">' + g.age + '</div></td>' +
@@ -891,7 +953,7 @@
             '<td><label class="sw"><input type="checkbox" data-gr="' + k + ':tapConfirm"' + (g.tapConfirm ? ' checked' : '') + '><i></i></label></td>' +
             '<td><label class="sw"><input type="checkbox" data-gr="' + k + ':instantRedeem"' + (g.instantRedeem ? ' checked' : '') + '><i></i></label></td>' +
             '<td><input class="inp" data-gr="' + k + ':honorRatio" type="number" step="0.1" min="0.1" max="2" value="' + g.honorRatio + '" style="width:60px;min-height:32px;padding:4px 8px"></td>' +
-            '<td class="small muted" style="max-width:220px">' + esc(g.note) + '</td></tr>';
+            '<td class="small muted wrap-cell">' + esc(g.note) + '</td></tr>';
         }).join('') + '</tbody></table>' +
         '<div class="row mt12"><button class="btn primary" id="gSave">保存</button></div>' +
         '</div></div>';
@@ -984,11 +1046,17 @@
     function tabSafe() {
       var devs = S.db.auth.devices || [];
       var sec = S.getSecurity ? S.getSecurity() : { question: '', hasAnswer: false };
+      var pinOn = !!(S.pinEnabled && S.pinEnabled());
       return '<div class="panel"><div class="p-h"><span class="ic"><svg><use href="#ic-shield"/></svg></span><h3>管理密码</h3>' +
-        '<div class="right"><span class="chip">' + (S.pinNeedInit && S.pinNeedInit() ? '还没自定义' : '已设置独立密码') + '</span></div></div>' +
-        '<div class="p-b"><div class="safe-note"><svg class="ic"><use href="#ic-info"/></svg>' +
+        '<div class="right"><span class="chip">' + (pinOn ? (S.pinNeedInit && S.pinNeedInit() ? '已启用 · 还没设置' : '已启用 · 密码保护中') : '当前未启用') + '</span></div></div>' +
+        '<div class="p-b"><div class="safe-gate-row"><div><b>进入后台需要密码</b>' +
+        '<div class="small muted">默认不启用。勾选后，从教室大屏或标题栏进入后台时都要先验证管理密码。</div></div>' +
+        '<label class="sw sw-line"><input type="checkbox" id="pEnable"' + (pinOn ? ' checked' : '') + '><i></i><span>' +
+        (pinOn ? '已开启' : '未开启') + '</span></label></div>' +
+        '<div class="safe-note mt12"><svg class="ic"><use href="#ic-info"/></svg>' +
         '应急密码 <b>112233</b> 可在忘记密码时用于重置。' +
-        (S.pinNeedInit && S.pinNeedInit() ? '<br><b style="color:var(--warn)">你还在使用初始口令，建议现在修改。</b>' : '') + '</div>' +
+        (!pinOn ? '<br>密码验证当前关闭；下面的密码与密保设置会保留，重新勾选即可恢复。'
+          : (S.pinNeedInit && S.pinNeedInit() ? '<br><b style="color:var(--warn)">已启用密码保护，但还没自定义管理密码；下次进入后台会先要求设置。</b>' : '')) + '</div>' +
         '<div class="fgrid mt16">' +
         '<div class="field"><label>现在的密码</label><input class="inp" id="p_old" type="password" inputmode="numeric" maxlength="12" autocomplete="off"></div>' +
         '<div class="field"><label>新密码（4–12 位数字）</label><input class="inp" id="p_new" type="password" inputmode="numeric" maxlength="12" autocomplete="new-password"></div>' +
@@ -1136,71 +1204,7 @@
         '</div></div></div></div>';
     }
 
-    /* ---- 绑定 ---- */
-    /* ---- 周计划：导入 → 今日展示的一日流程 ---- */
-    function wpUploadRow(primary) {
-      return '<div class="row' + (primary ? ' mt12' : '') + '" style="gap:8px;flex-wrap:wrap">' +
-        '<label class="btn ' + (primary ? 'primary' : '') + '" for="wpFile"><svg class="ic"><use href="#ic-import"/></svg>' +
-        (primary ? '导入 Word 周计划' : '重新导入') + '</label>' +
-        '<input type="file" id="wpFile" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" class="sr-file">' +
-        '</div>';
-    }
-    function wpBoxHtml() {
-      var P = window.WeekPlan;
-      var p = P && P.load ? P.load() : null;
-      if (!p) {
-        return '<div class="small muted">把班级的周计划 Word 表传上来，「今日展示」就会按当天那一列自动排出一日活动流程，不用再一条条手填。</div>' +
-          wpUploadRow(true) +
-          '<div class="small muted mt8">· 只读取本机文件，不上传网络；表格按「星期一到星期五」列识别，合并单元格也不会串列。</div>';
-      }
-      var today = P.dayOf(new Date());
-      var items = P.toRoutine(p, new Date()) || [];
-      var cover = Object.keys(p.days || {}).filter(function (d) { return (p.days[d] || []).length; });
-      var todayHtml = items.length
-        ? '<ul class="wp-list">' + items.map(function (it) {
-          return '<li><span class="wp-t">' + esc(it.t) + '</span><b>' + esc(it.sec || it.n) + '</b>' +
-            (it.desc ? '<span class="wp-d">' + esc(it.desc) + '</span>' : '') + '</li>';
-        }).join('') + '</ul>'
-        : '<div class="small muted">今天（' + esc(today) + '）这份计划里没有安排，可能放假或还没填。</div>';
-      return '<div class="wp-head"><div class="wp-theme">' + esc(p.theme || '未命名主题') + '</div>' +
-        '<div class="small muted">' + esc(p.src || '') + ' · 覆盖 ' + cover.length + ' 天（' + esc(cover.join('、')) + '）</div></div>' +
-        '<div class="wp-today"><div class="wp-today-h">今天 · ' + esc(today) + '</div>' + todayHtml + '</div>' +
-        '<div class="row mt12" style="gap:8px;flex-wrap:wrap">' + wpUploadRow(false) +
-        '<button type="button" class="btn ghost" id="wpClear"><svg class="ic"><use href="#ic-trash"/></svg>清除周计划</button></div>';
-    }
-    function wpBind(el) {
-      var q = function (s) { return $(s, el); };
-      var file = q('#wpFile');
-      if (file) file.onchange = async function () {
-        var f = file.files && file.files[0];
-        if (!f) return;
-        if (!window.WeekPlan) { U.toast('周计划模块没加载，请重启拾光', 'bad'); return; }
-        var label = el.querySelector('label[for="wpFile"]');
-        var old = label ? label.innerHTML : '';
-        if (label) label.innerHTML = '<svg class="ic"><use href="#ic-timer"/></svg>正在解析…';
-        try {
-          var plan = await window.WeekPlan.parseFile(f);
-          window.WeekPlan.save(plan);
-          var box = document.getElementById('wpBox');
-          if (box) { box.innerHTML = wpBoxHtml(); wpBind(box); }
-          U.toast('已导入：' + (plan.theme || f.name), 'good');
-          if (window.Showcase && A.route === 'kidShow') A.go('kidShow');
-        } catch (e) {
-          if (label) label.innerHTML = old;
-          U.toast('解析失败：' + (e && e.message ? e.message : '未知错误'), 'bad');
-        } finally {
-          try { file.value = ''; } catch (e2) { }
-        }
-      };
-      var clr = q('#wpClear');
-      if (clr) clr.onclick = function () {
-        if (!confirm('清除后「今日展示」会回到手工设置的一日流程，确定吗？')) return;
-        window.WeekPlan.save(null);
-        var box = document.getElementById('wpBox');
-        if (box) { box.innerHTML = wpBoxHtml(); wpBind(box); }
-        U.toast('已清除周计划', 'good');
-      };
-    }
+    /* ---- 绑定（周计划导入已归到「班级与成员 › 大屏展示」页） ---- */
 
     /* ---- 公告与引导 ---- */
     function tabGuide() {
@@ -1257,7 +1261,6 @@
 
     function bind(el) {
       var q = function (s) { return $(s, el); };
-      wpBind(el);
       bindGuide(el);      /* 换班：走 roles.js 的选班页（与教室大屏同一套流程），选完回后台刷新 */
       if (q('#clsSwitch')) q('#clsSwitch').onclick = function () {
         if (window.Roles && Roles.classPick) {
@@ -1272,6 +1275,7 @@
         S.db.meta.philosophy = q('#m_philo') ? q('#m_philo').value.trim() : '';
         S.db.meta.feature = q('#m_feat') ? q('#m_feat').value.trim() : '';
         if (tempLogo != null) S.db.meta.logo = tempLogo;
+        S.db.config.kidRailLogo = tempRailLogo || S.db.config.kidRailLogo || 'app';
         S.db.config.term.name = q('#m_tn').value.trim();
         S.db.config.term.start = q('#m_ts').value || S.today();
         S.db.config.term.carryOver = q('#m_tc').value !== 'clear';
@@ -1279,8 +1283,15 @@
         if (r && r.ok === false) { U.toast('保存失败：本地空间不足，请先清理照片', 'bad'); return; }
         if (window.Theme) Theme.apply();
         if (window.Ambient && Ambient.refresh) Ambient.refresh();
+        if (window.SG && SG.kidRail && SG.kidRail.refreshLogo) SG.kidRail.refreshLogo();
         A.go('setting');
       };
+      $$('[data-rail-logo]', el).forEach(function (b) {
+        b.onclick = function () {
+          tempRailLogo = b.dataset.railLogo === 'class' ? 'class' : 'app';
+          $$('[data-rail-logo]', el).forEach(function (x) { x.classList.toggle('primary', x === b); });
+        };
+      });
       if (q('#m_logoFile')) {
         q('#m_logoFile').onchange = function () {
           var f = this.files && this.files[0]; if (!f) return;
@@ -1293,7 +1304,7 @@
       }
       if (q('#m_logoClr')) q('#m_logoClr').onclick = function () {
         tempLogo = '';
-        q('#idLogoPrev').innerHTML = '<svg class="ic"><use href="#ic-flowerBig"/></svg>';
+        q('#idLogoPrev').innerHTML = '<svg class="ic"><use href="#ic-redflowerBig"/></svg>';
       };
 
       /* ---- 主题与外观 ---- */
@@ -1520,6 +1531,14 @@
         };
       });
       /* 管理密码 */
+      if (q('#pEnable')) q('#pEnable').onchange = function () {
+        var on = this.checked;
+        S.setPinEnabled(on);
+        U.toast(on
+          ? (S.pinNeedInit && S.pinNeedInit() ? '已开启密码保护，下次进入后台会先让你设置密码' : '已开启，进入后台需要验证管理密码')
+          : '已关闭，进入后台不再验证密码', on ? 'ok' : '');
+        A.go('setting');
+      };
       if (q('#pSave')) q('#pSave').onclick = function () {
         var o = q('#p_old').value.trim(), n = q('#p_new').value.trim(), n2 = q('#p_new2').value.trim();
         if (!n) { U.toast('新密码不能为空', 'bad'); return; }
@@ -1671,9 +1690,8 @@
      关于拾光 · 三端只读页（作者 / 版本 / 检测更新 / 运行日志）
      不放任何孩子数据；除「清空日志」外全部只读。
      ========================================================= */
-  /* 更新源：GitHub 匿名 API 带 Access-Control-Allow-Origin，网页版和桌面版都能直连；
-     Gitee 的 api/v5 对公开仓库仍要 token（无 token 直接 401），放在最后只当兜底，
-     且超时单独压短，别让一个必然失败的源拖住整个检测。 */
+  /* 更新源：GitHub / Gitee 匿名 releases API 都能直连，两个源并行拉取；
+     同版本优先 Gitee 安装包（国内稳定），GitHub 兜底。 */
   var UPDATE_SRC = [
     { name: 'GitHub', api: 'https://api.github.com/repos/nucma/shiguang-kindergarten/releases/latest',
       list: 'https://api.github.com/repos/nucma/shiguang-kindergarten/releases?per_page=30&page=1',
@@ -1707,8 +1725,15 @@
     updPoll.busy = false;
     if (updPoll.obs) { try { updPoll.obs.disconnect(); } catch (e) { } updPoll.obs = null; }
   }
+  // 更新日志里单版本下载的进度轮询：与主更新轮询分开，进度只回写对应版本的下载按钮。
+  var logPoll = { timer: null, busy: false, deadline: 0, startedAt: 0, gen: 0 };
+  function stopLogPoll() {
+    logPoll.gen++;
+    if (logPoll.timer) { clearInterval(logPoll.timer); logPoll.timer = null; }
+    logPoll.busy = false;
+  }
   if (typeof window.addEventListener === 'function') {
-    window.addEventListener('pagehide', stopUpdPoll);
+    window.addEventListener('pagehide', function () { stopUpdPoll(); stopLogPoll(); });
   }
 
   function verParts(v) {
@@ -1747,7 +1772,15 @@
     if (!hits.length) return null;
     // 优先 .exe（Windows 安装包），其次 .msi
     hits.sort(function (a, b) {
-      return (/\.exe$/i.test(String(a.name)) ? 0 : 1) - (/\.exe$/i.test(String(b.name)) ? 0 : 1);
+      function score(x) {
+        var n = String(x.name || '').toLowerCase();
+        if (/(setup|install|安装)/.test(n) && /\.exe$/.test(n)) return 0;   // 安装器优先
+        if (/\.exe$/.test(n)) return 1;
+        return 2;                                                          // .msi 最后
+      }
+      var d = score(a) - score(b);
+      if (d) return d;
+      return (Number(b.size) || 0) - (Number(a.size) || 0);                // 同类取体积大的（完整包）
     });
     for (var i = 0; i < hits.length; i++) {
       var a = hits[i];
@@ -1778,6 +1811,9 @@
   /* 本地版本史：远端 Release 没建全时（或断网）也要让「更新日志」有东西可看。
      远端同版本存在时以远端为准（可带安装包资产），这里只补缺失的版本。 */
   var LOCAL_LOG = [
+    { tag: 'v2.0.10', date: '2026-12-22', notes: '全站界面与交互大修：侧栏常驻并可收窄，窄栏为圆形转盘时钟，顶部搜索找功能、底部集中全屏与明暗胶囊，logo 可在设置里更换 · 前台后台合并为设置中心，统一视觉与标题栏，帮助与关于改为下拉菜单 · 大屏把送花、表扬、点名合成一页，卡片直接操作，显示小红花与大红花、签到与值日入口 · 值日安排改为周表，分组补洗牌动画，礼物屋补插画与库存、可直接兑换，抽签改为立体老虎机与抓娃娃机 · 放大一日生活流程并加转弯引导线，计时工具替换倒计时，抽签结果避开侧栏居中 · 更新日志下载进度写在按钮内，关于页版本号不再重复 · 合并窗口缩放期间的花影与动画，调整窗口大小时内容跟随不再滞后', page: 'https://github.com/nucma/shiguang-kindergarten/releases/tag/v2.0.10' },
+    { tag: 'v2.0.9', date: '2026-12-20', notes: '打开软件自动检查更新并后台下载 · 更新提示只列当前版本说明 · 公告每天首次打开弹一次，可整周跳过 · 全站滚动条统一成细条 · 修复侧栏分组标高、截图时标题栏消失、公告混入更新日志、后台悬浮条挡按钮、标题栏拖不动、首次启动弹定位、帮助页标题重复' },
+    { tag: 'v2.0.8', date: '2026-12-20', notes: '修复侧栏组名溢出 · 公告只放真正的公告 · 标题栏可拖动 · 定位改为点击后才申请权限 · 帮助页去掉重复标题' },
     { tag: 'v2.0.7', date: '2026-12-20', notes: '界面收敛成一套设计语言：间距一律 4 的倍数，边框统一 1 像素发丝线，圆角按层级同心（外 16 / 内 12 / 控件 8 / 胶囊），去掉框中框与跑马灯色带 · 全站滚动条换成同一种细圆条（明暗自适应） · 各处标题栏加页面搜索，名册、明细、值日表、记录页都能就地过滤 · 值日周表直接显示头像，不再只是名字 · 「连续 3 天没被点名」改成一行装下：天数、头像、名字、班级、花朵数，挤不下才换行 · 全班被肯定的进度条统一轨道宽度 · 表格小标题居中 · 侧栏图标与文字严格对齐，收起后只留居中图标 · 字体可换（系统 / 微软雅黑 / 思源黑体 / 楷体 / 宋体）并支持字号缩放 · 移除全部语音播报 · 删除喝水打卡 · 天气按真实定位取实时数据 · 检测更新改为拉版本列表取最高版本（修好 2.0.2 检测不到更新） · 倒计时可预设常用时长、可命名、可配背景音乐 · 支持开机自启并直接进教室大屏 · 安装程序与软件同一套视觉，运行程序的勾选只留在最后一屏', asset: { name: 'shiguang-setup-v2.0.7.exe', url: 'https://github.com/nucma/shiguang-kindergarten/releases/download/v2.0.7/shiguang-setup-v2.0.7.exe' }, page: 'https://github.com/nucma/shiguang-kindergarten/releases/tag/v2.0.7' },
     { tag: 'v2.0.6', date: '2026-12-20', notes: '大屏「总览 / 点名 / 表扬」合并成一页，顶部三个胶囊随手互转 · 底栏从 9 格收到 7 格，点名表扬不再各占一格 · 礼物屋在大屏上直接选小朋友兑换，扣花即记账 · 分组补上洗牌飞散动画，重排看得见 · 后台不再播报，也不再重复大屏的玩法，只留名册、补录、值日排班与系统设置 · 大屏切班收进后台，开机不再先填选班表 · 去掉卡片上的空心圈，没数据就不占位 · 顶栏点阵钟缩到与日期同档', asset: { name: 'shiguang-setup-v2.0.6.exe', url: 'https://github.com/nucma/shiguang-kindergarten/releases/download/v2.0.6/shiguang-setup-v2.0.6.exe' }, page: 'https://github.com/nucma/shiguang-kindergarten/releases/tag/v2.0.6' },
     { tag: 'v2.0.5', date: '2026-12-20', notes: '关于页去掉首块多余的彩虹条 · 公告改为云端托管，改一次所有教室同步 · 检测更新按源分别计时，源不通不再整体干等 · 语音默认关闭，抽签只念「抽到某某啦」 · 补齐胶囊圆角变量，间距统一为 4 的倍数 · 安装脚本补 UTF-8 BOM，中文不再乱码', page: 'https://github.com/nucma/shiguang-kindergarten/releases/tag/v2.0.5' },
@@ -1818,8 +1854,9 @@
           var key = r.tag.replace(/^v/i, '');
           var hit = seen[key];
           if (!hit) { seen[key] = r; out.push(r); return; }
-          /* 同一版本两边都有：谁有安装包用谁的；两边都没有则保留先取到的那条 */
-          if (!hit.asset && r.asset) { hit.asset = r.asset; hit.src = r.src; }
+          /* 同一版本两边都有：优先 Gitee 的安装包（国内直连稳定），没有再保留已有的；两边都没有则保留先取到的那条 */
+          var preferNew = r.asset && (!hit.asset || (r.src === 'Gitee' && hit.src !== 'Gitee'));
+          if (preferNew) { hit.asset = r.asset; hit.src = r.src; }
           if (!hit.notes && r.notes) hit.notes = r.notes;
           if (!hit.page && r.page) hit.page = r.page;
         });
@@ -1851,16 +1888,54 @@
         '<time>' + esc(r.date) + '</time></div>' +
         (r.notes ? '<div class="upd-rel-b">' + relNotes(r.notes) + '</div>' : '') +
         '<div class="upd-rel-f">' +
-        (r.asset
-          ? '<a class="btn sm" href="' + esc(r.asset.url) + '" target="_blank" rel="noopener" download>' +
-            '<svg class="ic"><use href="#ic-save"/></svg>下载 ' + esc(r.asset.name) + '</a>'
-          : (isDesktop()
-            ? '<button type="button" class="btn sm ghost" data-upd-act="open-local">' +
-              '<svg class="ic"><use href="#ic-save"/></svg>本机安装包目录</button>'
-            : '<span class="small muted">网页版请到发布页下载</span>')) +
+        (r.asset ? logDlBtnHTML(r) : (isDesktop()
+          ? '<button type="button" class="btn sm ghost" data-upd-act="open-local">' +
+            '<svg class="ic"><use href="#ic-save"/></svg>本机安装包目录</button>'
+          : '<span class="small muted">网页版请到发布页下载</span>')) +
         (r.page ? '<a class="btn sm ghost" href="' + esc(r.page) + '" target="_blank" rel="noopener">发布说明</a>' : '') +
         '</div></article>';
     }).join('');
+  }
+
+  // 更新日志里单个安装包的下载状态：桌面端点击后走 Rust 下载，进度 / 完成 / 失败都直接回写按钮文案。
+  function logDlBtnParts(r) {
+    var a = r.asset, dl = A.state && A.state.aboutLogDl;
+    var hit = !!(dl && dl.tag === r.tag && dl.assetName === a.name);
+    var p = { cls: 'upd-dl', ico: 'ic-save', label: '下载 ' + a.name, title: '下载 ' + a.name, pct: null, busy: false, disabled: false };
+    if (hit && dl.state === 'downloading') {
+      var pct = Math.max(0, Math.min(100, Math.round(Number(dl.percent) || 0)));
+      p.cls += ' is-run';
+      p.ico = 'ic-refresh';
+      p.label = '下载中 ' + pct + '%';
+      p.title = '正在下载 ' + a.name + ' · ' + pct + '%';
+      p.pct = pct;
+      p.busy = true;
+    } else if (hit && dl.state === 'done') {
+      p.cls += ' is-done';
+      p.ico = 'ic-check';
+      p.label = '已下载';
+      p.title = '已下载：' + a.name + (dl.path ? ' → ' + dl.path : '') + '（点击打开更新目录）';
+      p.pct = 100;
+    } else if (hit && dl.state === 'error') {
+      p.cls += ' is-err';
+      p.ico = 'ic-refresh';
+      p.label = '下载失败，重试';
+      p.title = '下载失败：' + (dl.error || '未知原因') + '（点击重试）';
+    }
+    if (dl && dl.state === 'downloading' && !hit) p.disabled = true;
+    return p;
+  }
+  function logDlBtnHTML(r) {
+    var a = r.asset;
+    if (!isDesktop()) {
+      return '<a class="btn sm" href="' + esc(a.url) + '" target="_blank" rel="noopener" download>' +
+        '<svg class="ic"><use href="#ic-save"/></svg>下载 ' + esc(a.name) + '</a>';
+    }
+    var p = logDlBtnParts(r);
+    return '<button type="button" class="btn sm ' + p.cls + '" data-upd-act="log-download" data-tag="' + esc(r.tag) +
+      '" data-asset="' + esc(a.name) + '" title="' + esc(p.title) + '"' +
+      (p.busy ? ' aria-busy="true"' : '') + (p.disabled ? ' disabled' : '') + '>' +
+      '<svg class="ic"><use href="#' + p.ico + '"/></svg><span class="upd-dl-txt">' + esc(p.label) + '</span></button>';
   }
 
   // 双源冗余：先 Gitee（国内可直连），失败 / 无可下载资产再 GitHub；返回最高版本 + 一个可用安装包
@@ -1882,31 +1957,45 @@
       data: best
     };
   }
-  function tryUpdate(i, acc) {
-    acc = acc || { release: null, asset: null };
-    if (i >= UPDATE_SRC.length) {
-      return acc.release ? Promise.resolve(acc) : Promise.reject(new Error('all sources failed'));
-    }
-    var src = UPDATE_SRC[i];
-    return fetchRelease(src.list || src.api, src.timeout).then(function (data) {
-      var top = pickTopRelease(data, src.name);
-      if (!top) throw new Error('no release');
-      if (!acc.release || verCmp(top.tag, acc.release.tag) > 0) {
-        acc.release = { tag: top.tag, href: top.href || src.repo, src: src.name };
+  /* v2.0.10：两个源并行查，不再「GitHub 超时才轮到 Gitee」；谁先给到更高版本用谁，
+     同一版本哪边有安装包用哪边。延迟从最坏 10 秒降到最慢一个源的超时。 */
+  function tryUpdate() {
+    var jobs = UPDATE_SRC.map(function (src) {
+      var url = src.list || src.api;
+      return fetchRelease(url, Math.min(src.timeout || 6000, 5000)).then(function (data) {
+        var top = pickTopRelease(data, src.name);
+        return top ? { src: src, top: top } : null;
+      }, function () { return null; });
+    });
+    return Promise.all(jobs).then(function (list) {
+      var best = null, asset = null;
+      list.forEach(function (x) {
+        if (!x) return;
+        if (!best || verCmp(x.top.tag, best.top.tag) > 0) best = x;
+      });
+      if (!best) return Promise.reject(new Error('all sources failed'));
+      /* 安装包：同版本优先 Gitee（国内直连稳定，更新日志和检测更新都走它），GitHub 兜底 */
+      var same = list.filter(function (x) { return x && verCmp(x.top.tag, best.top.tag) === 0; });
+      same.sort(function (a, b) { return (a.src.name === 'Gitee' ? 0 : 1) - (b.src.name === 'Gitee' ? 0 : 1); });
+      for (var i = 0; i < same.length; i++) {
+        var a = pickInstaller(same[i].top.data.assets);
+        if (a) { a.src = same[i].src.name; asset = a; break; }
       }
-      var asset = pickInstaller(top.data.assets);
-      if (asset && !acc.asset) { asset.src = src.name; acc.asset = asset; }
-      if (acc.asset) return acc;
-      return tryUpdate(i + 1, acc);
-    }, function () {
-      return tryUpdate(i + 1, acc);
+      if (!asset) {
+        var a2 = pickInstaller(best.top.data.assets);
+        if (a2) { a2.src = best.src.name; asset = a2; }
+      }
+      return {
+        release: { tag: best.top.tag, href: best.top.href || best.src.repo, src: best.src.name },
+        asset: asset
+      };
     });
   }
   // 桌面专属渲染：真实进度 + 用户手动确认安装。网页版状态不带 desktop 标记，
   // 因此下面 updHTML 的原有分支逐字保留，输出与桌面改造前完全一致。
   function updHTMLDesktop(st) {
     if (st.state === 'checking') return '<i class="about-dot busy"></i>正在检测最新版本…';
-    if (st.state === 'latest') return '<i class="about-dot ok"></i>已是最新版本（' + esc(st.version || '') + '）';
+    if (st.state === 'latest') return '<i class="about-dot ok"></i>已是最新版本';
     if (st.state === 'downloading') {
       var pct = Math.max(0, Math.min(100, Math.round(Number(st.percent) || 0)));
       return '<i class="about-dot busy"></i>正在下载 ' + pct + '%…' +
@@ -1939,7 +2028,7 @@
   function updHTML(st) {
     if (st && st.desktop) return updHTMLDesktop(st);
     if (st.state === 'checking') return '<i class="about-dot busy"></i>正在检测最新版本…';
-    if (st.state === 'latest') return '<i class="about-dot ok"></i>已是最新版本（' + esc(st.version || '') + '）';
+    if (st.state === 'latest') return '<i class="about-dot ok"></i>已是最新版本';
     if (st.state === 'downloading') return '<i class="about-dot busy"></i>正在下载安装包 <b>' +
       esc(st.asset ? st.asset.name : '') + '</b>…' +
       '<span class="small muted">浏览器会把安装包保存到默认下载目录</span>';
@@ -1969,7 +2058,7 @@
     return rows.slice().reverse().map(function (x) {
       return '<div class="log-row' + (x.k === 'err' ? ' err' : '') + '">' +
         '<time datetime="' + esc(x.t || '') + '">' + esc(logStamp(x.t)) + '</time>' +
-        '<span class="log-msg">' + esc(x.m || '') + '</span></div>';
+        '<span class="log-msg">' + esc(String(x.m || '').replace(/\s*v\d+\.\d+\.\d+/gi, '')) + '</span></div>';
     }).join('');
   }
 
@@ -1994,8 +2083,20 @@
       '<p>拾起每一次被肯定的光 · 让班级管理更轻、更有趣</p></div></div>' +
       '<div class="ab-hero-right"><span class="chip about-ver">' + esc(v) + '</span></div>' +
       '<div class="ab-hero-chips"><span><svg class="ic"><use href="#ic-screen"/></svg>教室大屏 + 大屏后台</span>' +
-      '<span><svg class="ic"><use href="#ic-sticker"/></svg>软件版本 ' + esc(v) + '</span>' +
       '<span><svg class="ic"><use href="#ic-shield"/></svg>数据只保存在本机</span></div>' +
+      '<div class="ab-update" id="abUpdateBox"><div class="p-h"><span class="ic"><svg class="ic"><use href="#ic-refresh"/></svg></span>' +
+      '<h3>检测在线更新</h3><div class="right"><span class="small muted">Gitee 优先 · GitHub 备用</span></div></div><div class="p-b">' +
+      '<div class="about-upd-state" id="updState" role="status" aria-live="polite">' + updHTML(st) + '</div>' +
+      '<div class="row about-src">' +
+      '<button class="btn primary" id="updCheck"><svg class="ic"><use href="#ic-refresh"/></svg>检测更新</button>' +
+      '<button class="btn" id="updLogBtn"><svg class="ic"><use href="#ic-book"/></svg>更新日志</button>' +
+      '<a class="btn" href="' + UPDATE_SRC[1].repo + '" target="_blank" rel="noopener">GitHub 仓库</a>' +
+      '<a class="btn" href="' + UPDATE_SRC[0].repo + '" target="_blank" rel="noopener">Gitee 仓库</a></div>' +
+      '<div class="upd-log" id="updLog" hidden><div class="upd-log-head"><b>历史版本</b>' +
+      '<span class="small muted">每个版本都能直接下载对应安装包</span>' +
+      '<button class="btn sm ghost" id="updLogReload"><svg class="ic"><use href="#ic-refresh"/></svg>重新拉取</button></div>' +
+      '<div class="upd-log-list" id="updLogList"><div class="about-empty">正在读取版本列表…</div></div></div>' +
+      '</div></div>' +
       '</section>' +
 
       '<div class="about-grid about-grid-v3 about-grid-soft">' +
@@ -2003,7 +2104,6 @@
       '<h3>软件与作者</h3></div><div class="p-b about-kv">' +
       '<div><span>软件名称</span><b>拾光 · 幼儿园班级工作台</b></div>' +
       '<div><span>作者</span><b>李晓静&陈虎飞</b></div>' +
-      '<div><span>当前版本</span><b>' + esc(v) + '</b></div>' +
       '<div><span>构建日期</span><b>' + esc(A.BUILD_DATE || '') + '</b></div>' +
       '<div><span>运行模式</span><b>单机本地运行 · 可离线使用</b></div>' +
       '</div></section>' +
@@ -2027,20 +2127,7 @@
       '<p>抱着小红花的小光芽，是拾光里的小精灵。谁被表扬、谁换到了礼物、谁被抽中，它都会跳出来一起高兴。</p>' +
       '<span class="chip"><svg class="ic"><use href="#ic-flower"/></svg>每给一朵花，它都会蹦出来</span>' +
       '</div></div></section>' +
-
-      '<section class="panel about-card ab-update"><div class="p-h"><span class="ic"><svg class="ic"><use href="#ic-refresh"/></svg></span>' +
-      '<h3>检测在线更新</h3><div class="right"><span class="small muted">GitHub 优先 · Gitee 备用</span></div></div><div class="p-b">' +
-      '<div class="about-upd-state" id="updState" role="status" aria-live="polite">' + updHTML(st) + '</div>' +
-      '<div class="row about-src">' +
-      '<button class="btn primary" id="updCheck"><svg class="ic"><use href="#ic-refresh"/></svg>检测更新</button>' +
-      '<button class="btn" id="updLogBtn"><svg class="ic"><use href="#ic-book"/></svg>更新日志</button>' +
-      '<a class="btn" href="' + UPDATE_SRC[1].repo + '" target="_blank" rel="noopener">GitHub 仓库</a>' +
-      '<a class="btn" href="' + UPDATE_SRC[0].repo + '" target="_blank" rel="noopener">Gitee 仓库</a></div>' +
-      '<div class="upd-log" id="updLog" hidden><div class="upd-log-head"><b>历史版本</b>' +
-      '<span class="small muted">每个版本都能直接下载对应安装包</span>' +
-      '<button class="btn sm ghost" id="updLogReload"><svg class="ic"><use href="#ic-refresh"/></svg>重新拉取</button></div>' +
-      '<div class="upd-log-list" id="updLogList"><div class="about-empty">正在读取版本列表…</div></div></div>' +
-      '</div></section></div>' +
+      '</div>' +
 
       '<section class="panel about-logs"><div class="p-h"><span class="ic"><svg class="ic"><use href="#ic-warn"/></svg></span>' +
       '<h3>运行日志</h3><div class="right"><span class="small muted">本机保留最新 200 条</span>' +
@@ -2086,6 +2173,8 @@
           A.state.aboutRels = list;
           updLogList.dataset.done = '1';
           updLogList.innerHTML = updLogHTML(list, window.APP_VERSION || App.VERSION);
+          paintLogDl();
+          bindLogDl();
           /* 没有远端资产的版本走「打开安装包目录」——安装包就在本机更新目录里 */
           Array.prototype.forEach.call(updLogList.querySelectorAll('[data-upd-act="open-local"]'), function (btn) {
             btn.onclick = function () { openDesktopDir(); };
@@ -2116,6 +2205,40 @@
       if (inst) inst.onclick = function () { installDesktop(cur.path); };
       var open = box.querySelector('[data-upd-act="open-dir"]');
       if (open) open.onclick = function () { openDesktopDir(); };
+    }
+    // 只刷新更新日志里的下载按钮，不重绘整个版本列表（保留滚动位置和展开状态）。
+    function paintLogDl() {
+      var box = $('#updLogList');
+      if (!box) return;
+      var rels = A.state.aboutRels || [];
+      Array.prototype.forEach.call(box.querySelectorAll('[data-upd-act="log-download"]'), function (btn) {
+        var rel = null;
+        for (var i = 0; i < rels.length; i++) if (rels[i].tag === btn.dataset.tag) { rel = rels[i]; break; }
+        if (!rel || !rel.asset) return;
+        var p = logDlBtnParts(rel);
+        btn.className = 'btn sm ' + p.cls;
+        btn.disabled = !!p.disabled;
+        btn.title = p.title;
+        if (p.busy) btn.setAttribute('aria-busy', 'true'); else btn.removeAttribute('aria-busy');
+        btn.innerHTML = '<svg class="ic"><use href="#' + p.ico + '"/></svg><span class="upd-dl-txt">' + esc(p.label) + '</span>';
+        if (p.pct == null) btn.style.removeProperty('--upd-pct');
+        else btn.style.setProperty('--upd-pct', p.pct + '%');
+      });
+    }
+    function bindLogDl() {
+      if (!updLogList) return;
+      Array.prototype.forEach.call(updLogList.querySelectorAll('[data-upd-act="log-download"]'), function (btn) {
+        btn.onclick = function () {
+          var rels = A.state.aboutRels || [], rel = null;
+          for (var i = 0; i < rels.length; i++) if (rels[i].tag === btn.dataset.tag) { rel = rels[i]; break; }
+          if (!rel || !rel.asset) return;
+          var dl = A.state.aboutLogDl;
+          var same = dl && dl.tag === rel.tag && dl.assetName === rel.asset.name;
+          if (same && dl.state === 'downloading') return;
+          if (same && dl.state === 'done') { openDesktopDir(); return; }
+          startLogDownload(rel);
+        };
+      });
     }
     function setState(next) {
       A.state.aboutUpdate = next;
@@ -2260,19 +2383,100 @@
       });
     }
 
+    /* —— 更新日志单版本下载：同样走 Rust 下载队列，状态直接显示在被点击的下载按钮中 —— */
+    function logDlFail(gen, text, rel) {
+      if (gen !== logPoll.gen) return;
+      stopLogPoll();
+      var name = rel && rel.asset ? rel.asset.name : '';
+      A.state.aboutLogDl = { tag: rel ? rel.tag : '', assetName: name, url: '', state: 'error', percent: 0, error: text };
+      S.logOp('在线更新 · 下载失败 · ' + text);
+      refreshLog();
+      paintLogDl();
+      U.toast('下载失败：' + text, 'bad');
+    }
+    function logPollTick(gen, tag, assetName) {
+      if (gen !== logPoll.gen || logPoll.busy) return;
+      if (!document.getElementById('updLogList')) { stopLogPoll(); return; }
+      if (Date.now() > logPoll.deadline) {
+        logDlFail(gen, '下载超时（超过 3 分钟未完成）', { tag: tag, asset: { name: assetName } });
+        return;
+      }
+      logPoll.busy = true;
+      tauriInvoke('download_status').then(function (s) {
+        logPoll.busy = false;
+        if (gen !== logPoll.gen) return;
+        s = s || {};
+        if (s.state === 'error') {
+          if (Date.now() - logPoll.startedAt < 1200) return;
+          logDlFail(gen, errText(s.error), { tag: tag, asset: { name: assetName } });
+          return;
+        }
+        if (s.state === 'done') {
+          stopLogPoll();
+          A.state.aboutLogDl = { tag: tag, assetName: assetName, url: '', state: 'done', percent: 100, path: String(s.path || '') };
+          S.logOp('在线更新 · 下载完成 ' + assetName);
+          refreshLog();
+          paintLogDl();
+          return;
+        }
+        var pct = Math.max(0, Math.min(100, Math.round(Number(s.percent) || 0)));
+        var dl = A.state.aboutLogDl;
+        if (dl && dl.tag === tag && dl.assetName === assetName && dl.state === 'downloading' && dl.percent !== pct) {
+          dl.percent = pct;
+          paintLogDl();
+        }
+      }, function () {
+        logPoll.busy = false;   // 单次轮询失败不判死，由总超时兜底
+      });
+    }
+    function beginLogPoll(gen, tag, assetName) {
+      logPoll.startedAt = Date.now();
+      logPoll.deadline = logPoll.startedAt + DESKTOP_POLL_MAX;
+      if (logPoll.timer) { clearInterval(logPoll.timer); logPoll.timer = null; }
+      logPoll.timer = setInterval(function () { logPollTick(gen, tag, assetName); }, DESKTOP_POLL_MS);
+      logPollTick(gen, tag, assetName);
+    }
+    function startLogDownload(rel) {
+      var a = rel.asset;
+      if (!a || !isDesktop()) return;
+      var mainDl = A.state.aboutUpdate;
+      if (mainDl && mainDl.state === 'downloading') {
+        U.toast('已有下载任务进行中，请等待完成', 'warn');
+        return;
+      }
+      stopLogPoll();
+      var gen = ++logPoll.gen;
+      A.state.aboutLogDl = { tag: rel.tag, assetName: a.name, url: a.url, state: 'downloading', percent: 0 };
+      paintLogDl();
+      S.logOp('在线更新 · 开始下载 ' + a.name);
+      refreshLog();
+      tauriInvoke('download_update', { url: a.url, filename: a.name }).then(function (ok) {
+        if (gen !== logPoll.gen) return;
+        if (ok === false) { logDlFail(gen, '桌面版未能启动下载', rel); return; }
+        beginLogPoll(gen, rel.tag, a.name);
+      }, function (e) {
+        if (gen === logPoll.gen) logDlFail(gen, errText(e), rel);
+      });
+    }
+
     // 从其它页面返回关于页时若仍在下载，重启只读轮询，不重复发起下载。
     if (isDesktop() && st && st.desktop && st.state === 'downloading' && st.asset && !updPoll.timer) {
       beginDesktopPoll(st.asset, st.tag, st.href);
+    }
+    if (isDesktop() && A.state.aboutLogDl && A.state.aboutLogDl.state === 'downloading' && !logPoll.timer) {
+      beginLogPoll(logPoll.gen, A.state.aboutLogDl.tag, A.state.aboutLogDl.assetName);
     }
     bindUpd();
     $('#updCheck').onclick = function () {
       var cur = A.state.aboutUpdate;
       if (cur && (cur.state === 'checking' || cur.state === 'downloading')) return;
+      var ldl = A.state.aboutLogDl;
+      if (ldl && ldl.state === 'downloading') { U.toast('已有下载任务进行中，请等待完成', 'warn'); return; }
       setState({ state: 'checking' });
       tryUpdate(0).then(function (r) {
         var rel = r.release;
         if (verCmp(rel.tag, v) <= 0) {
-          S.logOp('检测更新 · 已是最新版本 ' + v);
+          S.logOp('检测更新 · 已是最新版本');
           setState({ state: 'latest', version: v });
           return;
         }

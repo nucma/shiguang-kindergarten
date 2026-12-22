@@ -70,11 +70,6 @@
         while (t && t !== el && !(t.dataset && (t.dataset.act || t.id))) t = t.parentNode;
         if (!t || t === el) return;
         var act = t.dataset ? t.dataset.act : '';
-        if (act === 'ann' || t.id === 'sgsAnn') {
-          var G = window.Guide;
-          if (G && G.loadAnnounce) G.loadAnnounce(true).then(function (d) { G.openAnnounce(d); });
-          return;
-        }
         if (act === 'switch' || t.id === 'sgsSwitch') {
           if (role() === 'classroom') { location.hash = '#/teacher'; return; }
           if (location.hash && location.hash !== '#/') location.hash = '#/';
@@ -94,36 +89,36 @@
     el.hidden = false;
     el.dataset.role = r;
 
-    var n = todayFlowers();
     var toTeacher = r === 'classroom';
     /* 红点状态自己存一份：innerHTML 每次重写，靠读 DOM 会丢；guide 那边推进来就用它的值 */
     var unread = !!window.__sgAnnUnread;
     try {
       if (window.Guide && typeof Guide.unread === 'function') unread = window.__sgAnnUnread = !!Guide.unread();
     } catch (e) { }
-
-    el.innerHTML =
-      '<span class="sgs-class">' + esc(className()) + '</span>' +
-      '<span class="sgs-sep" aria-hidden="true"></span>' +
-      '<span class="sgs-time">' + hhmm() + '</span>' +
-      '<span class="sgs-sep" aria-hidden="true"></span>' +
-      '<span class="sgs-flow" title="今天全班收到的小红花" aria-label="今天全班 ' + (n == null ? 0 : n) + ' 朵小红花">' +
-        '<svg class="ic"><use href="#ic-flower"/></svg><b>' + (n == null ? '—' : n) + '</b><span>朵</span></span>' +
-      '<button type="button" class="sgs-btn" data-act="ann" aria-label="查看公告" title="公告">' +
-        '<svg class="ic"><use href="#ic-info"/></svg>' +
-        '<i class="sgs-dot"' + (unread ? '' : ' hidden') + '></i></button>' +
+    var switchBtn =
       '<button type="button" class="sgs-btn sgs-switch" data-act="switch" aria-label="' +
         (toTeacher ? '进入后台（需口令）' : '回到教室大屏') + '" title="' +
         (toTeacher ? '进入后台' : '回到教室大屏') + '">' +
         '<svg class="ic"><use href="#ic-' + (toTeacher ? 'cog' : 'screen') + '"/></svg><span>' +
-        (toTeacher ? '后台' : '教室大屏') + '</span></button>';
+        (toTeacher ? '后台' : '教室大屏') + '</span>' + (unread ? '<i class="sgs-dot" aria-hidden="true"></i>' : '') + '</button>';
 
-    /* 大屏原来那枚独立的后台 FAB 收进状态栏，避免右上角两个「后台」 */
+    /* 教室端：状态栏只剩「后台 / 教室大屏」这一枚换台按钮，挂在侧栏最底部。
+       班级名、时间、今日红花都不在这里重复：
+       · 时间/日期/位置/天气 在侧栏顶部（#sgAmbient）
+       · 今日红花在送花页与侧栏导航里，不再在侧栏底部再显示一遍 */
+    if (toTeacher) {
+      el.innerHTML = switchBtn;
+    } else {
+      el.innerHTML =
+        '<span class="sgs-class">' + esc(className()) + '</span>' +
+        '<span class="sgs-sep" aria-hidden="true"></span>' +
+        '<span class="sgs-time">' + hhmm() + '</span>' +
+        '<span class="sgs-sep" aria-hidden="true"></span>' + switchBtn;
+    }
+
+    /* 大屏原来那枚独立的后台 FAB 收进状态栏，避免右上角两个「后台」。 */
     var fab = document.getElementById('toTeacher');
     if (fab) fab.hidden = true;
-    /* guide.js 挂到 cdevtag / nav-foot 的那一枚同步隐藏，入口统一到状态栏 */
-    var ann = document.getElementById('annBtn');
-    if (ann) ann.hidden = true;
 
     if (!clockTimer) clockTimer = setInterval(function () {
       var t = document.querySelector('#' + HOST_ID + ' .sgs-time');

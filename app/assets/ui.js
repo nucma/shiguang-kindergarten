@@ -335,6 +335,17 @@
               (n === v ? 'var(--red-d)' : 'var(--line)') + ';background:' + (n === v ? 'var(--red-soft)' : 'var(--paper)') +
               ';display:grid;place-items:center;font-size:17px;color:var(--ink2)"><svg class="ic"><use href="#ic-' + n + '"/></svg></button>';
           }).join('') + '</div>';
+      } else if (f.type === 'giftpic') {
+        var pics = (window.Store && Store.GIFT_PICS) || [];
+        var curPic = (v && v !== 'auto') ? v : 'auto';
+        body += '<div class="giftpic-pick" id="' + id + '" data-pic="' + esc(curPic) + '">' +
+          '<button type="button" class="giftpic-opt' + (curPic === 'auto' ? ' on' : '') + '" data-gp="auto" title="按图标自动匹配">' +
+          '<span class="gpp-pic gpp-auto"><svg class="ic"><use href="#ic-gift"/></svg></span><span class="gpp-nm">自动</span></button>' +
+          pics.map(function (p) {
+            return '<button type="button" class="giftpic-opt' + (curPic === p.k ? ' on' : '') + '" data-gp="' + esc(p.k) + '" title="' + esc(p.n) + '">' +
+              '<span class="gpp-pic"><img src="' + esc(p.src) + '" alt="" loading="lazy" decoding="async"></span>' +
+              '<span class="gpp-nm">' + esc(p.n) + '</span></button>';
+          }).join('') + '</div>';
       } else {
         body += '<input class="inp" id="' + id + '" type="' + (f.type || 'text') + '"' +
           (f.type === 'number' ? ' min="' + (f.min != null ? f.min : 0) + '" max="' + (f.max || 999) + '"' : '') +
@@ -364,6 +375,8 @@
               } else if (f.type === 'icon') {
                 var b = $('.cbtn[data-i][style*="border:1px solid var(--red-d)"]', el);
                 out[f.k] = b ? b.dataset.i : (el.dataset.icon || v0(f));
+              } else if (f.type === 'giftpic') {
+                out[f.k] = el.dataset.pic || 'auto';
               } else if (f.type === 'number') {
                 out[f.k] = Number(el.value || 0);
               } else out[f.k] = el.value.trim();
@@ -381,6 +394,14 @@
         $$('.row[data-color], .row[id^=f_] .cbtn', mask).forEach(function () { });
         $$('[id^=f_]', mask).forEach(function (el) {
           if (el.id === 'f_') return;
+          if (el.classList.contains('giftpic-pick')) {
+            $$('.giftpic-opt', el).forEach(function (b) {
+              b.onclick = function () {
+                el.dataset.pic = b.dataset.gp;
+                $$('.giftpic-opt', el).forEach(function (x) { x.classList.toggle('on', x === b); });
+              };
+            });
+          }
           $$('.cbtn[data-c]', el).forEach(function (b) {
             b.onclick = function () {
               el.dataset.color = b.dataset.c;
@@ -567,7 +588,7 @@
       '<div class="mfx-halo"></div><div class="mfx-halo h2"></div><div class="mfx-halo h3"></div>' +
       '<div class="mfx-petals">' + petals + '</div>' +
       '<div class="mfx-sparks">' + sparks + '</div>' +
-      '<div class="mfx-big"><svg class="ic"><use href="#ic-flowerBig"/></svg></div>' +
+      '<div class="mfx-big"><svg class="ic"><use href="#ic-redflowerBig"/></svg></div>' +
       '<div class="mfx-shine">+1</div>' +
       '</div>' +
       '<div class="mfx-copy">' +

@@ -159,6 +159,8 @@
   function loop(ts) {
     raf = requestAnimationFrame(loop);
     if (document.hidden) return;
+    /* 拖动窗口边框时先不重绘：等缩放停止后按新尺寸补画，避免旧画布拖慢跟随 */
+    if (document.documentElement.classList.contains('sg-window-resizing')) { last = ts; return; }
     if (!last) last = ts;
     var dt = Math.min(3, (ts - last) / 16.67);
     last = ts;
@@ -185,6 +187,16 @@
     if (ctx) ctx.clearRect(0, 0, W, H);
   }
 
+  function paintStill(k) {
+    if (!ctx) return;
+    ctx.clearRect(0, 0, W, H);
+    if (k === 'clear') drawClear(0, 0);
+    else if (k === 'cloudy' || k === 'partly') drawClouds(0);
+    else if (k === 'fog') drawFog(0);
+    else if (k === 'snow') drawSnow(0, 0);
+    else if (k === 'rain' || k === 'storm') drawRain(0, k === 'storm');
+  }
+
   /** 对外：set('rain'|'snow'|'fog'|'cloudy'|'partly'|'clear'|'storm'|'none') */
   function set(k) {
     k = k || 'none';
@@ -198,26 +210,26 @@
     if (cv) cv.style.display = '';
     if (tint) tint.style.display = '';
     start();
-    if (reduce && ctx) {
+    if (reduce) {
       /* 降低动态：只保留一层静态氛围，不跑粒子 */
-      ctx.clearRect(0, 0, W, H);
-      if (k === 'clear') drawClear(0, 0);
-      else if (k === 'cloudy' || k === 'partly') drawClouds(0);
-      else if (k === 'fog') drawFog(0);
-      else if (k === 'snow') drawSnow(0, 0);
-      else drawRain(0, k === 'storm');
+      paintStill(k);
     }
   }
 
+  function refreshSize() {
+    if (!cv) return;
+    size();
+    seed(kind);
+    if (reduce) paintStill(kind);
+  }
   var rt = 0;
   window.addEventListener('resize', function () {
     clearTimeout(rt);
-    rt = setTimeout(function () {
-      if (!cv) return;
-      size();
-      seed(kind);
-      if (reduce) set(kind === kind ? '' : kind);
-    }, 180);
+    rt = setTimeout(refreshSize, 120);
+  });
+  window.addEventListener('sg-resize-idle', function () {
+    clearTimeout(rt);
+    refreshSize();
   });
   document.addEventListener('visibilitychange', function () {
     if (document.hidden) stop();
