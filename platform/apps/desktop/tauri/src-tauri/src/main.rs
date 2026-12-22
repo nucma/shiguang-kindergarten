@@ -17,8 +17,9 @@ use std::fs::{self, File};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, OnceLock};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use reqwest::Url;
 use serde::Serialize;
@@ -53,10 +54,39 @@ fn dl_state() -> &'static Mutex<DownloadState> {
     STATE.get_or_init(|| Mutex::new(DownloadState::default()))
 }
 
-/// 更新下载状态；Mutex 中毒时取回内部值继续，避免一个 panic 拖垮后续轮询。
-fn mutate_state(f: impl FnOnce(&mut DownloadState)) {
+fn now_ms() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0)
+}
+
+/// 下载任务代次与最近活动时间：新任务可顶替卡死的旧任务，旧任务也不再回写状态。
+const DOWNLOAD_STALE_MS: u64 = 20_000;
+static ACTIVE_DOWNLOAD_GEN: AtomicU64 = AtomicU64::new(0);
+static DOWNLOAD_LAST_TICK: AtomicU64 = AtomicU64::new(0);
+
+fn is_active_gen(gen: u64) -> bool {
+    ACTIVE_DOWNLOAD_GEN.load(Ordering::SeqCst) == gen
+}
+
+fn touch_download() {
+    DOWNLOAD_LAST_TICK.store(now_ms(), Ordering::SeqCst);
+}
+
+/// 仅当本次任务仍是当前任务时才写状态，避免被顶替后的旧任务改坏新任务进度。
+fn mutate_state_for(gen: u64, f: impl FnOnce(&mut DownloadState)) {
     let mut guard = dl_state().lock().unwrap_or_else(|e| e.into_inner());
-    f(&mut guard);
+    if is_active_gen(gen) {
+        f(&mut guard);
+    }
+}
+
+fn fail_download(gen: u64, message: String) {
+    mutate_state_for(gen, |s| {
+        s.state = "error".into();
+        s.error = message;
+    });
 }
 
 // ---------------------------------------------------------------------------
@@ -184,42 +214,47 @@ fn download_update(url: String, filename: String) -> Result<bool, String> {
     let parsed = validate_url(&url)?;
     validate_filename(&filename)?;
 
-    // 单例状态：若已有下载进行中则拒绝，避免两个任务写同一个 .part。
+    let now = now_ms();
+    let my_gen;
     {
-        let guard = dl_state().lock().unwrap_or_else(|e| e.into_inner());
-        if guard.state == "downloading" {
+        let mut guard = dl_state().lock().unwrap_or_else(|e| e.into_inner());
+        let last_tick = DOWNLOAD_LAST_TICK.load(Ordering::SeqCst);
+        // 只有在「确实仍在下载且最近还有动静」时拒绝；超过 20 秒无进度视为旧任务已卡死，允许新任务接管。
+        if guard.state == "downloading" && now.saturating_sub(last_tick) < DOWNLOAD_STALE_MS {
             return Err("已有下载任务进行中，请等待完成".into());
         }
+        my_gen = ACTIVE_DOWNLOAD_GEN.fetch_add(1, Ordering::SeqCst) + 1;
+        DOWNLOAD_LAST_TICK.store(now, Ordering::SeqCst);
+        guard.state = "downloading".into();
+        guard.percent = 0;
+        guard.path.clear();
+        guard.error.clear();
     }
 
-    mutate_state(|s| {
-        s.state = "downloading".into();
-        s.percent = 0;
-        s.path.clear();
-        s.error.clear();
-    });
-
     let dir = resolve_update_dir();
-    let part_name = format!("{filename}.part");
+    // 每次任务用独立临时文件，旧任务被顶替后不会和新任务抢同一个 .part。
+    let part_name = format!("{filename}.{my_gen}.part");
     let final_name = filename.clone();
 
     // 后台任务：不阻塞 UI，立即返回 Ok(true)。
     tauri::async_runtime::spawn(async move {
-        run_download(parsed, dir, part_name, final_name).await;
+        run_download(my_gen, parsed, dir, part_name, final_name).await;
     });
 
     Ok(true)
 }
 
 /// 流式下载到 .part，完成后 rename；全程更新全局状态。
-async fn run_download(url: Url, dir: PathBuf, part_name: String, final_name: String) {
-    let client = match reqwest::Client::builder().build() {
+async fn run_download(gen: u64, url: Url, dir: PathBuf, part_name: String, final_name: String) {
+    let client = match reqwest::Client::builder()
+        .connect_timeout(Duration::from_secs(15))
+        .read_timeout(Duration::from_secs(30))
+        .timeout(Duration::from_secs(600))
+        .build()
+    {
         Ok(c) => c,
         Err(e) => {
-            mutate_state(|s| {
-                s.state = "error".into();
-                s.error = format!("创建 HTTP 客户端失败: {e}");
-            });
+            fail_download(gen, format!("创建 HTTP 客户端失败: {e}"));
             return;
         }
     };
@@ -227,20 +262,17 @@ async fn run_download(url: Url, dir: PathBuf, part_name: String, final_name: Str
     let mut resp = match client.get(url).send().await {
         Ok(r) => r,
         Err(e) => {
-            mutate_state(|s| {
-                s.state = "error".into();
-                s.error = format!("下载请求失败: {e}");
-            });
+            fail_download(gen, format!("下载请求失败: {e}"));
             return;
         }
     };
+    if !is_active_gen(gen) {
+        return;
+    }
 
     if !resp.status().is_success() {
         let status = resp.status();
-        mutate_state(|s| {
-            s.state = "error".into();
-            s.error = format!("下载返回非成功状态: {status}");
-        });
+        fail_download(gen, format!("下载返回非成功状态: {status}"));
         return;
     }
 
@@ -251,10 +283,7 @@ async fn run_download(url: Url, dir: PathBuf, part_name: String, final_name: Str
     let mut file = match File::create(&part_path) {
         Ok(f) => f,
         Err(e) => {
-            mutate_state(|s| {
-                s.state = "error".into();
-                s.error = format!("创建临时文件失败: {e}");
-            });
+            fail_download(gen, format!("创建临时文件失败: {e}"));
             return;
         }
     };
@@ -268,55 +297,53 @@ async fn run_download(url: Url, dir: PathBuf, part_name: String, final_name: Str
             Ok(None) => break,
             Err(e) => {
                 let _ = fs::remove_file(&part_path);
-                mutate_state(|s| {
-                    s.state = "error".into();
-                    s.error = format!("下载数据流中断: {e}");
-                });
+                fail_download(gen, format!("下载数据流中断: {e}"));
                 return;
             }
         };
+        if !is_active_gen(gen) {
+            let _ = fs::remove_file(&part_path);
+            return;
+        }
+        touch_download();
         if let Err(e) = file.write_all(&bytes) {
             let _ = fs::remove_file(&part_path);
-            mutate_state(|s| {
-                s.state = "error".into();
-                s.error = format!("写入临时文件失败: {e}");
-            });
+            fail_download(gen, format!("写入临时文件失败: {e}"));
             return;
         }
         downloaded += bytes.len() as u64;
         if let Some(total) = total {
             if total > 0 {
                 let pct = ((downloaded as f64 / total as f64) * 100.0).min(100.0) as u8;
-                mutate_state(|s| s.percent = pct);
+                mutate_state_for(gen, |s| s.percent = pct);
             }
         }
     }
 
     if let Err(e) = file.flush() {
         let _ = fs::remove_file(&part_path);
-        mutate_state(|s| {
-            s.state = "error".into();
-            s.error = format!("刷新临时文件失败: {e}");
-        });
+        fail_download(gen, format!("刷新临时文件失败: {e}"));
         return;
     }
     drop(file); // Windows 上必须先关闭句柄才能 rename。
 
-    if let Err(e) = fs::rename(&part_path, &final_path) {
+    // 完成前在同一把锁内确认自己仍是当前任务，避免旧任务覆盖新任务写好的安装包。
+    let mut guard = dl_state().lock().unwrap_or_else(|e| e.into_inner());
+    if !is_active_gen(gen) {
         let _ = fs::remove_file(&part_path);
-        mutate_state(|s| {
-            s.state = "error".into();
-            s.error = format!("保存安装包失败: {e}");
-        });
         return;
     }
-
-    mutate_state(|s| {
-        s.state = "done".into();
-        s.percent = 100;
-        s.path = final_path.to_string_lossy().into_owned();
-        s.error.clear();
-    });
+    if let Err(e) = fs::rename(&part_path, &final_path) {
+        let _ = fs::remove_file(&part_path);
+        guard.state = "error".into();
+        guard.error = format!("保存安装包失败: {e}");
+        return;
+    }
+    guard.state = "done".into();
+    guard.percent = 100;
+    guard.path = final_path.to_string_lossy().into_owned();
+    guard.error.clear();
+    DOWNLOAD_LAST_TICK.store(now_ms(), Ordering::SeqCst);
 }
 
 #[tauri::command]

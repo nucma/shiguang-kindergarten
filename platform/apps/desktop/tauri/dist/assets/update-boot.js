@@ -12,7 +12,7 @@
 
   var LAST_KEY = 'sg_upd_boot_last';
   var BOOT_DELAY = 3500;        /* 与公告/引导错开，避免三张卡同屏（公告提速后同步提前） */
-  var POLL_MS = 900, POLL_MAX = 5 * 60 * 1000;
+  var POLL_MS = 900, POLL_MAX = 10 * 60 * 1000;
   var SRC = [
     { name: 'Gitee', list: 'https://gitee.com/api/v5/repos/nucma/shiguang-kindergarten/releases?per_page=12&page=1' },
     { name: 'GitHub', list: 'https://api.github.com/repos/nucma/shiguang-kindergarten/releases?per_page=12&page=1' }

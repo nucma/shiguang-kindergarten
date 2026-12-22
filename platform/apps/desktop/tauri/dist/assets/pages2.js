@@ -1717,7 +1717,7 @@
     return i > 0 ? s.slice(0, i) : s;
   }
   // 桌面下载只读轮询：切页 / 关窗时停表，避免定时器泄漏。
-  var DESKTOP_POLL_MS = 400, DESKTOP_POLL_MAX = 180000;
+  var DESKTOP_POLL_MS = 400, DESKTOP_POLL_MAX = 600000;
   var updPoll = { timer: null, busy: false, deadline: 0, startedAt: 0, gen: 0, obs: null };
   function stopUpdPoll() {
     updPoll.gen++;
@@ -1811,6 +1811,7 @@
   /* 本地版本史：远端 Release 没建全时（或断网）也要让「更新日志」有东西可看。
      远端同版本存在时以远端为准（可带安装包资产），这里只补缺失的版本。 */
   var LOCAL_LOG = [
+    { tag: 'v2.0.11', date: '2026-12-22', notes: '修复关于页检测更新在开机自检下载进行中时误报「下载失败：已有下载任务进行中」：现在自动接上已开始的下载并继续显示进度，同一安装包已下载完成时直接复用 · 下载器补上连接 / 读取 / 总超时，20 秒无进度允许新任务接管，旧任务不再回写状态或与新任务抢临时文件', page: 'https://github.com/nucma/shiguang-kindergarten/releases/tag/v2.0.11' },
     { tag: 'v2.0.10', date: '2026-12-22', notes: '全站界面与交互大修：侧栏常驻并可收窄，窄栏为圆形转盘时钟，顶部搜索找功能、底部集中全屏与明暗胶囊，logo 可在设置里更换 · 前台后台合并为设置中心，统一视觉与标题栏，帮助与关于改为下拉菜单 · 大屏把送花、表扬、点名合成一页，卡片直接操作，显示小红花与大红花、签到与值日入口 · 值日安排改为周表，分组补洗牌动画，礼物屋补插画与库存、可直接兑换，抽签改为立体老虎机与抓娃娃机 · 放大一日生活流程并加转弯引导线，计时工具替换倒计时，抽签结果避开侧栏居中 · 更新日志下载进度写在按钮内，关于页版本号不再重复 · 合并窗口缩放期间的花影与动画，调整窗口大小时内容跟随不再滞后', page: 'https://github.com/nucma/shiguang-kindergarten/releases/tag/v2.0.10' },
     { tag: 'v2.0.9', date: '2026-12-20', notes: '打开软件自动检查更新并后台下载 · 更新提示只列当前版本说明 · 公告每天首次打开弹一次，可整周跳过 · 全站滚动条统一成细条 · 修复侧栏分组标高、截图时标题栏消失、公告混入更新日志、后台悬浮条挡按钮、标题栏拖不动、首次启动弹定位、帮助页标题重复' },
     { tag: 'v2.0.8', date: '2026-12-20', notes: '修复侧栏组名溢出 · 公告只放真正的公告 · 标题栏可拖动 · 定位改为点击后才申请权限 · 帮助页去掉重复标题' },
@@ -2297,7 +2298,7 @@
     function desktopPoll(gen, asset, tag, href) {
       if (gen !== updPoll.gen || updPoll.busy) return;
       if (Date.now() > updPoll.deadline) {
-        desktopFail(gen, '下载超时（超过 3 分钟未完成）', asset, tag, href);
+        desktopFail(gen, '下载超时（超过 10 分钟未完成）', asset, tag, href);
         return;
       }
       updPoll.busy = true;
@@ -2347,15 +2348,43 @@
       var gen = updPoll.gen;
       setState({ state: 'downloading', desktop: true, tag: tag, href: href,
         asset: asset, src: asset.src, percent: 0 });
-      S.logOp('在线更新 · 开始下载 ' + asset.name);
-      refreshLog();
-      tauriInvoke('download_update', { url: asset.url, filename: asset.name }).then(function (ok) {
+      function launch() {
         if (gen !== updPoll.gen) return;
-        if (ok === false) { desktopFail(gen, '桌面版未能启动下载', asset, tag, href); return; }
-        beginDesktopPoll(asset, tag, href);
-      }, function (e) {
-        if (gen === updPoll.gen) desktopFail(gen, errText(e), asset, tag, href);
-      });
+        S.logOp('在线更新 · 开始下载 ' + asset.name);
+        refreshLog();
+        tauriInvoke('download_update', { url: asset.url, filename: asset.name }).then(function (ok) {
+          if (gen !== updPoll.gen) return;
+          if (ok === false) { desktopFail(gen, '桌面版未能启动下载', asset, tag, href); return; }
+          beginDesktopPoll(asset, tag, href);
+        }, function (e) {
+          if (gen !== updPoll.gen) return;
+          var msg = errText(e);
+          // 后端确实有下载在跑（例如开机自检自动下载）：不报错，直接接着轮询它的进度。
+          // 若旧任务已经卡死，后端会在 20 秒无进度后允许新任务接管，所以这里仍走 download_update 而不是干等。
+          if (/已有下载任务进行中/.test(msg)) {
+            S.logOp('在线更新 · 沿用正在进行的下载 ' + asset.name);
+            refreshLog();
+            beginDesktopPoll(asset, tag, href);
+            return;
+          }
+          desktopFail(gen, msg, asset, tag, href);
+        });
+      }
+      // 开机自检已经下好同一个安装包时，直接把「已下载」状态接过来，不再重复下载 20 多 MB。
+      tauriInvoke('download_status').then(function (s) {
+        if (gen !== updPoll.gen) return;
+        s = s || {};
+        var doneName = String(s.path || '').split(/[\\/]/).pop();
+        if (s.state === 'done' && doneName && doneName.toLowerCase() === String(asset.name).toLowerCase()) {
+          stopUpdPoll();
+          S.logOp('在线更新 · 下载完成 ' + asset.name);
+          refreshLog();
+          setState({ state: 'downloaded', desktop: true, tag: tag, href: href, asset: asset,
+            src: asset.src, percent: 100, path: String(s.path || '') });
+          return;
+        }
+        launch();
+      }, function () { launch(); });
     }
     function installDesktop(path) {
       if (!path) { U.toast('安装包路径不可用，请打开目录手动安装', 'bad'); return; }
@@ -2398,7 +2427,7 @@
       if (gen !== logPoll.gen || logPoll.busy) return;
       if (!document.getElementById('updLogList')) { stopLogPoll(); return; }
       if (Date.now() > logPoll.deadline) {
-        logDlFail(gen, '下载超时（超过 3 分钟未完成）', { tag: tag, asset: { name: assetName } });
+        logDlFail(gen, '下载超时（超过 10 分钟未完成）', { tag: tag, asset: { name: assetName } });
         return;
       }
       logPoll.busy = true;
@@ -2448,15 +2477,42 @@
       var gen = ++logPoll.gen;
       A.state.aboutLogDl = { tag: rel.tag, assetName: a.name, url: a.url, state: 'downloading', percent: 0 };
       paintLogDl();
-      S.logOp('在线更新 · 开始下载 ' + a.name);
-      refreshLog();
-      tauriInvoke('download_update', { url: a.url, filename: a.name }).then(function (ok) {
+      function launch() {
         if (gen !== logPoll.gen) return;
-        if (ok === false) { logDlFail(gen, '桌面版未能启动下载', rel); return; }
-        beginLogPoll(gen, rel.tag, a.name);
-      }, function (e) {
-        if (gen === logPoll.gen) logDlFail(gen, errText(e), rel);
-      });
+        S.logOp('在线更新 · 开始下载 ' + a.name);
+        refreshLog();
+        tauriInvoke('download_update', { url: a.url, filename: a.name }).then(function (ok) {
+          if (gen !== logPoll.gen) return;
+          if (ok === false) { logDlFail(gen, '桌面版未能启动下载', rel); return; }
+          beginLogPoll(gen, rel.tag, a.name);
+        }, function (e) {
+          if (gen !== logPoll.gen) return;
+          var msg = errText(e);
+          if (/已有下载任务进行中/.test(msg)) {
+            logPoll.gen++;
+            A.state.aboutLogDl = null;
+            paintLogDl();
+            U.toast('已有下载任务进行中，请等待完成', 'warn');
+            return;
+          }
+          logDlFail(gen, msg, rel);
+        });
+      }
+      // 同一版本后端已完成时直接标完成；真正发起下载仍交给 download_update（卡死任务可被后端接管）。
+      tauriInvoke('download_status').then(function (s) {
+        if (gen !== logPoll.gen) return;
+        s = s || {};
+        var doneName = String(s.path || '').split(/[\\/]/).pop();
+        if (s.state === 'done' && doneName && doneName.toLowerCase() === String(a.name).toLowerCase()) {
+          stopLogPoll();
+          A.state.aboutLogDl = { tag: rel.tag, assetName: a.name, url: '', state: 'done', percent: 100, path: String(s.path || '') };
+          S.logOp('在线更新 · 下载完成 ' + a.name);
+          refreshLog();
+          paintLogDl();
+          return;
+        }
+        launch();
+      }, function () { launch(); });
     }
 
     // 从其它页面返回关于页时若仍在下载，重启只读轮询，不重复发起下载。
